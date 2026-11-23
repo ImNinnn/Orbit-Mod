@@ -12,6 +12,9 @@ dependencies {
 	compileOnly "com.google.code.gson:gson:${gson_version}"
 	// Logging, also provided by Minecraft.
 	compileOnly "org.slf4j:slf4j-api:${slf4j_version}"
+	// Nullness annotations (only needed to compile).
+	compileOnly 'org.jspecify:jspecify:1.0.0'
+	testCompileOnly 'org.jspecify:jspecify:1.0.0'
 
 	testImplementation "com.google.code.gson:gson:${gson_version}"
 	testImplementation platform('org.junit:junit-bom:5.13.4')
