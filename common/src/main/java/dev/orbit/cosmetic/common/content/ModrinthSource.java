@@ -76,10 +76,26 @@ public final class ModrinthSource implements ContentSource {
 		return new SearchPage(hits, (int) number(body, "total_hits"));
 	}
 
+	/**
+	 * The loader a version must list. Modrinth names packs' "loaders" too: a project with mod and datapack versions
+	 * (VeinMiner) is told apart by "datapack", and resource packs list "minecraft". Shaders list the mod that loads
+	 * them (Iris, OptiFine...), any of which is fine.
+	 */
+	private static @Nullable String versionLoader(ContentKind kind, ContentQuery game) {
+		switch (kind) {
+			case DATAPACK:
+				return "datapack";
+			case RESOURCE_PACK:
+				return "minecraft";
+			default:
+				return game.loaderFor(kind);
+		}
+	}
+
 	@Override
 	public List<ContentVersion> versions(String projectId, ContentKind kind, ContentQuery game) throws IOException {
 		StringBuilder url = new StringBuilder(base + "/project/" + encode(projectId) + "/version?game_versions=" + encode(list(game.minecraft())));
-		String loader = game.loaderFor(kind);
+		String loader = versionLoader(kind, game);
 		if (loader != null) {
 			url.append("&loaders=").append(encode(list(loader)));
 		}
@@ -144,7 +160,7 @@ public final class ModrinthSource implements ContentSource {
 		JsonArray versions = new JsonArray();
 		versions.add(game.minecraft());
 		request.add("game_versions", versions);
-		String loader = game.loaderFor(kind);
+		String loader = versionLoader(kind, game);
 		if (loader != null) {
 			JsonArray loaders = new JsonArray();
 			loaders.add(loader);

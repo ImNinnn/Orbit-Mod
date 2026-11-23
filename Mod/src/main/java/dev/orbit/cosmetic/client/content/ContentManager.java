@@ -324,8 +324,13 @@ public final class ContentManager {
 		names.add(version.name());
 		for (ContentVersion.Dependency dependency : version.dependencies()) {
 			if (dependency.required() && dependency.projectId() != null) {
-				// What a mod needs is a mod (a library), whatever the kind it was installed for.
-				installProject(source, dependency.projectId(), ContentKind.MOD, have, names, depth + 1);
+				// A datapack needs datapacks; anything else needs mods (a library, the shader loader).
+				try {
+					installProject(source, dependency.projectId(), kind == ContentKind.DATAPACK ? ContentKind.DATAPACK : ContentKind.MOD, have, names, depth + 1);
+				} catch (IOException e) {
+					// What was asked for is installed: a missing dependency is reported, not a failure.
+					OrbitClient.LOGGER.warn("Content: {} needs {}, which could not be installed: {}", version.name(), dependency.projectId(), e.getMessage());
+				}
 			}
 		}
 	}
