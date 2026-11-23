@@ -74,7 +74,7 @@ public final class UpdatePromptScreen extends OrbitScreen {
 		Component text = switch (stage) {
 			case ASK -> Component.translatable("orbit_cosmetic.update.text", version, Updates.modVersion());
 			case UPDATING -> Component.translatable("orbit_cosmetic.update.updating", version);
-			case DONE -> Component.translatable("orbit_cosmetic.update.done", version);
+			case DONE -> Component.translatable(dev.orbit.cosmetic.client.relaunch.Relaunch.available() ? "orbit_cosmetic.update.done.restart" : "orbit_cosmetic.update.done", version);
 			case FAILED -> Component.translatable("orbit_cosmetic.update.failed", failure == null ? "?" : failure);
 		};
 		lines = font.split(text, WIDTH - 16);
@@ -96,8 +96,18 @@ public final class UpdatePromptScreen extends OrbitScreen {
 				b -> onClose()));
 			case DONE -> {
 				addRenderableWidget(new FlatButton(x, y, half, 20, Component.translatable("orbit_cosmetic.update.later"), null, FlatButton.Style.SECONDARY, b -> onClose()));
-				addRenderableWidget(new FlatButton(x + half + 4, y, half, 20, Component.translatable("orbit_cosmetic.update.quit"), "check", FlatButton.Style.PRIMARY,
-					b -> Minecraft.getInstance().stop()));
+				// Restarted by itself where the launcher allows it (back on the same server or world), closed otherwise.
+				if (dev.orbit.cosmetic.client.relaunch.Relaunch.available()) {
+					addRenderableWidget(new FlatButton(x + half + 4, y, half, 20, Component.translatable("orbit_cosmetic.update.restart"), "check", FlatButton.Style.PRIMARY,
+						b -> {
+							if (!dev.orbit.cosmetic.client.relaunch.Relaunch.restart()) {
+								Minecraft.getInstance().stop();
+							}
+						}));
+				} else {
+					addRenderableWidget(new FlatButton(x + half + 4, y, half, 20, Component.translatable("orbit_cosmetic.update.quit"), "check", FlatButton.Style.PRIMARY,
+						b -> Minecraft.getInstance().stop()));
+				}
 			}
 			case FAILED -> addRenderableWidget(new FlatButton(x, y, WIDTH - 16, 20, Component.translatable("gui.back"), null, FlatButton.Style.SECONDARY, b -> onClose()));
 		}

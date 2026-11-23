@@ -779,6 +779,8 @@
 	"orbit_cosmetic.update.now": "Update",
 	"orbit_cosmetic.update.hide": "Keep playing",
 	"orbit_cosmetic.update.quit": "Close Minecraft",
+	"orbit_cosmetic.update.restart": "Restart now",
+	"orbit_cosmetic.update.done.restart": "Orbit %s is installed. Restart Minecraft to play with it: it closes and comes back by itself, where you are now. Until then you keep this version.",
 	"orbit_cosmetic.update.button": "Update to Orbit %s",
 	"orbit_cosmetic.settings.update_now": "Update Orbit",
 	"orbit_cosmetic.settings.link.discord": "Orbit's Discord",
