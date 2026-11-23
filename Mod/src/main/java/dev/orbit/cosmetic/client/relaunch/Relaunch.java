@@ -129,8 +129,16 @@ public final class Relaunch {
 	 * when it could not be arranged.
 	 */
 	public static boolean restart() {
+		return restart(Target.now(Minecraft.getInstance()));
+	}
+
+	/** The same, the new game joining a server (the one the player was about to join, after installing its mods). */
+	public static boolean restartInto(String server) {
+		return restart(new Target(server, null));
+	}
+
+	private static boolean restart(Target target) {
 		Minecraft minecraft = Minecraft.getInstance();
-		Target target = Target.now(minecraft);
 		try {
 			switch (way()) {
 				case GALAXY -> askGalaxy(target);

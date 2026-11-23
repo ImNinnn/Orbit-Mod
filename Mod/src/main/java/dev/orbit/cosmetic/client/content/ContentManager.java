@@ -252,8 +252,7 @@ public final class ContentManager {
 		run(() -> {
 			index.save();
 			return null;
-		}, ignored -> {
-		}, error -> {
+		}, ignored -> ModLists.share(), error -> {
 		});
 	}
 
@@ -347,7 +346,16 @@ public final class ContentManager {
 		if (file.sha1() != null && !file.sha1().equalsIgnoreCase(sha1(data))) {
 			throw new IOException("the download is not the file the source announced");
 		}
-		installed.install(kind, file.filename(), data, replacing);
+		java.nio.file.Path path = installed.install(kind, file.filename(), data, replacing);
+		// What it is, known at once (the menus and the mod list comparison show it as installed).
+		for (InstalledContent.Item item : installed.list(kind)) {
+			if (item.path().equals(path)) {
+				ContentIndex.Entry entry = index.entry(item);
+				entry.sha1 = sha1(data);
+				index.identified(entry, version, null, System.currentTimeMillis());
+				index.save();
+			}
+		}
 	}
 
 	private byte[] download(String url) throws IOException {

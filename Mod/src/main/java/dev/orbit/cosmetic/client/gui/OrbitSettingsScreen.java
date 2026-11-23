@@ -381,7 +381,10 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 					OrbitClient.get().social().shareStats();
 				}));
 				// Content: the mod list others see when joining your world or in your party, and CurseForge.
-				rows.add(new Toggle("share_mod_list", () -> config.shareModList, v -> config.shareModList = v));
+				rows.add(new Toggle("share_mod_list", () -> config.shareModList, v -> {
+					config.shareModList = v;
+					dev.orbit.cosmetic.client.content.ModLists.share();
+				}));
 				rows.add(new Action("curseforge_key", () -> Component.translatable(config.curseForgeKey.isBlank() ? "orbit_cosmetic.settings.curseforge_key.cloud"
 					: "orbit_cosmetic.settings.curseforge_key.own"), () -> Compat.setScreen(new CurseForgeKeyScreen(this))));
 				// Orbit Cloud is connected from launch (friends, messages); servers only add sharing what you wear.

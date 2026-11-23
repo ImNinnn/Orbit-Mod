@@ -162,6 +162,27 @@ public final class OrbitPlatform {
 		return file == null ? Optional.empty() : file.getMods().stream().filter(mod -> mod.getModId().equals(id)).findFirst();
 	}
 
+	/**
+	 * The mods loaded from the mods folder (not Minecraft, the loader, or the libraries mods carry inside them), for
+	 * the mod list shared with friends. A file with several mods counts as its first.
+	 */
+	public static List<dev.orbit.cosmetic.common.content.LoadedMod> loadedMods() {
+		Path folder = FMLPaths.MODSDIR.get().toAbsolutePath().normalize();
+		List<dev.orbit.cosmetic.common.content.LoadedMod> mods = new ArrayList<>();
+		for (var file : FMLLoader.getLoadingModList().getModFiles()) {
+			Path path = file.getFile().getFilePath();
+			if (file.getMods().isEmpty() || !path.getFileSystem().equals(java.nio.file.FileSystems.getDefault())) {
+				continue;
+			}
+			path = path.toAbsolutePath().normalize();
+			if (folder.equals(path.getParent())) {
+				IModInfo info = file.getMods().get(0);
+				mods.add(new dev.orbit.cosmetic.common.content.LoadedMod(info.getModId(), info.getDisplayName(), info.getVersion().toString(), path));
+			}
+		}
+		return mods;
+	}
+
 	// ---------------------------------------------------------------- game events
 
 	/** After every client tick (20 a second, also on menus). */

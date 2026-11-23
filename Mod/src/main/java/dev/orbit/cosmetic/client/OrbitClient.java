@@ -351,6 +351,7 @@ public final class OrbitClient {
 
 	private void tick(Minecraft minecraft) {
 		social.tick();
+		dev.orbit.cosmetic.client.content.ModLists.tick();
 		backend.refreshAnnouncement();
 		dev.orbit.cosmetic.client.host.Hosting.tick();
 		if (minecraft.level != null && !minecraft.isPaused() && ++playTicks >= 1200) {

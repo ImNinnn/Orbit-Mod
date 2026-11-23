@@ -263,7 +263,7 @@ public final class SocialScreen extends OrbitScreen {
 			partyButton(friend, partyX, headerY);
 			if (joinMemberButton()) {
 				// In a party with the friend, not where they play: join them there.
-				FlatButton join = addRenderableWidget(FlatButton.icon(partyX - 22, headerY, 18, "play", Component.translatable("orbit_cosmetic.party.join_member", name),
+				FlatButton join = addRenderableWidget(FlatButton.icon(partyX - 44, headerY, 18, "play", Component.translatable("orbit_cosmetic.party.join_member", name),
 					FlatButton.Style.PRIMARY, b -> PartyVote.joinMember(this, friend)));
 				join.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.party.join_member", name)));
 			}
@@ -343,6 +343,11 @@ public final class SocialScreen extends OrbitScreen {
 	private void partyButton(UUID chat, int x, int y) {
 		Social.Party party = social().party();
 		boolean here = party != null && party.chat().equals(chat);
+		if (here) {
+			// The party's mods compared.
+			addRenderableWidget(FlatButton.icon(x - 22, y, 18, "block", Component.translatable("orbit_cosmetic.mods.compare"), FlatButton.Style.SECONDARY,
+				b -> dev.orbit.cosmetic.client.gui.ModCompareScreen.openParty(this))).setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.mods.compare")));
+		}
 		Social.OpenParty open = social().openParty(chat);
 		Component label;
 		Component detail;

@@ -123,6 +123,29 @@ public final class OrbitPlatform {
 		return FabricLoader.getInstance().getModContainer(id).map(mod -> mod.getMetadata().getName()).orElse(id);
 	}
 
+	/**
+	 * The mods loaded from the mods folder (not Minecraft, the loader, or the libraries mods carry inside them), for
+	 * the mod list shared with friends.
+	 */
+	public static List<dev.orbit.cosmetic.common.content.LoadedMod> loadedMods() {
+		Path folder = FabricLoader.getInstance().getGameDir().resolve("mods").toAbsolutePath().normalize();
+		List<dev.orbit.cosmetic.common.content.LoadedMod> mods = new java.util.ArrayList<>();
+		for (net.fabricmc.loader.api.ModContainer mod : FabricLoader.getInstance().getAllMods()) {
+			if (mod.getContainingMod().isPresent() || mod.getOrigin().getKind() != net.fabricmc.loader.api.metadata.ModOrigin.Kind.PATH) {
+				continue;
+			}
+			for (Path path : mod.getOrigin().getPaths()) {
+				Path file = path.toAbsolutePath().normalize();
+				if (folder.equals(file.getParent())) {
+					mods.add(new dev.orbit.cosmetic.common.content.LoadedMod(mod.getMetadata().getId(), mod.getMetadata().getName(),
+						mod.getMetadata().getVersion().getFriendlyString(), file));
+					break;
+				}
+			}
+		}
+		return mods;
+	}
+
 	// ---------------------------------------------------------------- game events
 
 	/** After every client tick (20 a second, also on menus). */

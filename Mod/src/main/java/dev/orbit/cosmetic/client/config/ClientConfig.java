@@ -43,6 +43,8 @@ public final class ClientConfig {
 	public String curseForgeKey = "";
 	/** Whether the mods installed are shown to party members and players joining a world one hosts. */
 	public boolean shareModList = true;
+	/** Compared mod lists as one list with who has each mod (or side by side, a column per player). */
+	public boolean modCompareCombined = false;
 	/** Cosmetics on players further away than this many blocks are not rendered. */
 	public int renderDistance = 64;
 	/** Animations of players further away than this many blocks are frozen. */
