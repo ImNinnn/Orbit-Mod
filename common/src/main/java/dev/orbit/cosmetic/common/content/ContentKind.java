@@ -10,11 +10,11 @@ public enum ContentKind {
 	MOD("mod", "mods", 6),
 	RESOURCE_PACK("resourcepack", "resourcepacks", 12),
 	SHADER("shader", "shaderpacks", 6552),
-	DATAPACK("datapack", "orbit-datapacks", 6945);
+	DATAPACK("datapack", "Orbit/Datapacks", 6945);
 
 	/** Modrinth's (and Gravity's) project type. */
 	public final String modrinthType;
-	/** The folder in the game directory. */
+	/** The folder in the game directory (datapacks: Orbit's, copied into each new world). */
 	public final String folder;
 	/** CurseForge's class ID (Minecraft: mods 6, resource packs 12, shaders 6552, data packs 6945). */
 	public final int curseForgeClass;

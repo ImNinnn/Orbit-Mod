@@ -1,0 +1,417 @@
+package dev.orbit.cosmetic.client.content;
+
+import dev.orbit.cosmetic.client.OrbitClient;
+import dev.orbit.cosmetic.client.platform.OrbitPlatform;
+import dev.orbit.cosmetic.common.content.ContentHttp;
+import dev.orbit.cosmetic.common.content.ContentIndex;
+import dev.orbit.cosmetic.common.content.ContentKind;
+import dev.orbit.cosmetic.common.content.ContentProject;
+import dev.orbit.cosmetic.common.content.ContentQuery;
+import dev.orbit.cosmetic.common.content.ContentSource;
+import dev.orbit.cosmetic.common.content.ContentVersion;
+import dev.orbit.cosmetic.common.content.CurseForgeSource;
+import dev.orbit.cosmetic.common.content.FileHashes;
+import dev.orbit.cosmetic.common.content.InstalledContent;
+import dev.orbit.cosmetic.common.content.ModrinthSource;
+import dev.orbit.cosmetic.common.content.SearchPage;
+import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * The Content menu's work: what is installed (and what each file is, asked of the sources by its hashes), updates,
+ * searching, installing with what a version needs, turning things on and off, and whether Minecraft needs a restart
+ * (mods load once, at start). Network and file work runs on a thread of its own; results come back on the game
+ * thread.
+ */
+public final class ContentManager {
+	private static final long MAX_DOWNLOAD = 256L * 1024 * 1024;
+	private static @Nullable ContentManager instance;
+
+	private final InstalledContent installed;
+	private final ContentIndex index;
+	private final ContentHttp http;
+	private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
+		Thread thread = new Thread(runnable, "Orbit content");
+		thread.setDaemon(true);
+		return thread;
+	});
+	/** Updates found, by installed file (kind/name). */
+	private final Map<String, ContentVersion> updates = new ConcurrentHashMap<>();
+	/** Mods changed since Minecraft started (installed, removed, turned on or off): a restart applies them. */
+	private volatile boolean restartNeeded;
+
+	/** An installed file and what Orbit knows about it. */
+	public record Installed(InstalledContent.Item item, ContentIndex.Entry entry, @Nullable ContentVersion update) {
+		public String title() {
+			return entry.title != null ? entry.title : item.name();
+		}
+	}
+
+	private ContentManager() {
+		Minecraft minecraft = Minecraft.getInstance();
+		installed = new InstalledContent(minecraft.gameDirectory.toPath());
+		index = new ContentIndex(OrbitClient.get().paths().root().resolve("content-index.json"));
+		http = ContentHttp.jdk("OrbitCosmetic/" + OrbitPlatform.version() + " (+https://orbitcosmetics.dev)");
+	}
+
+	public static synchronized ContentManager get() {
+		if (instance == null) {
+			instance = new ContentManager();
+		}
+		return instance;
+	}
+
+	// ---------------------------------------------------------------- the game and the sources
+
+	/** This game: its Minecraft version and loader. */
+	public static ContentQuery game() {
+		String loader = OrbitPlatform.loaderName().toLowerCase(Locale.ROOT).replace(" ", "");
+		return new ContentQuery(OrbitPlatform.minecraftVersion(), loader);
+	}
+
+	/** The sources in the order they are tried: Modrinth, Gravity, CurseForge. */
+	public List<ContentSource> sources() {
+		return List.of(modrinth(), gravity(), curseForge());
+	}
+
+	public ModrinthSource modrinth() {
+		return ModrinthSource.modrinth(http);
+	}
+
+	public ModrinthSource gravity() {
+		return ModrinthSource.gravity(dev.orbit.cosmetic.client.net.OrbitCloud.url(), http);
+	}
+
+	/** CurseForge with the player's own key when set, through Orbit Cloud otherwise. */
+	public CurseForgeSource curseForge() {
+		String key = OrbitClient.get().config().curseForgeKey;
+		return key != null && !key.isBlank() ? CurseForgeSource.withKey(key.trim(), http)
+			: CurseForgeSource.throughOrbitCloud(dev.orbit.cosmetic.client.net.OrbitCloud.url(), http);
+	}
+
+	public @Nullable ContentSource source(String id) {
+		return sources().stream().filter(source -> source.id().equals(id)).findFirst().orElse(null);
+	}
+
+	// ---------------------------------------------------------------- what is installed
+
+	public InstalledContent installed() {
+		return installed;
+	}
+
+	public boolean restartNeeded() {
+		return restartNeeded;
+	}
+
+	/** What is installed of a kind, with what is known of each (no network). */
+	public List<Installed> list(ContentKind kind) {
+		List<Installed> out = new ArrayList<>();
+		try {
+			for (InstalledContent.Item item : installed.list(kind)) {
+				out.add(new Installed(item, index.entry(item), updates.get(key(item))));
+			}
+		} catch (IOException e) {
+			OrbitClient.LOGGER.warn("Content: could not list {}: {}", kind.folder, e.toString());
+		}
+		return out;
+	}
+
+	private static String key(InstalledContent.Item item) {
+		return item.kind().id() + "/" + item.name();
+	}
+
+	/**
+	 * Finds out what installed files are (their hashes, then each source in turn for the ones still unknown) and
+	 * which have updates; {@code done} runs on the game thread.
+	 */
+	public void refresh(ContentKind kind, Runnable done) {
+		run(() -> {
+			List<InstalledContent.Item> items = installed.list(kind);
+			index.retain(kind, items);
+			Map<String, ContentIndex.Entry> unknown = new LinkedHashMap<>();
+			Map<String, FileHashes> hashes = new LinkedHashMap<>();
+			long now = System.currentTimeMillis();
+			for (InstalledContent.Item item : items) {
+				if (item.folder()) {
+					continue;
+				}
+				ContentIndex.Entry entry = index.entry(item);
+				if (entry.sha1 == null) {
+					FileHashes computed = FileHashes.of(Files.readAllBytes(item.path()));
+					entry.sha1 = computed.sha1();
+					entry.fingerprint = computed.curseFingerprint();
+				}
+				hashes.put(entry.sha1, new FileHashes(entry.sha1, entry.fingerprint));
+				if (!entry.known() && now - entry.checked > ContentIndex.RECHECK_UNKNOWN_MS) {
+					unknown.put(entry.sha1, entry);
+				}
+			}
+			for (ContentSource source : sources()) {
+				if (unknown.isEmpty()) {
+					break;
+				}
+				try {
+					Map<String, ContentVersion> found = source.identify(unknown.keySet().stream().map(hashes::get).toList());
+					Map<String, ContentProject> projects = source.projects(found.values().stream().map(ContentVersion::projectId).distinct().toList(), kind);
+					for (Map.Entry<String, ContentVersion> match : found.entrySet()) {
+						ContentIndex.Entry entry = unknown.remove(match.getKey());
+						if (entry != null) {
+							index.identified(entry, match.getValue(), projects.get(match.getValue().projectId()), now);
+						}
+					}
+				} catch (IOException | RuntimeException e) {
+					OrbitClient.LOGGER.debug("Content: {} could not identify files: {}", source.id(), e.toString());
+				}
+			}
+			unknown.values().forEach(entry -> index.identified(entry, null, null, now));
+			findUpdates(kind, items);
+			index.save();
+			return null;
+		}, ignored -> done.run(), error -> done.run());
+	}
+
+	private void findUpdates(ContentKind kind, List<InstalledContent.Item> items) {
+		ContentQuery game = game();
+		Map<String, List<InstalledContent.Item>> bySource = new LinkedHashMap<>();
+		for (InstalledContent.Item item : items) {
+			ContentIndex.Entry entry = index.entry(item);
+			if (entry.known() && entry.sha1 != null) {
+				bySource.computeIfAbsent(entry.source, ignored -> new ArrayList<>()).add(item);
+			}
+		}
+		for (Map.Entry<String, List<InstalledContent.Item>> group : bySource.entrySet()) {
+			try {
+				if (group.getKey().equals("curseforge")) {
+					for (InstalledContent.Item item : group.getValue()) {
+						ContentIndex.Entry entry = index.entry(item);
+						List<ContentVersion> versions = curseForge().versions(entry.projectId, kind, game);
+						if (!versions.isEmpty() && !versions.get(0).id().equals(entry.versionId)) {
+							updates.put(key(item), versions.get(0));
+						}
+					}
+					continue;
+				}
+				ModrinthSource source = group.getKey().equals("gravity") ? gravity() : modrinth();
+				Map<String, InstalledContent.Item> bySha1 = new LinkedHashMap<>();
+				group.getValue().forEach(item -> bySha1.put(index.entry(item).sha1, item));
+				for (Map.Entry<String, ContentVersion> latest : source.latest(bySha1.keySet(), kind, game).entrySet()) {
+					InstalledContent.Item item = bySha1.get(latest.getKey());
+					if (item != null && !latest.getValue().id().equals(index.entry(item).versionId)) {
+						updates.put(key(item), latest.getValue());
+					} else if (item != null) {
+						updates.remove(key(item));
+					}
+				}
+			} catch (IOException | RuntimeException e) {
+				OrbitClient.LOGGER.debug("Content: no updates from {}: {}", group.getKey(), e.toString());
+			}
+		}
+	}
+
+	public void setEnabled(Installed content, boolean enabled, Runnable done) {
+		run(() -> installed.setEnabled(content.item(), enabled), item -> {
+			changed(item.kind());
+			done.run();
+		}, error -> done.run());
+	}
+
+	public void delete(Installed content, Runnable done) {
+		run(() -> {
+			installed.delete(content.item());
+			return content.item();
+		}, item -> {
+			changed(item.kind());
+			done.run();
+		}, error -> done.run());
+	}
+
+	/** Hides a mod from the lists others see (or shows it again). */
+	public void setHidden(Installed content, boolean hidden) {
+		content.entry().hidden = hidden;
+		run(() -> {
+			index.save();
+			return null;
+		}, ignored -> {
+		}, error -> {
+		});
+	}
+
+	private void changed(ContentKind kind) {
+		if (kind == ContentKind.MOD) {
+			restartNeeded = true;
+		}
+	}
+
+	// ---------------------------------------------------------------- searching and installing
+
+	public CompletableFuture<SearchPage> search(ContentSource source, String text, ContentKind kind, int offset, int limit) {
+		return supply(() -> source.search(text, kind, game(), offset, limit));
+	}
+
+	/** Projects already installed (by source and project ID), to mark search results. */
+	public Set<String> installedProjects(ContentKind kind) {
+		Set<String> out = new java.util.HashSet<>();
+		for (Installed content : list(kind)) {
+			if (content.entry().known()) {
+				out.add(content.entry().source + "/" + content.entry().projectId);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Installs the newest version of a project for this game, and the projects it needs that are not installed yet
+	 * (from the same source). Completes with the names of what was installed.
+	 */
+	public CompletableFuture<List<String>> install(ContentSource source, ContentProject project) {
+		return supply(() -> {
+			List<String> names = new ArrayList<>();
+			Set<String> have = installedProjects(project.kind());
+			installProject(source, project.id(), project.kind(), have, names, 0);
+			if (project.kind() == ContentKind.MOD) {
+				restartNeeded = true;
+			}
+			return names;
+		});
+	}
+
+	/** Updates an installed file to the version found. */
+	public CompletableFuture<List<String>> update(Installed content) {
+		return supply(() -> {
+			ContentVersion update = content.update();
+			ContentSource source = update == null ? null : source(update.source());
+			if (update == null || source == null) {
+				throw new IOException("no update");
+			}
+			install(update, content.item().kind(), content.item());
+			updates.remove(key(content.item()));
+			changed(content.item().kind());
+			return List.of(update.versionNumber());
+		});
+	}
+
+	private void installProject(ContentSource source, String projectId, ContentKind kind, Set<String> have, List<String> names, int depth) throws IOException {
+		if (depth > 8 || !have.add(source.id() + "/" + projectId)) {
+			return;
+		}
+		List<ContentVersion> versions = source.versions(projectId, kind, game());
+		if (versions.isEmpty()) {
+			throw new IOException("no version for Minecraft " + game().minecraft() + (kind.usesLoader() ? " " + game().loader() : ""));
+		}
+		ContentVersion version = versions.get(0);
+		install(version, kind, null);
+		names.add(version.name());
+		for (ContentVersion.Dependency dependency : version.dependencies()) {
+			if (dependency.required() && dependency.projectId() != null) {
+				// What a mod needs is a mod (a library), whatever the kind it was installed for.
+				installProject(source, dependency.projectId(), ContentKind.MOD, have, names, depth + 1);
+			}
+		}
+	}
+
+	private void install(ContentVersion version, ContentKind kind, InstalledContent.@Nullable Item replacing) throws IOException {
+		ContentVersion.File file = version.primaryFile();
+		if (file == null) {
+			throw new IOException("the version has no file");
+		}
+		if (file.url() == null) {
+			throw new IOException(version.name() + " can only be downloaded from CurseForge's own app");
+		}
+		byte[] data = download(file.url());
+		if (file.sha1() != null && !file.sha1().equalsIgnoreCase(sha1(data))) {
+			throw new IOException("the download is not the file the source announced");
+		}
+		installed.install(kind, file.filename(), data, replacing);
+	}
+
+	private byte[] download(String url) throws IOException {
+		URI uri = URI.create(url);
+		if (!"https".equals(uri.getScheme())) {
+			throw new IOException("not a secure download: " + url);
+		}
+		HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NORMAL).build();
+		try {
+			HttpResponse<InputStream> response = client.send(HttpRequest.newBuilder(uri).timeout(Duration.ofMinutes(3))
+				.header("User-Agent", "OrbitCosmetic/" + OrbitPlatform.version() + " (+https://orbitcosmetics.dev)").GET().build(), HttpResponse.BodyHandlers.ofInputStream());
+			if (response.statusCode() != 200) {
+				throw new IOException("the download answered " + response.statusCode());
+			}
+			try (InputStream in = response.body()) {
+				byte[] data = in.readNBytes((int) MAX_DOWNLOAD + 1);
+				if (data.length > MAX_DOWNLOAD) {
+					throw new IOException("the file is too large");
+				}
+				return data;
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IOException("interrupted");
+		}
+	}
+
+	private static String sha1(byte[] data) {
+		try {
+			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(data));
+		} catch (java.security.NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	// ---------------------------------------------------------------- threads
+
+	@FunctionalInterface
+	private interface Work<T> {
+		T run() throws IOException;
+	}
+
+	private <T> void run(Work<T> work, java.util.function.Consumer<T> done, java.util.function.Consumer<String> failed) {
+		supply(work).whenComplete((value, error) -> Minecraft.getInstance().execute(() -> {
+			if (error != null) {
+				failed.accept(message(error));
+			} else {
+				done.accept(value);
+			}
+		}));
+	}
+
+	private <T> CompletableFuture<T> supply(Work<T> work) {
+		CompletableFuture<T> future = new CompletableFuture<>();
+		worker.execute(() -> {
+			try {
+				future.complete(work.run());
+			} catch (IOException | RuntimeException e) {
+				OrbitClient.LOGGER.warn("Content: {}", e.toString());
+				future.completeExceptionally(e);
+			}
+		});
+		return future;
+	}
+
+	/** An error as the player reads it. */
+	public static String message(Throwable error) {
+		Throwable cause = error instanceof java.util.concurrent.CompletionException && error.getCause() != null ? error.getCause() : error;
+		return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
+	}
+
+}

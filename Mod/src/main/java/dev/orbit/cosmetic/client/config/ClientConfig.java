@@ -39,6 +39,10 @@ public final class ClientConfig {
 	public boolean downloadFromServers = true;
 	/** Share cosmetics and emotes with other Orbit players through Orbit Cloud (on every multiplayer server). */
 	public boolean useBackend = true;
+	/** The player's own CurseForge API key for the Content menu (empty: CurseForge through Orbit Cloud). */
+	public String curseForgeKey = "";
+	/** Whether the mods installed are shown to party members and players joining a world one hosts. */
+	public boolean shareModList = true;
 	/** Cosmetics on players further away than this many blocks are not rendered. */
 	public int renderDistance = 64;
 	/** Animations of players further away than this many blocks are frozen. */

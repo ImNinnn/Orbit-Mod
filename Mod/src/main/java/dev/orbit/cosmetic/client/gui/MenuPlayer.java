@@ -152,6 +152,7 @@ public final class MenuPlayer {
 		buttons.add(stackButton(width, "host", "orbit_cosmetic.menu.host", b -> Compat.setScreen(new HostScreen(screen))));
 		buttons.add(stackButton(width, "social", "orbit_cosmetic.menu.social", b -> Compat.setScreen(new SocialScreen(screen))));
 		buttons.add(stackButton(width, "hud", "orbit_cosmetic.menu.hud", b -> dev.orbit.cosmetic.client.hud.HudEditorScreen.open(screen)));
+		buttons.add(stackButton(width, "block", "orbit_cosmetic.menu.content", b -> ContentScreen.open(screen)));
 		buttons.add(stackButton(width, "image", "orbit_cosmetic.menu.screenshots", b -> Compat.setScreen(new ScreenshotsScreen(screen))));
 		// A square button, beside Statistics.
 		buttons.add(FlatButton.icon(0, 0, 20, "settings", Component.translatable("orbit_cosmetic.menu.settings"), FlatButton.Style.SECONDARY,
