@@ -771,7 +771,7 @@
 	"orbit_cosmetic.update.found": "Orbit %s is available",
 	"orbit_cosmetic.update.found.text": "Update it with the arrow next to Settings.",
 	"orbit_cosmetic.update.text": "Orbit %s is available (you have %s). Update now? It downloads in a moment, checked and signed by the Orbit team, and is used the next time you start Minecraft.",
-	"orbit_cosmetic.update.updating": "Downloading Orbit %s… The update window shows how it goes.",
+	"orbit_cosmetic.update.updating": "Downloading Orbit %s… It is checked against the Orbit team's signature before it is installed. You can keep playing meanwhile.",
 	"orbit_cosmetic.update.done": "Orbit %s is installed. Close Minecraft and start it again to play with it; until then you keep this version.",
 	"orbit_cosmetic.update.failed": "The update did not work: %s. You can try again from the settings.",
 	"orbit_cosmetic.update.dont_show": "Don't show this again for this version",

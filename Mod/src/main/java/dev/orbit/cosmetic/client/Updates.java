@@ -26,6 +26,7 @@ public final class Updates {
 	private static volatile boolean installed;
 	private static volatile @Nullable Supplier<String> checker;
 	private static boolean checking;
+	private static volatile int progress = -1;
 	private static @Nullable String announced;
 
 	private Updates() {
@@ -78,6 +79,16 @@ public final class Updates {
 		}, "Orbit update check");
 		thread.setDaemon(true);
 		thread.start();
+	}
+
+	/** How much of the update is downloaded, 0 to 100 (-1 before the download starts). */
+	public static int progress() {
+		return progress;
+	}
+
+	/** Called by the update check as the download goes. */
+	public static void progress(int percent) {
+		progress = Math.max(0, Math.min(100, percent));
 	}
 
 	/** The newer version on offer, or null (also once it is installed, waiting for a restart). */

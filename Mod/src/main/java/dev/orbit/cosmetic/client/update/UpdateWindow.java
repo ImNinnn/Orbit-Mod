@@ -165,11 +165,16 @@ public final class UpdateWindow extends JComponent implements MouseListener, Mou
 
 	/** Arguments: current version, new version, required, download URL, SHA-256, size, signature, target, mods folder, old jar (- for none), game PID. */
 	public static void main(String[] args) {
-		if (args.length != 11 || GraphicsEnvironment.isHeadless()) {
+		if (args.length != 11 || !FROM_GAME && GraphicsEnvironment.isHeadless()) {
 			tell("SKIP");
 			System.exit(0);
 		}
 		UpdateWindow window = new UpdateWindow(args);
+		if (FROM_GAME) {
+			// From the game: no window, the game shows how it goes (PROGRESS lines) in its own menu.
+			window.install();
+			return;
+		}
 		SwingUtilities.invokeLater(window::open);
 	}
 
@@ -731,6 +736,9 @@ public final class UpdateWindow extends JComponent implements MouseListener, Mou
 			}
 			String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
 			tell("FAILED " + reason);
+			if (FROM_GAME) {
+				System.exit(0);
+			}
 			SwingUtilities.invokeLater(() -> {
 				stage = 3;
 				heading = "The update failed";
@@ -760,7 +768,11 @@ public final class UpdateWindow extends JComponent implements MouseListener, Mou
 					throw new IOException("the download is larger than announced");
 				}
 				out.write(buffer, 0, read);
-				percent = (int) (total * 100 / size);
+				int now = (int) (total * 100 / size);
+				if (FROM_GAME && now != percent) {
+					tell("PROGRESS " + now);
+				}
+				percent = now;
 				repaint();
 			}
 			return out.toByteArray();
@@ -839,6 +851,10 @@ public final class UpdateWindow extends JComponent implements MouseListener, Mou
 					}
 				}
 			}
+		}
+		if (frame == null) {
+			// From the game: nothing else to do.
+			System.exit(0);
 		}
 		// Ends this process once the window is closed.
 		while (frame.isDisplayable()) {

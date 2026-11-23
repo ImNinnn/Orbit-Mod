@@ -62,7 +62,7 @@ public final class UpdatePromptScreen extends OrbitScreen {
 	}
 
 	private int height() {
-		return 74 + lines.size() * 10 + (stage == Stage.ASK ? 22 : 0);
+		return 74 + lines.size() * 10 + (stage == Stage.ASK ? 22 : stage == Stage.UPDATING ? 10 : 0);
 	}
 
 	private int top() {
@@ -79,7 +79,7 @@ public final class UpdatePromptScreen extends OrbitScreen {
 		};
 		lines = font.split(text, WIDTH - 16);
 		int x = width / 2 - WIDTH / 2 + 8;
-		int y = top() + 30 + lines.size() * 10 + 8;
+		int y = top() + 30 + lines.size() * 10 + 8 + (stage == Stage.UPDATING ? 10 : 0);
 		int half = (WIDTH - 16 - 4) / 2;
 		checkbox = null;
 		switch (stage) {
@@ -152,6 +152,13 @@ public final class UpdatePromptScreen extends OrbitScreen {
 		for (FormattedCharSequence line : lines) {
 			graphics.text(font, line, x + 8, ly, Theme.MUTED, false);
 			ly += 10;
+		}
+		if (stage == Stage.UPDATING) {
+			// The download, as the update program tells it.
+			int barWidth = WIDTH - 16;
+			int done = Math.max(0, dev.orbit.cosmetic.client.Updates.progress()) * barWidth / 100;
+			graphics.fill(x + 8, ly + 4, x + 8 + barWidth, ly + 8, Theme.PANEL_2);
+			graphics.fill(x + 8, ly + 4, x + 8 + done, ly + 8, Theme.RED);
 		}
 		if (checkbox != null) {
 			int cx = checkbox.getX();

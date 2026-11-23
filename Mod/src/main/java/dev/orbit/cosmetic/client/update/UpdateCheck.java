@@ -172,18 +172,23 @@ public final class UpdateCheck implements PreLaunchEntrypoint {
 	}
 
 	/**
-	 * Installs from the game (the player chose Update): the update window runs as when Minecraft starts, already
-	 * answered, and removes the old jar once Minecraft has closed. {@code result} gets UPDATED or FAILED.
+	 * Installs from the game (the player chose Update): the update program runs without its window (the game shows how
+	 * it goes in its own menu), and removes the old jar once Minecraft has closed (a running game keeps it locked on
+	 * Windows). {@code result} gets UPDATED or FAILED.
 	 */
 	private static void installFromGame(List<String> arguments, java.util.function.Consumer<String> result) {
 		Thread thread = new Thread(() -> {
 			try {
-				BlockingQueue<String> lines = startWindow(arguments, List.of("-Dorbit.updateAnswer=yes", "-Dorbit.updateFromGame=true"));
+				BlockingQueue<String> lines = startWindow(arguments, List.of("-Dorbit.updateAnswer=yes", "-Dorbit.updateFromGame=true", "-Djava.awt.headless=true"));
 				while (true) {
 					String line = lines.poll(10, TimeUnit.MINUTES);
 					if (line == null || line.equals("END")) {
 						result.accept("FAILED the update window closed");
 						return;
+					}
+					if (line.startsWith("PROGRESS ")) {
+						Updates.progress(Integer.parseInt(line.substring(9).trim()));
+						continue;
 					}
 					if (line.equals("UPDATED") || line.startsWith("FAILED")) {
 						result.accept(line);
