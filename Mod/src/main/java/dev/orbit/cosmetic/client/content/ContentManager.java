@@ -185,10 +185,40 @@ public final class ContentManager {
 				}
 			}
 			unknown.values().forEach(entry -> index.identified(entry, null, null, now));
+			named(kind, items);
 			findUpdates(kind, items);
 			index.save();
 			return null;
 		}, ignored -> done.run(), error -> done.run());
+	}
+
+	/** Titles and icons for files known by their project but not named yet (installed here: only the version is known). */
+	private void named(ContentKind kind, List<InstalledContent.Item> items) {
+		Map<String, List<ContentIndex.Entry>> bySource = new LinkedHashMap<>();
+		for (InstalledContent.Item item : items) {
+			ContentIndex.Entry entry = index.entry(item);
+			if (entry.known() && entry.title == null) {
+				bySource.computeIfAbsent(entry.source, ignored -> new ArrayList<>()).add(entry);
+			}
+		}
+		for (Map.Entry<String, List<ContentIndex.Entry>> group : bySource.entrySet()) {
+			ContentSource source = source(group.getKey());
+			if (source == null) {
+				continue;
+			}
+			try {
+				Map<String, ContentProject> projects = source.projects(group.getValue().stream().map(entry -> entry.projectId).distinct().toList(), kind);
+				for (ContentIndex.Entry entry : group.getValue()) {
+					ContentProject project = projects.get(entry.projectId);
+					if (project != null) {
+						entry.title = project.title();
+						entry.iconUrl = project.iconUrl();
+					}
+				}
+			} catch (IOException | RuntimeException e) {
+				OrbitClient.LOGGER.debug("Content: no names from {}: {}", group.getKey(), e.toString());
+			}
+		}
 	}
 
 	private void findUpdates(ContentKind kind, List<InstalledContent.Item> items) {
@@ -351,7 +381,9 @@ public final class ContentManager {
 		for (InstalledContent.Item item : installed.list(kind)) {
 			if (item.path().equals(path)) {
 				ContentIndex.Entry entry = index.entry(item);
-				entry.sha1 = sha1(data);
+				FileHashes hashes = FileHashes.of(data);
+				entry.sha1 = hashes.sha1();
+				entry.fingerprint = hashes.curseFingerprint();
 				index.identified(entry, version, null, System.currentTimeMillis());
 				index.save();
 			}

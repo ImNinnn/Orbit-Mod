@@ -115,9 +115,17 @@ public final class MenuPlayer {
 	}
 
 	/** The names that take a whole row of the stack (Statistics shares its row with the square Settings button). */
-	private static final String[] STACK_LABELS = {"orbit_cosmetic.menu.host", "orbit_cosmetic.menu.social", "orbit_cosmetic.menu.hud", "orbit_cosmetic.menu.screenshots"};
-	private static final int SETTINGS_INDEX = 4;
-	private static final int STATS_INDEX = 5;
+	private static final String[] STACK_LABELS = {"orbit_cosmetic.menu.host", "orbit_cosmetic.menu.social", "orbit_cosmetic.menu.hud", "orbit_cosmetic.menu.content",
+		"orbit_cosmetic.menu.screenshots"};
+
+	/** The square Settings button and Statistics: always the last two of the stack. */
+	private static int settingsIndex(List<FlatButton> buttons) {
+		return buttons.size() - 2;
+	}
+
+	private static int statsIndex(List<FlatButton> buttons) {
+		return buttons.size() - 1;
+	}
 
 	/**
 	 * How wide the stack's buttons are with their names, or 0 when a name would not fit whole: on small windows they
@@ -234,17 +242,17 @@ public final class MenuPlayer {
 		int y = bottom - stackHeight;
 		for (int i = 0; i < buttons.size(); i++) {
 			FlatButton button = buttons.get(i);
-			if (shared && i == SETTINGS_INDEX) {
+			if (shared && i == settingsIndex(buttons)) {
 				continue;
 			}
-			if (shared && i == STATS_INDEX) {
+			if (shared && i == statsIndex(buttons)) {
 				button.setWidth(buttonWidth - 24);
 				button.setPosition(x, y);
-				buttons.get(SETTINGS_INDEX).setPosition(x + buttonWidth - 20, y);
+				buttons.get(settingsIndex(buttons)).setPosition(x + buttonWidth - 20, y);
 				y += 24;
 				continue;
 			}
-			if (i != SETTINGS_INDEX) {
+			if (i != settingsIndex(buttons)) {
 				button.setWidth(buttonWidth);
 			}
 			button.setPosition(x, y);
@@ -256,11 +264,11 @@ public final class MenuPlayer {
 	/** The update arrow, just left of the row of Statistics and Settings (or of the row along the top). */
 	private static void placeUpdateArrow(Screen screen, List<FlatButton> buttons) {
 		FlatButton arrow = UPDATE.get(screen);
-		if (arrow == null || buttons.size() <= STATS_INDEX) {
+		if (arrow == null || buttons.size() < 2) {
 			return;
 		}
-		FlatButton stats = buttons.get(STATS_INDEX);
-		FlatButton settings = buttons.get(SETTINGS_INDEX);
+		FlatButton stats = buttons.get(statsIndex(buttons));
+		FlatButton settings = buttons.get(settingsIndex(buttons));
 		int left = Math.min(stats.getX(), settings.getX());
 		if (Lists.first(buttons).getY() == stats.getY()) {
 			// Along the top: left of the whole row.

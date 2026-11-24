@@ -38,7 +38,7 @@ import java.util.Set;
 public final class ContentScreen extends OrbitScreen {
 	private static final int HEADER = 24;
 	private static final int PAD = 8;
-	private static final int SIDEBAR = 104;
+	private static final int SIDEBAR = 120;
 	private static final int ROW = 34;
 	private static final int PAGE = 20;
 	private static final List<String> SOURCES = List.of("modrinth", "curseforge", "gravity");
@@ -135,7 +135,7 @@ public final class ContentScreen extends OrbitScreen {
 		// The kinds, down the side.
 		int y = py() + HEADER + 6;
 		for (ContentKind each : ContentKind.values()) {
-			FlatButton button = addRenderableWidget(new FlatButton(px() + PAD, y, SIDEBAR - PAD, 18, Component.translatable("orbit_cosmetic.content.kind." + each.id()), null,
+			FlatButton button = addRenderableWidget(new FlatButton(px() + PAD, y, SIDEBAR - PAD * 2, 18, Component.translatable("orbit_cosmetic.content.kind." + each.id()), null,
 				FlatButton.Style.GHOST, b -> {
 					kind = each;
 					reset();
@@ -283,7 +283,8 @@ public final class ContentScreen extends OrbitScreen {
 		Theme.icon(graphics, "block", px + PAD, py + 8, Theme.RED);
 		graphics.text(font, title, px + PAD + 13, py + 8, Theme.TEXT, false);
 		graphics.fill(px + SIDEBAR, py + HEADER, px + SIDEBAR + 1, py + ph - 1, Theme.BORDER);
-		graphics.text(font, Component.literal(gameLabel()).withStyle(ChatFormatting.DARK_GRAY), px + PAD, py + ph - 14, Theme.FAINT, false);
+		// Within the sidebar.
+		graphics.text(font, Component.literal(font.plainSubstrByWidth(gameLabel(), SIDEBAR - PAD * 2)), px + PAD, py + ph - 14, Theme.FAINT, false);
 		if (searchBox != null) {
 			int boxX = searchBox.getX() - 12;
 			Theme.panel(graphics, boxX, searchBox.getY() - 4, searchBox.getWidth() + 14, 16, Theme.BACKGROUND);
@@ -345,10 +346,11 @@ public final class ContentScreen extends OrbitScreen {
 		}
 	}
 
+	/** The game installs are for, as players know it: "Fabric 26.3", "NeoForge 1.21.1". */
 	private String gameLabel() {
-		var game = ContentManager.game();
-		return "Minecraft " + game.minecraft() + " · " + game.loader().substring(0, 1).toUpperCase(Locale.ROOT) + game.loader().substring(1);
+		return dev.orbit.cosmetic.client.platform.OrbitPlatform.gameName();
 	}
+
 
 	private void iconOf(OrbitGraphics graphics, @Nullable String url, int x, int y) {
 		graphics.fill(x, y, x + 24, y + 24, Theme.PANEL_2);
