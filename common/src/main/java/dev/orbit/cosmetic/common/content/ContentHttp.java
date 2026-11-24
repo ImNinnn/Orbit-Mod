@@ -15,6 +15,24 @@ public interface ContentHttp {
 
 	String postJson(URI uri, String json, Map<String, String> headers) throws IOException;
 
+	/**
+	 * An address a source gave, made valid: file names can hold spaces and other characters a URL cannot (a pack named
+	 * "Forlorn Hollows GUI HUD menus.zip"), which are percent-encoded (as UTF-8); what is already encoded is kept.
+	 */
+	static URI uri(String url) {
+		StringBuilder out = new StringBuilder(url.length() + 16);
+		for (byte b : url.getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
+			int c = b & 0xFF;
+			boolean allowed = c > 32 && c < 127 && "\"<>\\^`{|}".indexOf(c) < 0;
+			if (allowed) {
+				out.append((char) c);
+			} else {
+				out.append('%').append(Character.toUpperCase(Character.forDigit(c >> 4, 16))).append(Character.toUpperCase(Character.forDigit(c & 0xF, 16)));
+			}
+		}
+		return URI.create(out.toString());
+	}
+
 	/** Java's HTTP client, with a user agent identifying Orbit (Modrinth asks for one). */
 	static ContentHttp jdk(String userAgent) {
 		HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NORMAL).build();

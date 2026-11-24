@@ -503,7 +503,7 @@ public final class ContentManager {
 	}
 
 	private byte[] download(String url, long expectedSize) throws IOException {
-		URI uri = URI.create(url);
+		URI uri = ContentHttp.uri(url);
 		if (!"https".equals(uri.getScheme())) {
 			throw new IOException("not a secure download: " + url);
 		}

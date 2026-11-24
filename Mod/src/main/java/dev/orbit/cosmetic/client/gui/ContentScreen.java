@@ -475,7 +475,7 @@ public final class ContentScreen extends OrbitScreen {
 			int wx = bx - 16;
 			boolean hot = inList && mouseX >= wx && mouseX < wx + 12 && mouseY >= by2 + 2 && mouseY < by2 + 14;
 			Theme.icon(graphics, "web", wx + 1, by2 + 4, hot ? Theme.TEXT : Theme.FAINT);
-			hits.add(new Hit(wx, by2 + 2, 12, 12, () -> Compat.openUri(java.net.URI.create(project.pageUrl())), Component.translatable("orbit_cosmetic.content.page")));
+			hits.add(new Hit(wx, by2 + 2, 12, 12, () -> Compat.openUri(dev.orbit.cosmetic.common.content.ContentHttp.uri(project.pageUrl())), Component.translatable("orbit_cosmetic.content.page")));
 			if (hot) {
 				return Component.translatable("orbit_cosmetic.content.page");
 			}
