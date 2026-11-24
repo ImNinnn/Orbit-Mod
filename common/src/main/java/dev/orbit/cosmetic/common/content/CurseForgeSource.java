@@ -67,15 +67,27 @@ public final class CurseForgeSource implements ContentSource {
 	}
 
 	@Override
-	public SearchPage search(String text, ContentKind kind, ContentQuery game, int offset, int limit) throws IOException {
+	public SearchPage search(String text, ContentKind kind, ContentFilter filter, int offset, int limit) throws IOException {
+		// Without words, "relevance" means the most popular.
+		int sort = filter.sort == ContentFilter.Sort.RELEVANCE && text.isBlank() ? 2 : filter.sort.curseForge;
 		StringBuilder url = new StringBuilder(base + "/v1/mods/search?gameId=" + MINECRAFT + "&classId=" + kind.curseForgeClass + "&gameVersion="
-			+ encode(game.minecraft()) + "&index=" + offset + "&pageSize=" + limit + "&sortOrder=desc&sortField=" + (text.isBlank() ? 2 : 1));
+			+ encode(filter.minecraft) + "&index=" + offset + "&pageSize=" + limit + "&sortOrder=desc&sortField=" + sort);
 		if (!text.isBlank()) {
 			url.append("&searchFilter=").append(encode(text));
 		}
-		String loader = game.loaderFor(kind);
-		if (loader != null && loaderType(loader) != 0) {
-			url.append("&modLoaderType=").append(loaderType(loader));
+		if (kind.usesLoader() && filter.loader != null && loaderType(filter.loader) != 0) {
+			url.append("&modLoaderType=").append(loaderType(filter.loader));
+		}
+		if (!filter.categories.isEmpty()) {
+			JsonArray ids = new JsonArray();
+			for (String category : filter.categories) {
+				try {
+					ids.add(Long.parseLong(category));
+				} catch (NumberFormatException ignored) {
+					// another source's category
+				}
+			}
+			url.append("&categoryIds=").append(encode(ids.toString()));
 		}
 		JsonObject body = object(http.get(URI.create(url.toString()), headers()));
 		List<ContentProject> hits = new ArrayList<>();
@@ -88,11 +100,14 @@ public final class CurseForgeSource implements ContentSource {
 	}
 
 	@Override
-	public List<ContentVersion> versions(String projectId, ContentKind kind, ContentQuery game) throws IOException {
-		StringBuilder url = new StringBuilder(base + "/v1/mods/" + encode(projectId) + "/files?pageSize=50&gameVersion=" + encode(game.minecraft()));
-		String loader = game.loaderFor(kind);
-		if (loader != null && loaderType(loader) != 0) {
-			url.append("&modLoaderType=").append(loaderType(loader));
+	public List<ContentVersion> versions(String projectId, ContentKind kind, @Nullable ContentQuery game) throws IOException {
+		StringBuilder url = new StringBuilder(base + "/v1/mods/" + encode(projectId) + "/files?pageSize=50");
+		if (game != null) {
+			url.append("&gameVersion=").append(encode(game.minecraft()));
+			String loader = game.loaderFor(kind);
+			if (loader != null && loaderType(loader) != 0) {
+				url.append("&modLoaderType=").append(loaderType(loader));
+			}
 		}
 		List<ContentVersion> versions = new ArrayList<>();
 		for (JsonElement element : array(object(http.get(URI.create(url.toString()), headers())), "data")) {
@@ -100,6 +115,18 @@ public final class CurseForgeSource implements ContentSource {
 		}
 		versions.sort((a, b) -> Long.compare(b.published(), a.published()));
 		return versions;
+	}
+
+	@Override
+	public List<ContentCategory> categories(ContentKind kind) throws IOException {
+		List<ContentCategory> out = new ArrayList<>();
+		String url = base + "/v1/categories?gameId=" + MINECRAFT + "&classId=" + kind.curseForgeClass;
+		for (JsonElement element : array(object(http.get(URI.create(url), headers())), "data")) {
+			JsonObject category = element.getAsJsonObject();
+			out.add(new ContentCategory(Long.toString(number(category, "id")), text(category, "name", "?")));
+		}
+		out.sort(java.util.Comparator.comparing(ContentCategory::name));
+		return out;
 	}
 
 	@Override
@@ -203,7 +230,12 @@ public final class CurseForgeSource implements ContentSource {
 		String fileName = text(json, "fileName", "file.jar");
 		List<ContentVersion.File> files = List.of(new ContentVersion.File(nullableText(json, "downloadUrl"), fileName, sha1, number(json, "fileLength"), true));
 		return new ContentVersion("curseforge", Long.toString(number(json, "modId")), Long.toString(number(json, "id")), text(json, "displayName", fileName), fileName,
-			games, loaders, files, dependencies, published);
+			games, loaders, files, dependencies, published, releaseType(number(json, "releaseType")));
+	}
+
+	/** CurseForge's release type (1 release, 2 beta, 3 alpha) by Modrinth's name. */
+	private static String releaseType(long type) {
+		return type == 2 ? ContentFilter.BETA : type == 3 ? ContentFilter.ALPHA : ContentFilter.RELEASE;
 	}
 
 	private static String encode(String value) {

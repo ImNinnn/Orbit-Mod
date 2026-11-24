@@ -82,8 +82,21 @@ public final class DiscordPresence {
 		}
 		shown = state;
 		String details = "Orbit Mod - " + dev.orbit.cosmetic.client.Updates.modVersion();
-		String game = Component.translatable("orbit_cosmetic.discord.game", OrbitPlatform.gameName()).getString();
+		String game = Component.translatable("orbit_cosmetic.discord.game", gameLine()).getString();
 		WORKER.execute(() -> send(details, state, game));
+	}
+
+	private static int modCount = -1;
+
+	/**
+	 * The game with its mod count, "Fabric 26.3 - 80 mods" (the mods in the mods folder, which do not change while the
+	 * game runs): Discord's second line ("Minecraft ...") and what friends see in Orbit.
+	 */
+	public static String gameLine() {
+		if (modCount < 0) {
+			modCount = OrbitPlatform.loadedMods().size();
+		}
+		return OrbitPlatform.gameName() + " - " + modCount + (modCount == 1 ? " mod" : " mods");
 	}
 
 	/** What the player does, as shown under the game. */
@@ -111,6 +124,13 @@ public final class DiscordPresence {
 		}
 		if (screen instanceof ScreenshotsScreen || screen instanceof ScreenshotViewScreen || screen instanceof ScreenshotEditScreen) {
 			return new String[] {"screenshots", ""};
+		}
+		if (screen != null && screen.getClass().getPackageName().endsWith(".client.hud")) {
+			return new String[] {"hud", ""};
+		}
+		if (screen instanceof dev.orbit.cosmetic.client.gui.ContentScreen || screen instanceof dev.orbit.cosmetic.client.gui.ContentVersionsScreen
+			|| screen instanceof dev.orbit.cosmetic.client.gui.ModCompareScreen) {
+			return new String[] {"content", ""};
 		}
 		if (minecraft.level == null) {
 			return new String[] {"menu", ""};

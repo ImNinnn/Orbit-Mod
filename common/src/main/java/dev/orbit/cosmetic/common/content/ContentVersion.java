@@ -6,10 +6,10 @@ import java.util.List;
 
 /**
  * One version of a project: its files (the primary one is what gets installed), the Minecraft versions and loaders it
- * is for, and the projects it needs.
+ * is for, the projects it needs, and its release type ("release", "beta" or "alpha").
  */
 public record ContentVersion(String source, String projectId, String id, String name, String versionNumber, List<String> gameVersions,
-	List<String> loaders, List<File> files, List<Dependency> dependencies, long published) {
+	List<String> loaders, List<File> files, List<Dependency> dependencies, long published, String type) {
 
 	/** A file of a version; {@code url} is null when the source does not allow downloading it elsewhere. */
 	public record File(@Nullable String url, String filename, @Nullable String sha1, long size, boolean primary) {

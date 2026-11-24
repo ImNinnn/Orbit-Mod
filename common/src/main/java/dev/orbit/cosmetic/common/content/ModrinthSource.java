@@ -54,16 +54,34 @@ public final class ModrinthSource implements ContentSource {
 	}
 
 	@Override
-	public SearchPage search(String text, ContentKind kind, ContentQuery game, int offset, int limit) throws IOException {
+	public SearchPage search(String text, ContentKind kind, ContentFilter filter, int offset, int limit) throws IOException {
 		JsonArray facets = new JsonArray();
 		facets.add(facet("project_type:" + kind.modrinthType));
-		facets.add(facet("versions:" + game.minecraft()));
-		String loader = game.loaderFor(kind);
-		if (loader != null) {
-			facets.add(facet("categories:" + loader));
+		facets.add(facet("versions:" + filter.minecraft));
+		// Mods: the mod loader; shaders: the shader loader (both are categories in Modrinth's search).
+		if (filter.loader != null && (kind == ContentKind.MOD || kind == ContentKind.SHADER)) {
+			facets.add(facet("categories:" + filter.loader));
 		}
-		String url = base + "/search?query=" + encode(text) + "&facets=" + encode(facets.toString()) + "&offset=" + offset + "&limit=" + limit
-			+ (text.isBlank() ? "&index=downloads" : "");
+		for (String category : filter.categories) {
+			facets.add(facet("categories:" + category));
+		}
+		if (filter.client) {
+			facets.add(facets("client_side:required", "client_side:optional"));
+		}
+		if (filter.server) {
+			facets.add(facets("server_side:required", "server_side:optional"));
+		}
+		// Gravity's catalogue (all open source, no disclosures) knows no more than these.
+		if (id.equals("modrinth")) {
+			if (filter.openSource) {
+				facets.add(facet("open_source:true"));
+			}
+			for (String exclusion : filter.exclusions) {
+				facets.add(facet("disclosure_types!=" + exclusion));
+			}
+		}
+		String sort = filter.sort == ContentFilter.Sort.RELEVANCE && text.isBlank() ? "downloads" : filter.sort.modrinth;
+		String url = base + "/search?query=" + encode(text) + "&facets=" + encode(facets.toString()) + "&offset=" + offset + "&limit=" + limit + "&index=" + sort;
 		JsonObject body = object(http.get(URI.create(url), Map.of()));
 		List<ContentProject> hits = new ArrayList<>();
 		for (JsonElement element : array(body, "hits")) {
@@ -93,11 +111,14 @@ public final class ModrinthSource implements ContentSource {
 	}
 
 	@Override
-	public List<ContentVersion> versions(String projectId, ContentKind kind, ContentQuery game) throws IOException {
-		StringBuilder url = new StringBuilder(base + "/project/" + encode(projectId) + "/version?game_versions=" + encode(list(game.minecraft())));
-		String loader = versionLoader(kind, game);
-		if (loader != null) {
-			url.append("&loaders=").append(encode(list(loader)));
+	public List<ContentVersion> versions(String projectId, ContentKind kind, @Nullable ContentQuery game) throws IOException {
+		StringBuilder url = new StringBuilder(base + "/project/" + encode(projectId) + "/version");
+		if (game != null) {
+			url.append("?game_versions=").append(encode(list(game.minecraft())));
+			String loader = versionLoader(kind, game);
+			if (loader != null) {
+				url.append("&loaders=").append(encode(list(loader)));
+			}
 		}
 		List<ContentVersion> versions = new ArrayList<>();
 		for (JsonElement element : Json.parseLenient(http.get(URI.create(url.toString()), Map.of()), MAX_DEPTH).getAsJsonArray()) {
@@ -105,6 +126,38 @@ public final class ModrinthSource implements ContentSource {
 		}
 		versions.sort((a, b) -> Long.compare(b.published(), a.published()));
 		return versions;
+	}
+
+	/** Minecraft's versions, newest first: releases, or every snapshot too. */
+	public List<String> gameVersions(boolean snapshots) throws IOException {
+		List<String> out = new ArrayList<>();
+		for (JsonElement element : Json.parseLenient(http.get(URI.create(base + "/tag/game_version"), Map.of()), MAX_DEPTH).getAsJsonArray()) {
+			JsonObject version = element.getAsJsonObject();
+			if (snapshots || text(version, "version_type", "").equals("release")) {
+				out.add(text(version, "version", "?"));
+			}
+		}
+		return out;
+	}
+
+	@Override
+	public List<ContentCategory> categories(ContentKind kind) throws IOException {
+		List<ContentCategory> out = new ArrayList<>();
+		for (JsonElement element : Json.parseLenient(http.get(URI.create(base + "/tag/category"), Map.of()), MAX_DEPTH).getAsJsonArray()) {
+			JsonObject category = element.getAsJsonObject();
+			// Modrinth also lists resolutions and features here: the categories proper only.
+			if (kind.modrinthType.equals(text(category, "project_type", "")) && text(category, "header", "categories").equals("categories")) {
+				String name = text(category, "name", "");
+				out.add(new ContentCategory(name, text(category, "display_name", capitalized(name))));
+			}
+		}
+		out.sort(java.util.Comparator.comparing(ContentCategory::name));
+		return out;
+	}
+
+	private static String capitalized(String name) {
+		String spaced = name.replace('-', ' ');
+		return spaced.isEmpty() ? spaced : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
 	}
 
 	@Override
@@ -198,7 +251,7 @@ public final class ModrinthSource implements ContentSource {
 			// no date: oldest
 		}
 		return new ContentVersion(id, text(json, "project_id", ""), text(json, "id", ""), text(json, "name", ""), text(json, "version_number", ""),
-			strings(json, "game_versions"), strings(json, "loaders"), files, dependencies, published);
+			strings(json, "game_versions"), strings(json, "loaders"), files, dependencies, published, text(json, "version_type", ContentFilter.RELEASE));
 	}
 
 	private @Nullable String page(ContentKind kind, String slug) {
@@ -217,6 +270,14 @@ public final class ModrinthSource implements ContentSource {
 	private static JsonArray facet(String value) {
 		JsonArray group = new JsonArray();
 		group.add(value);
+		return group;
+	}
+
+	private static JsonArray facets(String... values) {
+		JsonArray group = new JsonArray();
+		for (String value : values) {
+			group.add(value);
+		}
 		return group;
 	}
 

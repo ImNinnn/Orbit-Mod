@@ -102,6 +102,32 @@ public final class Theme {
 		graphics.fill(on ? x + 11 : x + 1, y + 1, on ? x + 19 : x + 9, y + 9, on ? TEXT : FAINT);
 	}
 
+	/**
+	 * A progress bar (downloads): {@code fraction} from 0 to 1 filled in Orbit red; below 0 (waiting for its turn) a
+	 * stripe going back and forth.
+	 */
+	public static void progressBar(OrbitGraphics graphics, int x, int y, int width, int height, float fraction) {
+		graphics.fill(x, y, x + width, y + height, PANEL_2);
+		graphics.outline(x, y, width, height, BORDER_LIGHT);
+		if (fraction <= 0) {
+			int stripe = Math.max(6, width / 5);
+			long phase = System.currentTimeMillis() / 12 % (2L * (width - 2 - stripe));
+			int at = (int) (phase < width - 2 - stripe ? phase : 2L * (width - 2 - stripe) - phase);
+			graphics.fill(x + 1 + at, y + 1, x + 1 + at + stripe, y + height - 1, RED_DARK);
+			return;
+		}
+		graphics.fill(x + 1, y + 1, x + 1 + Math.round((width - 2) * Math.min(1f, fraction)), y + height - 1, RED);
+	}
+
+	/** A 10x10 checkbox. */
+	public static void checkbox(OrbitGraphics graphics, int x, int y, boolean checked, boolean hot) {
+		graphics.fill(x, y, x + 10, y + 10, hot ? TEXT : BORDER_LIGHT);
+		graphics.fill(x + 1, y + 1, x + 9, y + 9, checked ? RED_DARK : PANEL_2);
+		if (checked) {
+			icon(graphics, "check_small", x, y, TEXT);
+		}
+	}
+
 	/** A 9x9 icon, tinted. */
 	private static final Identifier VANILLA_BUTTON = Identifier.withDefaultNamespace("widget/button");
 	private static final Identifier VANILLA_BUTTON_HOT = Identifier.withDefaultNamespace("widget/button_highlighted");

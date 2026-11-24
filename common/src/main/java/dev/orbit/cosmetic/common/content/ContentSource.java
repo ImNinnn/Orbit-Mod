@@ -1,5 +1,7 @@
 package dev.orbit.cosmetic.common.content;
 
+import org.jspecify.annotations.Nullable;
+
 import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
@@ -10,10 +12,13 @@ public interface ContentSource {
 	/** Its ID ("modrinth", "gravity", "curseforge"), kept with installed files. */
 	String id();
 
-	SearchPage search(String text, ContentKind kind, ContentQuery game, int offset, int limit) throws IOException;
+	SearchPage search(String text, ContentKind kind, ContentFilter filter, int offset, int limit) throws IOException;
 
-	/** The project's versions for this game, newest first. */
-	List<ContentVersion> versions(String projectId, ContentKind kind, ContentQuery game) throws IOException;
+	/** The project's versions for a game (null: every version, for picking an older one), newest first. */
+	List<ContentVersion> versions(String projectId, ContentKind kind, @Nullable ContentQuery game) throws IOException;
+
+	/** The categories of a kind of content, to filter on. */
+	List<ContentCategory> categories(ContentKind kind) throws IOException;
 
 	/** Projects by ID (for names and icons of installed files and dependencies). */
 	Map<String, ContentProject> projects(Collection<String> ids, ContentKind kind) throws IOException;

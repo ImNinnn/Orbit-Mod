@@ -9,7 +9,9 @@ import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
 import dev.orbit.cosmetic.client.gui.ui.Theme;
 import dev.orbit.cosmetic.client.input.OrbitClick;
 import dev.orbit.cosmetic.client.relaunch.Relaunch;
+import dev.orbit.cosmetic.common.content.ContentFilter;
 import dev.orbit.cosmetic.common.content.ContentKind;
+import dev.orbit.cosmetic.common.content.ContentQuery;
 import dev.orbit.cosmetic.common.content.ContentProject;
 import dev.orbit.cosmetic.common.content.ContentSource;
 import dev.orbit.cosmetic.common.util.Clamp;
@@ -48,6 +50,10 @@ public final class ContentScreen extends OrbitScreen {
 	private static ContentKind kind = ContentKind.MOD;
 	private static String sourceId = "modrinth";
 	private static String query = "";
+	/** Each kind's filters (this game's version and loader at first), and whether the filter panel shows. */
+	private static final Map<ContentKind, ContentFilter> FILTERS = new java.util.EnumMap<>(ContentKind.class);
+	private static boolean filtersOpen;
+	private static final int FILTERS_WIDTH = 150;
 
 	private final ContentManager content = ContentManager.get();
 	private List<ContentManager.Installed> installedList = List.of();
@@ -55,6 +61,8 @@ public final class ContentScreen extends OrbitScreen {
 	private int total;
 	private boolean loading;
 	private @Nullable String status;
+	private boolean statusFailed;
+	private @Nullable ContentFilterPanel filterPanel;
 	/** Projects being installed, and installed during this visit, by source/ID. */
 	private final Set<String> installing = new HashSet<>();
 	private Set<String> installedProjects = Set.of();
@@ -107,7 +115,40 @@ public final class ContentScreen extends OrbitScreen {
 	}
 
 	private int listBottom() {
-		return py() + ph() - PAD;
+		return py() + ph() - PAD - (status != null ? 18 : 0);
+	}
+
+	/** The right edge of the list (the filter panel, when open, is right of it). */
+	private int listRight() {
+		return px() + pw() - PAD - (browsing && filtersOpen && !filtersOverList() ? FILTERS_WIDTH + 6 : 0);
+	}
+
+	/** On narrow windows the filter panel covers the right of the list instead of narrowing it. */
+	private boolean filtersOverList() {
+		return px() + pw() - PAD - listX() - FILTERS_WIDTH - 6 < 300;
+	}
+
+	private int filtersX() {
+		return px() + pw() - PAD - FILTERS_WIDTH;
+	}
+
+	private static ContentFilter filter() {
+		return FILTERS.computeIfAbsent(kind, each -> {
+			ContentQuery game = ContentManager.game();
+			return new ContentFilter(game.minecraft(), game.loaderFor(each));
+		});
+	}
+
+	/** What happened last, in a bar under the list (white on dark, red when it failed). */
+	static void statusBar(OrbitGraphics graphics, net.minecraft.client.gui.Font font, String text, boolean failed, int x, int y, int width) {
+		Theme.panel(graphics, x, y, width, 15, Theme.PANEL_2);
+		Theme.icon(graphics, failed ? "close" : "check", x + 4, y + 3, failed ? Theme.RED : Theme.GREEN);
+		graphics.text(font, Component.literal(font.plainSubstrByWidth(text, width - 20)), x + 16, y + 4, failed ? 0xFFFF8A8A : Theme.TEXT, false);
+	}
+
+	private void status(String text, boolean failed) {
+		status = text;
+		statusFailed = failed;
 	}
 
 	@Override
@@ -163,13 +204,19 @@ public final class ContentScreen extends OrbitScreen {
 				Component label = Component.translatable("orbit_cosmetic.content.source." + source);
 				int width = font.width(label) + 12;
 				FlatButton button = addRenderableWidget(new FlatButton(sx, tabY + 22, width, 16, label, null, FlatButton.Style.GHOST, b -> {
+					if (!sourceId.equals(source)) {
+						// Categories are each source's own.
+						FILTERS.values().forEach(filter -> filter.categories.clear());
+					}
 					sourceId = source;
 					reset();
 				}));
 				button.setSelected(source.equals(sourceId));
 				sx += width + 4;
 			}
-			searchBox = new EditBox(font, right - 140, tabY + 26, 126, 10, Component.translatable("orbit_cosmetic.menu.search"));
+			// The search box takes what the sources leave (beside the filter button).
+			int searchX = Math.max(sx + 22 + 14, right - 140);
+			searchBox = new EditBox(font, searchX, tabY + 26, Math.max(40, right - searchX - 14), 10, Component.translatable("orbit_cosmetic.menu.search"));
 			searchBox.setBordered(false);
 			searchBox.setHint(Component.translatable("orbit_cosmetic.menu.search").withStyle(ChatFormatting.DARK_GRAY));
 			searchBox.setTextColor(Theme.TEXT);
@@ -181,6 +228,15 @@ public final class ContentScreen extends OrbitScreen {
 				}
 			});
 			addRenderableWidget(searchBox);
+			FlatButton filters = addRenderableWidget(FlatButton.icon(searchBox.getX() - 12 - 22, tabY + 22, 18, "filter", Component.translatable("orbit_cosmetic.content.filters"),
+				filtersOpen ? FlatButton.Style.PRIMARY : FlatButton.Style.SECONDARY, b -> {
+					filtersOpen = !filtersOpen;
+					rebuildWidgets();
+				}));
+			filters.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.content.filters")));
+			if (filterPanel == null) {
+				filterPanel = new ContentFilterPanel(font, () -> search(true));
+			}
 		} else {
 			searchBox = null;
 		}
@@ -231,14 +287,14 @@ public final class ContentScreen extends OrbitScreen {
 		loading = true;
 		status = null;
 		ContentKind searchedKind = kind;
-		content.search(source, query, searchedKind, results.size(), PAGE).whenComplete((page, error) -> Minecraft.getInstance().execute(() -> {
+		content.search(source, query, searchedKind, filter(), results.size(), PAGE).whenComplete((page, error) -> Minecraft.getInstance().execute(() -> {
 			if (generation != searchGeneration) {
 				return;
 			}
 			loading = false;
 			if (error != null) {
-				status = Component.translatable(sourceId.equals("curseforge") ? "orbit_cosmetic.content.curseforge_unavailable" : "orbit_cosmetic.content.unreachable",
-					ContentManager.message(error)).getString();
+				status(Component.translatable(sourceId.equals("curseforge") ? "orbit_cosmetic.content.curseforge_unavailable" : "orbit_cosmetic.content.unreachable",
+					ContentManager.message(error)).getString(), true);
 				return;
 			}
 			results.addAll(page.hits());
@@ -253,15 +309,15 @@ public final class ContentScreen extends OrbitScreen {
 		}
 		String key = project.source() + "/" + project.id();
 		installing.add(key);
-		content.install(source, project).whenComplete((names, error) -> Minecraft.getInstance().execute(() -> {
+		content.install(source, project, filter()).whenComplete((names, error) -> Minecraft.getInstance().execute(() -> {
 			installing.remove(key);
 			if (error != null) {
-				status = Component.translatable("orbit_cosmetic.content.install_failed", project.title(), ContentManager.message(error)).getString();
+				status(Component.translatable("orbit_cosmetic.content.install_failed", project.title(), ContentManager.message(error)).getString(), true);
 			} else {
 				installedProjects = new HashSet<>(installedProjects);
 				installedProjects.add(key);
-				status = Component.translatable(names.size() > 1 ? "orbit_cosmetic.content.installed_with" : "orbit_cosmetic.content.installed_one", project.title(),
-					names.size() - 1).getString();
+				status(Component.translatable(names.size() > 1 ? "orbit_cosmetic.content.installed_with" : "orbit_cosmetic.content.installed_one", project.title(),
+					names.size() - 1).getString(), false);
 				lastRefresh.remove(kind.id());
 			}
 			if (Compat.screen() == this) {
@@ -280,7 +336,7 @@ public final class ContentScreen extends OrbitScreen {
 		int ph = ph();
 		Theme.panel(graphics, px, py, pw, ph);
 		graphics.fill(px + 1, py + 1, px + pw - 1, py + HEADER, Theme.PANEL_2);
-		Theme.icon(graphics, "block", px + PAD, py + 8, Theme.RED);
+		Theme.icon(graphics, "content", px + PAD, py + 8, Theme.RED);
 		graphics.text(font, title, px + PAD + 13, py + 8, Theme.TEXT, false);
 		graphics.fill(px + SIDEBAR, py + HEADER, px + SIDEBAR + 1, py + ph - 1, Theme.BORDER);
 		// Within the sidebar.
@@ -296,12 +352,16 @@ public final class ContentScreen extends OrbitScreen {
 		int top = listTop();
 		int bottom = listBottom();
 		int x = listX();
-		int width = px + pw - PAD - x;
+		int width = listRight() - x;
 		graphics.enableScissor(x, top, x + width, bottom);
 		int y = top - (int) scroll;
 		Component tooltip = null;
 		if (browsing) {
+			boolean hideInstalled = filter().hideInstalled;
 			for (ContentProject project : results) {
+				if (hideInstalled && installedProjects.contains(project.source() + "/" + project.id())) {
+					continue;
+				}
 				if (y + ROW >= top && y <= bottom) {
 					Component hovered = browseRow(graphics, project, x, y, width, mouseX, mouseY, top, bottom);
 					tooltip = hovered != null ? hovered : tooltip;
@@ -327,8 +387,6 @@ public final class ContentScreen extends OrbitScreen {
 		Component empty = null;
 		if (loading && (browsing ? results.isEmpty() : installedList.isEmpty())) {
 			empty = Component.translatable("orbit_cosmetic.content.loading");
-		} else if (status != null) {
-			graphics.text(font, Component.literal(status).withStyle(ChatFormatting.GRAY), x, bottom + 1 - 9 - 2, Theme.MUTED, false);
 		} else if (!browsing && installedList.isEmpty()) {
 			empty = Component.translatable("orbit_cosmetic.content.none_installed");
 		} else if (browsing && results.isEmpty() && !loading) {
@@ -336,6 +394,20 @@ public final class ContentScreen extends OrbitScreen {
 		}
 		if (empty != null) {
 			graphics.centeredText(font, empty.copy().withStyle(ChatFormatting.GRAY), x + width / 2, top + 30, Theme.TEXT);
+		}
+		if (status != null) {
+			statusBar(graphics, font, status, statusFailed, x, bottom + 3, px + pw - PAD - x);
+		}
+		if (browsing && filterPanel != null && filtersOpen) {
+			filterPanel.draw(graphics, filter(), kind, sourceId, ContentManager.game(), filtersX(), top, FILTERS_WIDTH, bottom - top, mouseX, mouseY);
+		}
+		if (browsing && filter().otherGame(ContentManager.game(), kind)) {
+			// Content for another game: found, installable, but it will not load in this one.
+			ContentFilter filter = filter();
+			String game = (filter.loader != null && kind.usesLoader() ? Component.translatable("orbit_cosmetic.content.loader." + filter.loader).getString() + " " : "")
+				+ filter.minecraft;
+			graphics.text(font, Component.literal(font.plainSubstrByWidth(Component.translatable("orbit_cosmetic.content.other_game", game).getString(),
+				px + pw - PAD - listX() - 152)), listX() + 152, py + HEADER + 8, Theme.YELLOW, false);
 		}
 		if (content.restartNeeded() && !browsing) {
 			// Beside the tabs.
@@ -371,14 +443,14 @@ public final class ContentScreen extends OrbitScreen {
 		String key = project.source() + "/" + project.id();
 		int buttonWidth = 56;
 		// Room for the button and the web page link left of it.
-		int textWidth = width - 36 - buttonWidth - 24;
+		int textWidth = width - 36 - buttonWidth - 40;
 		graphics.text(font, Component.literal(font.plainSubstrByWidth(project.title(), textWidth)), x + 34, y + 5, Theme.TEXT, false);
 		String by = project.author().isEmpty() ? "" : project.author() + " · ";
 		graphics.text(font, Component.literal(font.plainSubstrByWidth(by + downloads(project.downloads()) + " · " + project.summary(), textWidth)), x + 34, y + 17, Theme.FAINT, false);
 		int bx = x + width - buttonWidth - 4;
 		int by2 = y + 8;
 		if (installing.contains(key)) {
-			graphics.centeredText(font, Component.translatable("orbit_cosmetic.content.installing"), bx + buttonWidth / 2, by2 + 4, Theme.MUTED);
+			Theme.progressBar(graphics, bx, by2 + 4, buttonWidth, 8, content.progress(key));
 		} else if (installedProjects.contains(key)) {
 			Theme.icon(graphics, "check", bx + buttonWidth / 2 - 4, by2 + 4, Theme.GREEN);
 		} else {
@@ -386,6 +458,18 @@ public final class ContentScreen extends OrbitScreen {
 			Theme.panel(graphics, bx, by2, buttonWidth, 16, hot ? Theme.RED : Theme.RED_DARK);
 			graphics.centeredText(font, Component.translatable("orbit_cosmetic.content.install"), bx + buttonWidth / 2, by2 + 4, Theme.TEXT);
 			hits.add(new Hit(bx, by2, buttonWidth, 16, () -> install(project), null));
+		}
+		// Every version (an older one, another game's).
+		int vx = bx - 16 - (project.pageUrl() != null ? 16 : 0);
+		boolean versionsHot = inList && mouseX >= vx && mouseX < vx + 12 && mouseY >= by2 + 2 && mouseY < by2 + 14;
+		Theme.icon(graphics, "clock", vx + 1, by2 + 4, versionsHot ? Theme.TEXT : Theme.FAINT);
+		ContentSource source = content.source(project.source());
+		if (source != null) {
+			hits.add(new Hit(vx, by2 + 2, 12, 12, () -> Compat.setScreen(new ContentVersionsScreen(this, source, project.id(), project.title(), kind, null)),
+				Component.translatable("orbit_cosmetic.content.versions")));
+		}
+		if (versionsHot) {
+			return Component.translatable("orbit_cosmetic.content.versions");
 		}
 		if (project.pageUrl() != null) {
 			int wx = bx - 16;
@@ -406,7 +490,8 @@ public final class ContentScreen extends OrbitScreen {
 			graphics.fill(x, y, x + width, y + ROW - 2, Theme.PANEL_HOVER);
 		}
 		iconOf(graphics, item.entry().iconUrl, x + 4, y + 4);
-		int textWidth = width - 36 - 110;
+		// Room for the buttons on the right (and an update's progress bar).
+		int textWidth = width - 36 - (content.progress(ContentManager.updateKey(item)) >= 0 ? 170 : 104);
 		graphics.text(font, Component.literal(font.plainSubstrByWidth(item.title(), textWidth)), x + 34, y + 5, enabled ? Theme.TEXT : Theme.FAINT, false);
 		String detail = item.entry().version != null ? item.entry().version + " · " + item.item().name() : item.item().name();
 		graphics.text(font, Component.literal(font.plainSubstrByWidth(detail, textWidth)), x + 34, y + 17, Theme.FAINT, false);
@@ -445,14 +530,25 @@ public final class ContentScreen extends OrbitScreen {
 				graphics.fill(bx - 1, y + 15, bx + 10, y + 16, Theme.RED);
 			}
 		}
-		// An update.
-		if (item.update() != null) {
+		// Another version (an older one).
+		ContentSource itemSource = item.entry().known() ? content.source(item.entry().source) : null;
+		if (itemSource != null) {
+			bx -= 16;
+			tooltip = action(graphics, "clock", bx, y + 11, Theme.FAINT, mouseX, mouseY, inList, Component.translatable("orbit_cosmetic.content.versions"),
+				() -> Compat.setScreen(new ContentVersionsScreen(this, itemSource, item.entry().projectId, item.title(), kind, item)), tooltip);
+		}
+		// An update: its download, or the button.
+		float updating = content.progress(ContentManager.updateKey(item));
+		if (updating >= 0) {
+			bx -= 64;
+			Theme.progressBar(graphics, bx, y + 12, 60, 8, updating);
+		} else if (item.update() != null) {
 			bx -= 16;
 			tooltip = action(graphics, "update", bx, y + 11, Theme.GREEN, mouseX, mouseY, inList,
 				Component.translatable("orbit_cosmetic.content.update", item.update().versionNumber()), () -> content.update(item)
 					.whenComplete((names, error) -> Minecraft.getInstance().execute(() -> {
-						status = error != null ? Component.translatable("orbit_cosmetic.content.install_failed", item.title(), ContentManager.message(error)).getString()
-							: Component.translatable("orbit_cosmetic.content.updated", item.title()).getString();
+						status(error != null ? Component.translatable("orbit_cosmetic.content.install_failed", item.title(), ContentManager.message(error)).getString()
+							: Component.translatable("orbit_cosmetic.content.updated", item.title()).getString(), error != null);
 						rebuildAfterChange();
 					})), tooltip);
 		}
@@ -495,6 +591,9 @@ public final class ContentScreen extends OrbitScreen {
 		if (super.mouseClicked(event, doubleClick)) {
 			return true;
 		}
+		if (browsing && filtersOpen && filterPanel != null && event.x() >= filtersX() && event.y() >= listTop() && event.y() < listBottom()) {
+			return filterPanel.click(event.x(), event.y());
+		}
 		if (event.y() >= listTop() && event.y() < listBottom()) {
 			for (Hit hit : List.copyOf(hits)) {
 				if (hit.contains(event.x(), event.y())) {
@@ -509,6 +608,10 @@ public final class ContentScreen extends OrbitScreen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (browsing && filtersOpen && filterPanel != null && mouseX >= filtersX()) {
+			filterPanel.scroll(scrollY);
+			return true;
+		}
 		int height = listBottom() - listTop();
 		scroll = Clamp.clamp(scroll - scrollY * 30, 0, Math.max(0, contentHeight - height));
 		return true;

@@ -66,6 +66,7 @@ public final class ModCompareScreen extends OrbitScreen {
 	private final Set<String> installing = new HashSet<>();
 	private final Set<String> installed = new HashSet<>();
 	private @Nullable String status;
+	private boolean failed;
 	private final List<Hit> hits = new ArrayList<>();
 	private double scroll;
 	private int contentHeight;
@@ -195,7 +196,7 @@ public final class ModCompareScreen extends OrbitScreen {
 	}
 
 	private int listBottom() {
-		return py() + ph() - PAD - 12;
+		return py() + ph() - PAD - 18;
 	}
 
 	/** Each player's column (and card): x and width. */
@@ -315,6 +316,7 @@ public final class ModCompareScreen extends OrbitScreen {
 		ContentProject project = new ContentProject(mod.source(), mod.project(), mod.project(), row.name(), "", "", mod.icon(), 0, ContentKind.MOD, null);
 		content.install(source, project).whenComplete((names, error) -> Minecraft.getInstance().execute(() -> {
 			installing.remove(key);
+			failed = error != null;
 			if (error != null) {
 				status = Component.translatable("orbit_cosmetic.content.install_failed", row.name(), ContentManager.message(error)).getString();
 			} else {
@@ -339,7 +341,7 @@ public final class ModCompareScreen extends OrbitScreen {
 		int ph = ph();
 		Theme.panel(graphics, px, py, pw, ph);
 		graphics.fill(px + 1, py + 1, px + pw - 1, py + HEADER, Theme.PANEL_2);
-		Theme.icon(graphics, "block", px + PAD, py + 8, Theme.RED);
+		Theme.icon(graphics, "content", px + PAD, py + 8, Theme.RED);
 		graphics.text(font, Component.literal(font.plainSubstrByWidth(title.getString(), pw / 2)), px + PAD + 13, py + 8, Theme.TEXT, false);
 		hits.clear();
 		Component tooltip = null;
@@ -379,7 +381,7 @@ public final class ModCompareScreen extends OrbitScreen {
 			line = Component.translatable("orbit_cosmetic.mods.unavailable", String.join(", ", unavailable)).getString();
 		}
 		if (line != null) {
-			graphics.text(font, Component.literal(font.plainSubstrByWidth(line, width)), x, bottom + 3, Theme.MUTED, false);
+			ContentScreen.statusBar(graphics, font, line, status != null && failed, x, bottom + 2, width);
 		}
 		if (tooltip != null) {
 			graphics.tooltip(font, tooltip, mouseX, mouseY);
@@ -511,7 +513,7 @@ public final class ModCompareScreen extends OrbitScreen {
 		}
 		String key = key(mod);
 		if (installing.contains(key)) {
-			graphics.text(font, Component.translatable("orbit_cosmetic.content.installing"), x + 2, y + 5, Theme.MUTED, false);
+			Theme.progressBar(graphics, x, y + 4, Math.min(w, 84), 8, ContentManager.get().progress(key));
 			return null;
 		}
 		if (isInstalled(mod)) {

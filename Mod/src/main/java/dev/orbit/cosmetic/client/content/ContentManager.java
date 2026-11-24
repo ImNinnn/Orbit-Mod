@@ -2,6 +2,8 @@ package dev.orbit.cosmetic.client.content;
 
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
+import dev.orbit.cosmetic.common.content.ContentCategory;
+import dev.orbit.cosmetic.common.content.ContentFilter;
 import dev.orbit.cosmetic.common.content.ContentHttp;
 import dev.orbit.cosmetic.common.content.ContentIndex;
 import dev.orbit.cosmetic.common.content.ContentKind;
@@ -294,8 +296,76 @@ public final class ContentManager {
 
 	// ---------------------------------------------------------------- searching and installing
 
-	public CompletableFuture<SearchPage> search(ContentSource source, String text, ContentKind kind, int offset, int limit) {
-		return supply(() -> source.search(text, kind, game(), offset, limit));
+	public CompletableFuture<SearchPage> search(ContentSource source, String text, ContentKind kind, ContentFilter filter, int offset, int limit) {
+		return supply(() -> source.search(text, kind, filter, offset, limit));
+	}
+
+	private final Map<String, List<ContentCategory>> categories = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** A source's categories for a kind (asked once while the game runs). */
+	public CompletableFuture<List<ContentCategory>> categories(ContentSource source, ContentKind kind) {
+		String key = source.id() + "/" + kind.id();
+		List<ContentCategory> known = categories.get(key);
+		if (known != null) {
+			return CompletableFuture.completedFuture(known);
+		}
+		return supply(() -> {
+			List<ContentCategory> found = source.categories(kind);
+			categories.put(key, found);
+			return found;
+		});
+	}
+
+	private final Map<Boolean, List<String>> gameVersions = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** Minecraft's versions (releases, or with snapshots), newest first, from Modrinth (asked once). */
+	public CompletableFuture<List<String>> gameVersions(boolean snapshots) {
+		List<String> known = gameVersions.get(snapshots);
+		if (known != null) {
+			return CompletableFuture.completedFuture(known);
+		}
+		return supply(() -> {
+			List<String> found = modrinth().gameVersions(snapshots);
+			gameVersions.put(snapshots, found);
+			return found;
+		});
+	}
+
+	/** Every version of a project (newest first), to pick an older one or one for another game. */
+	public CompletableFuture<List<ContentVersion>> allVersions(ContentSource source, String projectId, ContentKind kind) {
+		return supply(() -> source.versions(projectId, kind, null));
+	}
+
+	// ---------------------------------------------------------------- progress
+
+	/** Downloads in progress, 0 to 1 (0 also while waiting for its turn), by source/project or "update/" + file. */
+	private final Map<String, Float> progress = new java.util.concurrent.ConcurrentHashMap<>();
+	/** The task the worker downloads for now. */
+	private volatile @Nullable String current;
+
+	/** How far the download of a project (source/ID) or an update ("update/" + file) is, or -1 when none runs. */
+	public float progress(String key) {
+		Float value = progress.get(key);
+		return value == null ? -1 : value;
+	}
+
+	public static String updateKey(Installed content) {
+		return "update/" + key(content.item());
+	}
+
+	/** Runs a download task, its progress under {@code key} until it ends. */
+	private <T> CompletableFuture<T> tracked(String key, Work<T> work) {
+		progress.put(key, 0f);
+		CompletableFuture<T> future = supply(() -> {
+			current = key;
+			try {
+				return work.run();
+			} finally {
+				current = null;
+			}
+		});
+		future.whenComplete((value, error) -> progress.remove(key));
+		return future;
 	}
 
 	/** Projects already installed (by source and project ID), to mark search results. */
@@ -314,20 +384,50 @@ public final class ContentManager {
 	 * (from the same source). Completes with the names of what was installed.
 	 */
 	public CompletableFuture<List<String>> install(ContentSource source, ContentProject project) {
-		return supply(() -> {
+		ContentFilter filter = new ContentFilter(game().minecraft(), game().loaderFor(project.kind()));
+		filter.releaseTypes.add(ContentFilter.RELEASE);
+		filter.releaseTypes.add(ContentFilter.BETA);
+		filter.releaseTypes.add(ContentFilter.ALPHA);
+		return install(source, project, filter);
+	}
+
+	/**
+	 * The same, for the Minecraft version and loader a filter names (another game's when the player chose it) and
+	 * the newest of its release types.
+	 */
+	public CompletableFuture<List<String>> install(ContentSource source, ContentProject project, ContentFilter filter) {
+		return tracked(source.id() + "/" + project.id(), () -> {
 			List<String> names = new ArrayList<>();
 			Set<String> have = installedProjects(project.kind());
-			installProject(source, project.id(), project.kind(), have, names, 0);
-			if (project.kind() == ContentKind.MOD) {
-				restartNeeded = true;
+			installProject(source, project.id(), project.kind(), filter, have, names, 0);
+			changed(project.kind());
+			return names;
+		});
+	}
+
+	/**
+	 * Installs one chosen version (an older one, or one for another game), with what it needs; it replaces the
+	 * installed file it is given (changing an installed item's version).
+	 */
+	public CompletableFuture<List<String>> installVersion(ContentSource source, ContentVersion version, ContentKind kind, @Nullable Installed replacing) {
+		return tracked(source.id() + "/" + version.projectId(), () -> {
+			List<String> names = new ArrayList<>();
+			install(version, kind, replacing == null ? null : replacing.item());
+			names.add(version.name());
+			Set<String> have = installedProjects(kind);
+			ContentFilter filter = new ContentFilter(game().minecraft(), game().loaderFor(kind));
+			installDependencies(source, version, kind, filter, have, names, 0);
+			if (replacing != null) {
+				updates.remove(key(replacing.item()));
 			}
+			changed(kind);
 			return names;
 		});
 	}
 
 	/** Updates an installed file to the version found. */
 	public CompletableFuture<List<String>> update(Installed content) {
-		return supply(() -> {
+		return tracked(updateKey(content), () -> {
 			ContentVersion update = content.update();
 			ContentSource source = update == null ? null : source(update.source());
 			if (update == null || source == null) {
@@ -340,22 +440,34 @@ public final class ContentManager {
 		});
 	}
 
-	private void installProject(ContentSource source, String projectId, ContentKind kind, Set<String> have, List<String> names, int depth) throws IOException {
+	private void installProject(ContentSource source, String projectId, ContentKind kind, ContentFilter filter, Set<String> have, List<String> names, int depth)
+		throws IOException {
 		if (depth > 8 || !have.add(source.id() + "/" + projectId)) {
 			return;
 		}
-		List<ContentVersion> versions = source.versions(projectId, kind, game());
-		if (versions.isEmpty()) {
-			throw new IOException("no version for Minecraft " + game().minecraft() + (kind.usesLoader() ? " " + game().loader() : ""));
+		ContentQuery query = filter.query(game());
+		ContentVersion version = source.versions(projectId, kind, query).stream().filter(filter::allows).findFirst().orElse(null);
+		if (version == null) {
+			throw new IOException("no version for Minecraft " + query.minecraft() + (kind.usesLoader() ? " " + query.loader() : ""));
 		}
-		ContentVersion version = versions.get(0);
 		install(version, kind, null);
 		names.add(version.name());
+		installDependencies(source, version, kind, filter, have, names, depth);
+	}
+
+	private void installDependencies(ContentSource source, ContentVersion version, ContentKind kind, ContentFilter filter, Set<String> have, List<String> names,
+		int depth) {
+		// What a pack needs is found for the same game, in any release type.
+		ContentFilter needs = new ContentFilter(filter.minecraft, filter.loader);
 		for (ContentVersion.Dependency dependency : version.dependencies()) {
 			if (dependency.required() && dependency.projectId() != null) {
 				// A datapack needs datapacks; anything else needs mods (a library, the shader loader).
+				ContentKind needed = kind == ContentKind.DATAPACK ? ContentKind.DATAPACK : ContentKind.MOD;
+				if (needed == ContentKind.MOD && kind != ContentKind.MOD) {
+					needs.loader = game().loader();
+				}
 				try {
-					installProject(source, dependency.projectId(), kind == ContentKind.DATAPACK ? ContentKind.DATAPACK : ContentKind.MOD, have, names, depth + 1);
+					installProject(source, dependency.projectId(), needed, needs, have, names, depth + 1);
 				} catch (IOException e) {
 					// What was asked for is installed: a missing dependency is reported, not a failure.
 					OrbitClient.LOGGER.warn("Content: {} needs {}, which could not be installed: {}", version.name(), dependency.projectId(), e.getMessage());
@@ -372,7 +484,7 @@ public final class ContentManager {
 		if (file.url() == null) {
 			throw new IOException(version.name() + " can only be downloaded from CurseForge's own app");
 		}
-		byte[] data = download(file.url());
+		byte[] data = download(file.url(), file.size());
 		if (file.sha1() != null && !file.sha1().equalsIgnoreCase(sha1(data))) {
 			throw new IOException("the download is not the file the source announced");
 		}
@@ -390,7 +502,7 @@ public final class ContentManager {
 		}
 	}
 
-	private byte[] download(String url) throws IOException {
+	private byte[] download(String url, long expectedSize) throws IOException {
 		URI uri = URI.create(url);
 		if (!"https".equals(uri.getScheme())) {
 			throw new IOException("not a secure download: " + url);
@@ -402,12 +514,20 @@ public final class ContentManager {
 			if (response.statusCode() != 200) {
 				throw new IOException("the download answered " + response.statusCode());
 			}
-			try (InputStream in = response.body()) {
-				byte[] data = in.readNBytes((int) MAX_DOWNLOAD + 1);
-				if (data.length > MAX_DOWNLOAD) {
-					throw new IOException("the file is too large");
+			long size = response.headers().firstValueAsLong("content-length").orElse(expectedSize);
+			String task = current;
+			try (InputStream in = response.body(); java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(size > 0 && size < MAX_DOWNLOAD ? (int) size : 1 << 16)) {
+				byte[] buffer = new byte[64 * 1024];
+				for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
+					out.write(buffer, 0, read);
+					if (out.size() > MAX_DOWNLOAD) {
+						throw new IOException("the file is too large");
+					}
+					if (task != null && size > 0) {
+						progress.put(task, Math.min(1f, out.size() / (float) size));
+					}
 				}
-				return data;
+				return out.toByteArray();
 			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();

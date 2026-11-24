@@ -80,6 +80,18 @@ public class FlatButton extends OrbitWidget {
 		return this;
 	}
 
+	/** The icon that is the player's own face (their skin's, as on the Account button). */
+	public static final String OWN_FACE = "@face";
+
+	private void drawIcon(OrbitGraphics graphics, int x, int y, int color) {
+		if (OWN_FACE.equals(icon)) {
+			net.minecraft.client.User user = Minecraft.getInstance().getUser();
+			graphics.face(dev.orbit.cosmetic.client.OrbitClient.get().social().skin(user.getProfileId(), user.getName()), x, y, 9);
+		} else if (icon != null) {
+			Theme.icon(graphics, icon, x, y, color);
+		}
+	}
+
 	/** Puts the icon and label at the left edge instead of the middle (for lists such as the sidebar). */
 	public FlatButton alignLeft() {
 		this.alignLeft = true;
@@ -124,7 +136,7 @@ public class FlatButton extends OrbitWidget {
 		Component label = getMessage();
 		boolean iconOnly = icon != null && getWidth() <= getHeight() + 2;
 		if (iconOnly) {
-			Theme.icon(graphics, icon, getX() + (getWidth() - 9) / 2, getY() + (getHeight() - 9) / 2 - sink, iconColor != -1 && active ? iconColor : textColor);
+			drawIcon(graphics, getX() + (getWidth() - 9) / 2, getY() + (getHeight() - 9) / 2 - sink, iconColor != -1 && active ? iconColor : textColor);
 			return;
 		}
 		int labelWidth = font.width(label);
@@ -132,7 +144,7 @@ public class FlatButton extends OrbitWidget {
 		int x = alignLeft ? getX() + 6 : getX() + Math.max(4, (getWidth() - contentWidth) / 2);
 		int y = getY() + (getHeight() - 8) / 2 - sink;
 		if (icon != null) {
-			Theme.icon(graphics, icon, x, getY() + (getHeight() - 9) / 2 - sink, iconColor != -1 && active ? iconColor : textColor);
+			drawIcon(graphics, x, getY() + (getHeight() - 9) / 2 - sink, iconColor != -1 && active ? iconColor : textColor);
 			x += 12;
 		}
 		graphics.text(font, Theme.clip(font, label, getRight() - x - 4), x, y, textColor, raised && active);

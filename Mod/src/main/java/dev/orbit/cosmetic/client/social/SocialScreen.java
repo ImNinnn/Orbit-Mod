@@ -345,7 +345,7 @@ public final class SocialScreen extends OrbitScreen {
 		boolean here = party != null && party.chat().equals(chat);
 		if (here) {
 			// The party's mods compared.
-			addRenderableWidget(FlatButton.icon(x - 22, y, 18, "block", Component.translatable("orbit_cosmetic.mods.compare"), FlatButton.Style.SECONDARY,
+			addRenderableWidget(FlatButton.icon(x - 22, y, 18, "content", Component.translatable("orbit_cosmetic.mods.compare"), FlatButton.Style.SECONDARY,
 				b -> dev.orbit.cosmetic.client.gui.ModCompareScreen.openParty(this))).setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.mods.compare")));
 		}
 		Social.OpenParty open = social().openParty(chat);
