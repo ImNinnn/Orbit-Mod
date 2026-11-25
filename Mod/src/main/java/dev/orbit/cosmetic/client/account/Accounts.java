@@ -100,6 +100,9 @@ public final class Accounts {
 		store.put(account);
 		store.setCurrent(uuid);
 		save();
+		// The skin and cape chosen in Orbit are this account's (another's when the game last played as someone else).
+		OrbitClient.get().state().startedAs(uuid.toString());
+		OrbitClient.get().state().save();
 	}
 
 	/** When a Minecraft token (a JWT) stops working, from its "exp" claim (ms); 0 when it is not one. */
@@ -225,12 +228,13 @@ public final class Accounts {
 				SessionSwitch.Prepared prepared = SessionSwitch.prepare(account);
 				Minecraft.getInstance().execute(() -> {
 					try {
+						UUID old = Minecraft.getInstance().getUser().getProfileId();
 						SessionSwitch.apply(prepared);
 						account.lastUsed = System.currentTimeMillis();
 						store.put(account);
 						store.setCurrent(account.uuid);
 						save();
-						OrbitClient.get().backend().accountChanged();
+						OrbitClient.get().accountChanged(old, account.uuid);
 						result.complete(account);
 					} catch (RuntimeException e) {
 						OrbitClient.LOGGER.error("Accounts: switching to {} failed", account.name, e);

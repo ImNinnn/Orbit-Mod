@@ -128,6 +128,21 @@ public final class MojangAccount {
 		return pendingCape != null;
 	}
 
+	/**
+	 * The player switched account: what was known of the old one (its skin and capes, changes waiting to be sent) is
+	 * dropped, and the new one's profile is asked for at once.
+	 */
+	public synchronized void accountChanged() {
+		profile = null;
+		problem = null;
+		unavailable = false;
+		pendingSkin = null;
+		pendingCape = null;
+		java.util.Arrays.fill(nextAt, 0);
+		pendingProfile = true;
+		wake();
+	}
+
 	/** Asks for the account's skin and capes (once a minute at most). */
 	public synchronized void refresh() {
 		pendingProfile = true;

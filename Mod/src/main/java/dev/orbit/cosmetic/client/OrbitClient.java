@@ -298,6 +298,18 @@ public final class OrbitClient {
 		return skins.own(accountSkin());
 	}
 
+	/**
+	 * The player switched account (Orbit's Account screen): the new account wears its own skin and cape (as it last
+	 * did in Orbit), and its Minecraft profile is looked up again.
+	 */
+	public void accountChanged(java.util.UUID oldAccount, java.util.UUID newAccount) {
+		state.switchLook(oldAccount.toString(), newAccount.toString());
+		state.save();
+		menuSkin = null;
+		skins.account().accountChanged();
+		backend.accountChanged();
+	}
+
 	/** The local player's skin as their Minecraft account has it. */
 	public OrbitSkin accountSkin() {
 		if (menuSkin == null) {

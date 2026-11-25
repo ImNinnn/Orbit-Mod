@@ -90,6 +90,21 @@ public final class OrbitState {
 		List<Outfit> outfits = new ArrayList<>();
 		/** Seconds spent in worlds and on servers with Orbit. */
 		long playedSeconds;
+		/** Each account's skin and cape (the ones above are the account playing now's), by account UUID. */
+		Map<String, Look> looks = new LinkedHashMap<>();
+		/** The account {@link #skin} and {@link #cape} belong to (null before accounts were told apart). */
+		String account;
+	}
+
+	/** An account's skin and cape, as {@link Stored#skin} and {@link Stored#cape}. */
+	private static final class Look {
+		String skin;
+		String cape;
+
+		Look(String skin, String cape) {
+			this.skin = skin;
+			this.cape = cape;
+		}
 	}
 
 	private final Path file;
@@ -122,6 +137,26 @@ public final class OrbitState {
 
 	public void setCape(String cape) {
 		stored.cape = cape;
+	}
+
+	/**
+	 * The player switched account: the old account's skin and cape are kept for it, and the new account's come back
+	 * (its own skin and cape when it never chose any). Each account looks as its player made it.
+	 */
+	public void switchLook(String oldAccount, String newAccount) {
+		stored.looks.put(oldAccount, new Look(stored.skin, stored.cape));
+		Look look = stored.looks.get(newAccount);
+		stored.skin = look == null ? null : look.skin;
+		stored.cape = look == null ? null : look.cape;
+		stored.account = newAccount;
+	}
+
+	/** The game started with an account: when the skin and cape here were another's, that account's come back. */
+	public void startedAs(String account) {
+		if (stored.account != null && !stored.account.equals(account)) {
+			switchLook(stored.account, account);
+		}
+		stored.account = account;
 	}
 
 	public Map<String, String> skinTextures() {
@@ -173,6 +208,10 @@ public final class OrbitState {
 			stored.styles = new LinkedHashMap<>();
 		}
 		stored.styles.values().removeIf(style -> style == null);
+		if (stored.looks == null) {
+			stored.looks = new LinkedHashMap<>();
+		}
+		stored.looks.values().removeIf(look -> look == null);
 		if (stored.skinTextures == null) {
 			stored.skinTextures = new LinkedHashMap<>();
 		}

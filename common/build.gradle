@@ -17,6 +17,8 @@ dependencies {
 	testCompileOnly 'org.jspecify:jspecify:1.0.0'
 
 	testImplementation "com.google.code.gson:gson:${gson_version}"
+	// OrbitState logs through SLF4J (Minecraft provides it in the game).
+	testRuntimeOnly "org.slf4j:slf4j-api:${slf4j_version}"
 	testImplementation platform('org.junit:junit-bom:5.13.4')
 	testImplementation 'org.junit.jupiter:junit-jupiter'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
