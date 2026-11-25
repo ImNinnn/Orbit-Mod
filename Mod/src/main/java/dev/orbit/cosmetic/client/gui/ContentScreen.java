@@ -244,6 +244,8 @@ public final class ContentScreen extends OrbitScreen {
 			search(true);
 		}
 		if (!browsing) {
+			// Config files appear once a mod has run: looked for again.
+			dev.orbit.cosmetic.client.content.ModSettings.forgetFiles();
 			installedList = content.list(kind);
 			// What each file is, and updates: asked of the sources at most once a minute per kind.
 			long now = System.currentTimeMillis();
@@ -491,7 +493,7 @@ public final class ContentScreen extends OrbitScreen {
 		}
 		iconOf(graphics, item.entry().iconUrl, x + 4, y + 4);
 		// Room for the buttons on the right (and an update's progress bar).
-		int textWidth = width - 36 - (content.progress(ContentManager.updateKey(item)) >= 0 ? 170 : 104);
+		int textWidth = width - 36 - (content.progress(ContentManager.updateKey(item)) >= 0 ? 186 : 120);
 		graphics.text(font, Component.literal(font.plainSubstrByWidth(item.title(), textWidth)), x + 34, y + 5, enabled ? Theme.TEXT : Theme.FAINT, false);
 		String detail = item.entry().version != null ? item.entry().version + " · " + item.item().name() : item.item().name();
 		graphics.text(font, Component.literal(font.plainSubstrByWidth(detail, textWidth)), x + 34, y + 17, Theme.FAINT, false);
@@ -529,6 +531,15 @@ public final class ContentScreen extends OrbitScreen {
 			if (hidden) {
 				graphics.fill(bx - 1, y + 15, bx + 10, y + 16, Theme.RED);
 			}
+		}
+		// The mod's settings: its own screen, or its config files.
+		if (item.item().kind() == ContentKind.MOD && dev.orbit.cosmetic.client.content.ModSettings.available(item)) {
+			bx -= 16;
+			tooltip = action(graphics, "settings", bx, y + 11, Theme.MUTED, mouseX, mouseY, inList, Component.translatable("orbit_cosmetic.content.settings"), () -> {
+				if (!dev.orbit.cosmetic.client.content.ModSettings.open(this, item)) {
+					status(Component.translatable("orbit_cosmetic.content.no_settings", item.title()).getString(), true);
+				}
+			}, tooltip);
 		}
 		// Another version (an older one).
 		ContentSource itemSource = item.entry().known() ? content.source(item.entry().source) : null;

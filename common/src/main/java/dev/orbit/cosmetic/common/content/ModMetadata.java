@@ -1,0 +1,74 @@
+package dev.orbit.cosmetic.common.content;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import dev.orbit.cosmetic.common.util.Json;
+import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/**
+ * A mod file's ID and name as its loader sees them (fabric.mod.json, quilt.mod.json, Forge's mods.toml or NeoForge's
+ * neoforge.mods.toml), read from the jar: also for mods turned off, which the game has not loaded.
+ */
+public record ModMetadata(String id, String name) {
+	private static final Pattern MOD_ID = Pattern.compile("(?m)^\\s*modId\\s*=\\s*[\"']([^\"']+)[\"']");
+	private static final Pattern DISPLAY_NAME = Pattern.compile("(?m)^\\s*displayName\\s*=\\s*[\"']([^\"']+)[\"']");
+
+	public static @Nullable ModMetadata read(Path jar) {
+		try (ZipFile zip = new ZipFile(jar.toFile())) {
+			String fabric = text(zip, "fabric.mod.json");
+			if (fabric != null) {
+				JsonObject json = Json.parseLenient(fabric, 32).getAsJsonObject();
+				String id = string(json, "id");
+				return id == null ? null : new ModMetadata(id, name(string(json, "name"), id));
+			}
+			String quilt = text(zip, "quilt.mod.json");
+			if (quilt != null) {
+				JsonObject loader = Json.parseLenient(quilt, 32).getAsJsonObject().getAsJsonObject("quilt_loader");
+				String id = loader == null ? null : string(loader, "id");
+				JsonObject metadata = loader == null || !(loader.get("metadata") instanceof JsonObject inner) ? null : inner;
+				return id == null ? null : new ModMetadata(id, name(metadata == null ? null : string(metadata, "name"), id));
+			}
+			for (String toml : new String[] {"META-INF/neoforge.mods.toml", "META-INF/mods.toml"}) {
+				String text = text(zip, toml);
+				if (text != null) {
+					Matcher id = MOD_ID.matcher(text);
+					if (id.find()) {
+						Matcher display = DISPLAY_NAME.matcher(text);
+						return new ModMetadata(id.group(1), name(display.find() ? display.group(1) : null, id.group(1)));
+					}
+				}
+			}
+		} catch (IOException | RuntimeException e) {
+			return null;
+		}
+		return null;
+	}
+
+	private static String name(@Nullable String name, String id) {
+		return name == null || name.isBlank() ? id : name;
+	}
+
+	private static @Nullable String text(ZipFile zip, String name) throws IOException {
+		ZipEntry entry = zip.getEntry(name);
+		if (entry == null || entry.getSize() > 1 << 20) {
+			return null;
+		}
+		try (InputStream in = zip.getInputStream(entry)) {
+			return new String(in.readNBytes(1 << 20), StandardCharsets.UTF_8);
+		}
+	}
+
+	private static @Nullable String string(JsonObject json, String key) {
+		JsonElement value = json.get(key);
+		return value != null && value.isJsonPrimitive() ? value.getAsString() : null;
+	}
+}

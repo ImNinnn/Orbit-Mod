@@ -183,6 +183,23 @@ public final class OrbitPlatform {
 		return mods;
 	}
 
+	/** A mod's own settings screen (NeoForge's "Config" button in the mod list), or null when it has none. */
+	public static @Nullable Screen configScreen(String modId, Screen parent) {
+		try {
+			var container = net.neoforged.fml.ModList.get().getModContainerById(modId);
+			return container.flatMap(mod -> mod.getCustomExtension(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class)
+				.map(factory -> factory.createScreen(mod, parent))).orElse(null);
+		} catch (RuntimeException | LinkageError e) {
+			OrbitClient.LOGGER.warn("Mod settings: {}'s screen failed: {}", modId, e.toString());
+			return null;
+		}
+	}
+
+	public static boolean hasConfigScreen(String modId) {
+		return net.neoforged.fml.ModList.get().getModContainerById(modId)
+			.flatMap(mod -> mod.getCustomExtension(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class)).isPresent();
+	}
+
 	// ---------------------------------------------------------------- game events
 
 	/** After every client tick (20 a second, also on menus). */

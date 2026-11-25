@@ -122,6 +122,11 @@ public final class ContentManager {
 		return installed;
 	}
 
+	/** A mod's config file was saved: most mods read it when the game starts. */
+	public void settingsChanged() {
+		restartNeeded = true;
+	}
+
 	public boolean restartNeeded() {
 		return restartNeeded;
 	}

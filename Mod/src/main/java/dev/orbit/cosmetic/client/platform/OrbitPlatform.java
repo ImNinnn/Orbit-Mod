@@ -146,6 +146,55 @@ public final class OrbitPlatform {
 		return mods;
 	}
 
+	/**
+	 * A mod's own settings screen (Mod Menu's "Configure" button), or null when it has none, or Mod Menu, which mods
+	 * hand their screens to, is not installed.
+	 */
+	public static @Nullable Screen configScreen(String modId, Screen parent) {
+		return isModLoaded("modmenu") ? ModMenuScreens.create(modId, parent) : null;
+	}
+
+	/** Whether a mod gives a settings screen (it may still turn out to have none: Mod Menu does not tell). */
+	public static boolean hasConfigScreen(String modId) {
+		return isModLoaded("modmenu") && ModMenuScreens.has(modId);
+	}
+
+	/** Mod Menu's API, only touched when Mod Menu is installed (its classes are not there otherwise). */
+	private static final class ModMenuScreens {
+		private static java.util.@Nullable Map<String, com.terraformersmc.modmenu.api.ConfigScreenFactory<?>> factories;
+
+		private static synchronized java.util.Map<String, com.terraformersmc.modmenu.api.ConfigScreenFactory<?>> factories() {
+			if (factories == null) {
+				factories = new java.util.HashMap<>();
+				for (var container : FabricLoader.getInstance().getEntrypointContainers("modmenu", com.terraformersmc.modmenu.api.ModMenuApi.class)) {
+					try {
+						var api = container.getEntrypoint();
+						factories.put(container.getProvider().getMetadata().getId(), api.getModConfigScreenFactory());
+						// Some mods give screens for others (a library for its users).
+						api.getProvidedConfigScreenFactories().forEach(factories::putIfAbsent);
+					} catch (Throwable e) {
+						OrbitClient.LOGGER.debug("Mod settings: {} has no Mod Menu screens ({})", container.getProvider().getMetadata().getId(), e.toString());
+					}
+				}
+			}
+			return factories;
+		}
+
+		static boolean has(String modId) {
+			return factories().containsKey(modId);
+		}
+
+		static @Nullable Screen create(String modId, Screen parent) {
+			var factory = factories().get(modId);
+			try {
+				return factory == null ? null : factory.create(parent);
+			} catch (Throwable e) {
+				OrbitClient.LOGGER.warn("Mod settings: {}'s screen failed: {}", modId, e.toString());
+				return null;
+			}
+		}
+	}
+
 	// ---------------------------------------------------------------- game events
 
 	/** After every client tick (20 a second, also on menus). */

@@ -181,6 +181,23 @@ public final class OrbitPlatform {
 		return mods;
 	}
 
+	/** A mod's own settings screen (Forge's "Config" button in the mod list), or null when it has none. */
+	public static @Nullable Screen configScreen(String modId, Screen parent) {
+		try {
+			return net.minecraftforge.fml.ModList.get().getModContainerById(modId)
+				.flatMap(container -> container.getCustomExtension(net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory.class))
+				.map(factory -> factory.screenFunction().apply(Minecraft.getInstance(), parent)).orElse(null);
+		} catch (RuntimeException | LinkageError e) {
+			OrbitClient.LOGGER.warn("Mod settings: {}'s screen failed: {}", modId, e.toString());
+			return null;
+		}
+	}
+
+	public static boolean hasConfigScreen(String modId) {
+		return net.minecraftforge.fml.ModList.get().getModContainerById(modId)
+			.flatMap(container -> container.getCustomExtension(net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory.class)).isPresent();
+	}
+
 	// ---------------------------------------------------------------- game events
 
 	/** After every client tick (20 a second, also on menus). */
