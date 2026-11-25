@@ -350,6 +350,7 @@ public final class OrbitClient {
 	// ---------------------------------------------------------------- ticking
 
 	private void tick(Minecraft minecraft) {
+		dev.orbit.cosmetic.client.account.Accounts.get().tick();
 		social.tick();
 		dev.orbit.cosmetic.client.content.ModLists.tick();
 		backend.refreshAnnouncement();

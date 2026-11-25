@@ -172,7 +172,7 @@ public final class MenuPlayer {
 			widgets.add(arrow);
 			UPDATE.put(screen, arrow);
 		}
-		buttons.add(stackButton(width, FlatButton.OWN_FACE, "orbit_cosmetic.menu.stats", b -> Compat.setScreen(new StatsScreen(screen))));
+		buttons.add(stackButton(width, FlatButton.OWN_FACE, "orbit_cosmetic.menu.stats", b -> Compat.setScreen(new AccountScreen(screen))));
 		List<FlatButton> under = new ArrayList<>();
 		under.add(FlatButton.icon(0, 0, 20, "orbit", Component.translatable("orbit_cosmetic.menu.wardrobe"), FlatButton.Style.SECONDARY,
 			b -> Compat.setScreen(new OrbitMenuScreen(screen))).iconColor(Theme.RED));

@@ -298,6 +298,18 @@ public final class BackendSync {
 		return minecraft.getSingleplayerServer() == null || minecraft.getSingleplayerServer().isPublished();
 	}
 
+	/**
+	 * The player switched account (Orbit's Account screen): Orbit Cloud's session belonged to the old one. A new client
+	 * signs in as the new player when next needed; what was shared and seen on servers starts over. Game thread only.
+	 */
+	public void accountChanged() {
+		client = null;
+		signedInAs = null;
+		uploaded.clear();
+		blocked.clear();
+		reset();
+	}
+
 	/** The client for the configured URL, created when needed. Game thread only. */
 	private BackendClient ensureClient() {
 		if (!orbit.config().hasAcceptedTerms()) {
