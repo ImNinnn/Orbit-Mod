@@ -103,7 +103,12 @@ public final class MicrosoftLoginScreen extends OrbitScreen {
 		if (stage == Stage.WAITING && code != null) {
 			MicrosoftAuth.DeviceCode shown = code;
 			addRenderableWidget(new FlatButton(left, y, half, 20, Component.translatable("orbit_cosmetic.accounts.microsoft.open"), "web", FlatButton.Style.PRIMARY,
-				b -> Compat.openUri(URI.create(shown.directUri()))));
+				b -> {
+					// The plain page: Microsoft refuses the one with the code filled in ("?otc=") for this application.
+					// The code goes to the clipboard, to paste there.
+					Minecraft.getInstance().keyboardHandler.setClipboard(shown.userCode());
+					Compat.openUri(URI.create(shown.verificationUri()));
+				}));
 			addRenderableWidget(new FlatButton(left + half + 4, y, half, 20, Component.translatable("orbit_cosmetic.accounts.microsoft.copy"), "copy",
 				FlatButton.Style.SECONDARY, b -> Minecraft.getInstance().keyboardHandler.setClipboard(shown.userCode())));
 		} else if (stage == Stage.DONE && added != null) {

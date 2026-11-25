@@ -35,10 +35,6 @@ public final class MicrosoftAuth {
 
 	/** What the player enters, and where; the code is good until {@code expiresAt} (ms). */
 	public record DeviceCode(String userCode, String deviceCode, String verificationUri, int interval, long expiresAt) {
-		/** The page with the code already filled in. */
-		public String directUri() {
-			return verificationUri + "?otc=" + URLEncoder.encode(userCode, StandardCharsets.UTF_8);
-		}
 	}
 
 	/** Microsoft's tokens: the access token for Xbox Live, and the refresh token that renews it. */
