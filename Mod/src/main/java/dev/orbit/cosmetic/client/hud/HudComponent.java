@@ -624,7 +624,7 @@ public final class HudComponent {
 		return Integer.toString(countItemsCarried());
 	}
 
-	/** On the hotbar: each bow and crossbow's ammunition, where the game writes a stack's count. */
+	/** On the hotbar: each bow and crossbow's ammunition, at the slot's top right (the durability bar stays visible below). */
 	private void drawAmmo(OrbitGraphics graphics, Font font, boolean preview) {
 		LocalPlayer player = player();
 		if (player == null) {
@@ -634,7 +634,7 @@ public final class HudComponent {
 				if (itemsReady()) {
 					graphics.item(new ItemStack(Items.BOW), 3, 3);
 				}
-				graphics.text(font, "64", 3 + 17 - font.width("64"), 12, text(), true);
+				graphics.text(font, "64", 3 + 17 - font.width("64"), 2, text(), true);
 			}
 			return;
 		}
@@ -645,7 +645,7 @@ public final class HudComponent {
 			}
 			String count = ammo == -1 ? "\u221E" : Integer.toString(ammo);
 			int x = 3 + slot * 20;
-			graphics.text(font, count, x + 17 - font.width(count), 3 + 9, ammo == 0 ? 0xFFFF5555 : text(), true);
+			graphics.text(font, count, x + 17 - font.width(count), 2, ammo == 0 ? 0xFFFF5555 : text(), true);
 		}
 	}
 

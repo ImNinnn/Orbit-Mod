@@ -96,8 +96,9 @@ public final class SystemMedia {
 				}
 			} catch (InterruptedException e) {
 				return;
-			} catch (Exception e) {
-				OrbitClient.LOGGER.debug("Media: {}", e.toString());
+			} catch (Exception | StackOverflowError e) {
+				// Whatever a player sends, the reading goes on (a thread that died would show nothing until a restart).
+				OrbitClient.LOGGER.warn("Media: reading failed: {}", e.toString());
 				try {
 					Thread.sleep(3000);
 				} catch (InterruptedException interrupted) {

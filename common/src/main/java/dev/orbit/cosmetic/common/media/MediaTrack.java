@@ -49,8 +49,11 @@ public record MediaTrack(String player, String title, String artist, String albu
 	// ---------------------------------------------------------------- MPRIS, as gdbus prints it
 
 	private static final Pattern PLAYER_NAME = Pattern.compile("'(org\\.mpris\\.MediaPlayer2\\.[^']+)'");
-	/** A GVariant string: 'text' (\\' inside), or "text" when it holds a quote. */
-	private static final String STRING = "(?:'((?:[^'\\\\]|\\\\.)*)'|\"((?:[^\"\\\\]|\\\\.)*)\")";
+	/**
+	 * A GVariant string: 'text' (\\' inside), or "text" when it holds a quote. Possessive, so that a very long value
+	 * (a cover sent as a data: address) does not run the matcher out of stack.
+	 */
+	private static final String STRING = "(?:'((?:[^'\\\\]++|\\\\.)*+)'|\"((?:[^\"\\\\]++|\\\\.)*+)\")";
 
 	/** The MPRIS players among the session bus's names (ListNames' answer). */
 	public static List<String> players(String listNames) {
