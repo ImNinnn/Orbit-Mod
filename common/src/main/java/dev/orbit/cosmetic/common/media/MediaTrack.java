@@ -8,17 +8,42 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * What a media player plays: title, artist, album, cover (a file:// or https:// address), length and position
- * (milliseconds, as read at {@code readAt}) and whether it plays. Read from MPRIS (Linux, through gdbus) or from the
- * line Orbit's PowerShell script prints (Windows).
+ * What a media player plays: title, artist, album, cover (a file:// or https:// address, and another to try when it
+ * cannot be read: a YouTube video's thumbnail), length and position (milliseconds, as read at {@code readAt}) and
+ * whether it plays. Read from MPRIS (Linux, through gdbus) or from the line Orbit's PowerShell script prints (Windows).
  */
-public record MediaTrack(String player, String title, String artist, String album, @Nullable String art, long lengthMs, long positionMs, boolean playing,
-	long readAt) {
+public record MediaTrack(String player, String title, String artist, String album, @Nullable String art, @Nullable String fallbackArt, long lengthMs,
+	long positionMs, boolean playing, long readAt) {
+
+	private static final Pattern YOUTUBE_ID = Pattern.compile("^https?://(?:www\\.|m\\.|music\\.)?(?:youtube\\.com/watch\\?(?:.*&)?v=|youtu\\.be/)([A-Za-z0-9_-]{6,})");
 
 	/** Where it is now: the position read, moved on while it plays (never past the end). */
 	public long positionNow(long now) {
 		long position = positionMs + (playing ? Math.max(0, now - readAt) : 0);
 		return lengthMs > 0 ? Math.min(position, lengthMs) : position;
+	}
+
+	/**
+	 * How good a source this is when several players show the same thing (a browser's own entry and the desktop's
+	 * browser integration): one that plays first, then one with a cover, an artist, a length.
+	 */
+	public int quality() {
+		return (playing ? 8 : 0) + (art != null || fallbackArt != null ? 4 : 0) + (artist.isBlank() ? 0 : 2) + (lengthMs > 0 ? 1 : 0);
+	}
+
+	/**
+	 * This reading, after {@code before} (what was shown for the same player, whose position read then was
+	 * {@code reportedBefore}). Some players (Firefox) send the position only after a seek and the length now and then:
+	 * while the same track's position read does not change, the time keeps counting from what was shown, and a length
+	 * read once is kept.
+	 */
+	public MediaTrack after(@Nullable MediaTrack before, long reportedBefore) {
+		if (before == null || !before.player.equals(player) || !before.title.equals(title)) {
+			return this;
+		}
+		long length = lengthMs > 0 ? lengthMs : before.lengthMs;
+		long position = positionMs == reportedBefore ? before.positionNow(readAt) : positionMs;
+		return new MediaTrack(player, title, artist, album, art, fallbackArt, length, position, playing, readAt);
 	}
 
 	// ---------------------------------------------------------------- MPRIS, as gdbus prints it
@@ -51,8 +76,18 @@ public record MediaTrack(String player, String title, String artist, String albu
 		long lengthUs = number(getAll, "mpris:length");
 		long positionUs = number(getAll, "Position");
 		String album = string(getAll, "xesam:album");
-		return new MediaTrack(player, title, String.join(", ", artists), album == null ? "" : album, string(getAll, "mpris:artUrl"), Math.max(0, lengthUs / 1000),
-			Math.max(0, positionUs / 1000), status.equals("Playing"), now);
+		String url = string(getAll, "xesam:url");
+		String fallback = null;
+		Matcher youtube = YOUTUBE_ID.matcher(url == null ? "" : url);
+		if (youtube.find()) {
+			// A browser's tab: its cover may be missing or in a folder Orbit cannot read (a Flatpak launcher has its own
+			// /tmp); YouTube's thumbnail stands in. The tab's title loses its unread count and " - YouTube".
+			fallback = "https://i.ytimg.com/vi/" + youtube.group(1) + "/mqdefault.jpg";
+			title = title.replaceFirst("^\\(\\d+\\) ", "").replaceFirst(" - YouTube$", "");
+		}
+		String art = string(getAll, "mpris:artUrl");
+		return new MediaTrack(player, title, String.join(", ", artists).trim(), album == null ? "" : album, art == null || art.isBlank() ? null : art, fallback,
+			Math.max(0, lengthUs / 1000), Math.max(0, positionUs / 1000), status.equals("Playing"), now);
 	}
 
 	private static @Nullable String string(String text, String key) {
@@ -121,7 +156,7 @@ public record MediaTrack(String player, String title, String artist, String albu
 			return null;
 		}
 		try {
-			return new MediaTrack(fields[0], fields[1], fields[2], fields[3], fields[4].isEmpty() ? null : fields[4], Long.parseLong(fields[5]), Long.parseLong(fields[6]),
+			return new MediaTrack(fields[0], fields[1], fields[2], fields[3], fields[4].isEmpty() ? null : fields[4], null, Long.parseLong(fields[5]), Long.parseLong(fields[6]),
 				fields[7].equals("1"), now);
 		} catch (NumberFormatException e) {
 			return null;

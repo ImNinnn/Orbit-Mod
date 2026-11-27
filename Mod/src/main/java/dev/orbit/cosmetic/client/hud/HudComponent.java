@@ -661,7 +661,7 @@ public final class HudComponent {
 		String artist = track != null ? track.artist() : supported ? "Orbit" : "";
 		boolean playing = track == null || track.playing();
 		// The cover (a note while it loads, or for a player that has none).
-		Identifier cover = track == null ? null : dev.orbit.cosmetic.client.media.SystemMedia.cover(track.art());
+		Identifier cover = track == null ? null : dev.orbit.cosmetic.client.media.SystemMedia.cover(track);
 		if (cover != null) {
 			graphics.image(cover, 5, 4, 41, 40, 0, 1, 0, 1);
 		} else {
@@ -670,10 +670,10 @@ public final class HudComponent {
 		}
 		int x = 46;
 		int textWidth = w - x - 5;
-		graphics.text(font, font.plainSubstrByWidth(title, textWidth), x, 5, text(), false);
-		graphics.text(font, font.plainSubstrByWidth(artist, textWidth), x, 15, Theme.MUTED, false);
-		// How far along, and the times.
 		long now = System.currentTimeMillis();
+		graphics.text(font, scrolled(font, title, textWidth, now), x, 5, text(), false);
+		graphics.text(font, scrolled(font, artist, textWidth, now), x, 15, Theme.MUTED, false);
+		// How far along, and the times.
 		long length = track != null ? track.lengthMs() : 214_000;
 		long position = track != null ? track.positionNow(now) : 61_000;
 		int barW = w - x - 44;
@@ -695,6 +695,28 @@ public final class HudComponent {
 		if (track != null) {
 			MediaButtons.place(this, screenX, screenY, scale, bx, 25);
 		}
+	}
+
+	/**
+	 * A text too long for its place, scrolling a character at a time: it waits at the start, moves until its end shows,
+	 * waits there, and starts over.
+	 */
+	private static String scrolled(Font font, String text, int width, long now) {
+		if (font.width(text) <= width) {
+			return text;
+		}
+		int last = 0;
+		while (last < text.length() - 1 && font.width(text.substring(last)) > width) {
+			last++;
+		}
+		int wait = 2000;
+		int step = 180;
+		long at = now % (wait * 2L + last * (long) step);
+		int start = at < wait ? 0 : (int) Math.min(last, (at - wait) / step);
+		if (start > 0 && Character.isLowSurrogate(text.charAt(start))) {
+			start--;
+		}
+		return font.plainSubstrByWidth(text.substring(start), width);
 	}
 
 	private static String clock(long millis) {

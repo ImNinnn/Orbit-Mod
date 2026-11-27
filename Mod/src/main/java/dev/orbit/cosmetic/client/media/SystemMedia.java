@@ -146,24 +146,39 @@ public final class SystemMedia {
 		return gdbusPath;
 	}
 
-	/** The player to show: one that plays, else one paused. */
+	/** What each player showed last, and the position it sent then (see MediaTrack.after). */
+	private record Seen(MediaTrack shown, long reported) {
+	}
+
+	private static final java.util.Map<String, Seen> SEEN = new java.util.HashMap<>();
+
+	/**
+	 * The player to show: the best of those that play, else of those paused (a browser's tab is often there twice: the
+	 * browser's own entry and the desktop's browser integration, which has the cover and the artist).
+	 */
 	private static @Nullable MediaTrack readMpris() throws IOException {
 		String names = run(List.of(gdbus(), "call", "--session", "--dest", "org.freedesktop.DBus", "--object-path", "/org/freedesktop/DBus", "--method",
 			"org.freedesktop.DBus.ListNames"), 5);
-		MediaTrack paused = null;
+		MediaTrack best = null;
 		long now = System.currentTimeMillis();
-		for (String player : MediaTrack.players(names)) {
+		List<String> players = MediaTrack.players(names);
+		SEEN.keySet().retainAll(players);
+		for (String player : players) {
 			String state = run(List.of(gdbus(), "call", "--session", "--dest", player, "--object-path", "/org/mpris/MediaPlayer2", "--method",
 				"org.freedesktop.DBus.Properties.GetAll", "org.mpris.MediaPlayer2.Player"), 5);
 			MediaTrack found = MediaTrack.fromMpris(player, state, now);
-			if (found != null && found.playing()) {
-				return found;
+			if (found == null) {
+				SEEN.remove(player);
+				continue;
 			}
-			if (found != null && paused == null) {
-				paused = found;
+			Seen seen = SEEN.get(player);
+			MediaTrack shown = seen == null ? found : found.after(seen.shown(), seen.reported());
+			SEEN.put(player, new Seen(shown, found.positionMs()));
+			if (best == null || shown.quality() > best.quality()) {
+				best = shown;
 			}
 		}
-		return paused;
+		return best;
 	}
 
 	private static String run(List<String> command, int seconds) throws IOException {
@@ -239,7 +254,7 @@ public final class SystemMedia {
 			MediaTrack read = MediaTrack.fromScriptLine(line, System.currentTimeMillis());
 			// Windows' timeline is only updated now and then: the position read counts from its own last update.
 			track = read == null ? null : read.art() == null ? read : new MediaTrack(read.player(), read.title(), read.artist(), read.album(),
-				Path.of(read.art()).toUri().toString(), read.lengthMs(), read.positionMs(), read.playing(), read.readAt());
+				Path.of(read.art()).toUri().toString(), null, read.lengthMs(), read.positionMs(), read.playing(), read.readAt());
 			BooleanSupplier needed = wanted;
 			if (needed == null || !needed.getAsBoolean()) {
 				return;
@@ -263,83 +278,94 @@ public final class SystemMedia {
 	private static boolean coverReady;
 	private static final List<String> LOADING = new ArrayList<>();
 
-	/** The cover's texture (null while it loads, or when there is none). */
-	public static synchronized @Nullable Identifier cover(@Nullable String art) {
-		if (art == null || art.isBlank()) {
+	/** The track's cover as a texture (null while it loads, or when there is none): its own, else the stand-in. */
+	public static synchronized @Nullable Identifier cover(MediaTrack track) {
+		List<String> candidates = new ArrayList<>();
+		for (String art : new String[] {track.art(), track.fallbackArt()}) {
+			if (art != null && !art.isBlank()) {
+				candidates.add(art);
+			}
+		}
+		if (candidates.isEmpty()) {
 			return null;
 		}
-		if (art.equals(coverOf)) {
-			return coverReady ? COVER : null;
-		}
-		if (!LOADING.contains(art)) {
-			LOADING.add(art);
-			Thread thread = new Thread(() -> loadCover(art), "Orbit media cover");
+		String key = String.join("\n", candidates);
+		if (!key.equals(coverOf) && !LOADING.contains(key)) {
+			LOADING.add(key);
+			Thread thread = new Thread(() -> loadCover(key, candidates), "Orbit media cover");
 			thread.setDaemon(true);
 			thread.start();
 		}
-		return coverReady && coverOf != null ? COVER : null;
+		return coverReady && key.equals(coverOf) ? COVER : null;
 	}
 
-	private static void loadCover(String art) {
-		try {
-			byte[] bytes;
-			URI uri = URI.create(art);
-			if ("file".equals(uri.getScheme())) {
-				Path path = Path.of(uri);
-				if (Files.size(path) > 8 << 20) {
-					throw new IOException("too large");
-				}
-				bytes = Files.readAllBytes(path);
-			} else if ("https".equals(uri.getScheme()) || "http".equals(uri.getScheme())) {
-				HttpResponse<byte[]> response = HTTP.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
-				if (response.statusCode() != 200 || response.body().length > 8 << 20) {
-					throw new IOException("answered " + response.statusCode());
-				}
-				bytes = response.body();
-			} else {
-				throw new IOException("not a file or web address");
-			}
-			byte[] png = asPng(bytes);
-			Minecraft.getInstance().execute(() -> {
-				try {
-					OrbitImage image = OrbitImage.read(png);
-					synchronized (SystemMedia.class) {
-						OrbitTextures.release(COVER);
-						OrbitTextures.register(COVER, "media cover", image);
-						coverOf = art;
-						coverReady = true;
-						LOADING.remove(art);
+	/** The first of the addresses that can be read. */
+	private static void loadCover(String key, List<String> candidates) {
+		for (String art : candidates) {
+			try {
+				byte[] png = asPng(download(art));
+				Minecraft.getInstance().execute(() -> {
+					try {
+						OrbitImage image = OrbitImage.read(png);
+						synchronized (SystemMedia.class) {
+							OrbitTextures.release(COVER);
+							OrbitTextures.register(COVER, "media cover", image);
+							coverOf = key;
+							coverReady = true;
+							LOADING.remove(key);
+						}
+					} catch (IOException | RuntimeException e) {
+						coverFailed(key);
 					}
-				} catch (IOException | RuntimeException e) {
-					coverFailed(art);
-				}
-			});
-		} catch (Exception e) {
-			coverFailed(art);
+				});
+				return;
+			} catch (Exception e) {
+				OrbitClient.LOGGER.debug("Media: no cover from {}: {}", art, e.toString());
+			}
 		}
+		coverFailed(key);
 	}
 
-	private static synchronized void coverFailed(String art) {
-		coverOf = art;
+	private static byte[] download(String art) throws IOException, InterruptedException {
+		URI uri = URI.create(art);
+		if ("file".equals(uri.getScheme())) {
+			Path path = Path.of(uri);
+			if (Files.size(path) > 8 << 20) {
+				throw new IOException("too large");
+			}
+			return Files.readAllBytes(path);
+		}
+		if ("https".equals(uri.getScheme()) || "http".equals(uri.getScheme())) {
+			HttpResponse<byte[]> response = HTTP.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+			if (response.statusCode() != 200 || response.body().length > 8 << 20) {
+				throw new IOException("answered " + response.statusCode());
+			}
+			return response.body();
+		}
+		throw new IOException("not a file or web address");
+	}
+
+	private static synchronized void coverFailed(String key) {
+		coverOf = key;
 		coverReady = false;
-		LOADING.remove(art);
+		LOADING.remove(key);
 	}
 
-	/** Covers are often JPEG: turned into PNG (Minecraft reads only PNG). */
+	/** Covers are often JPEG (Minecraft reads only PNG), and video thumbnails wide: the middle square, as a PNG. */
 	private static byte[] asPng(byte[] bytes) throws IOException {
-		if (bytes.length > 8 && (bytes[0] & 0xFF) == 0x89 && bytes[1] == 'P') {
-			return bytes;
-		}
 		java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));
 		if (image == null) {
 			throw new IOException("not an image");
 		}
+		int side = Math.min(image.getWidth(), image.getHeight());
+		int fromX = (image.getWidth() - side) / 2;
+		int fromY = (image.getHeight() - side) / 2;
 		// Small enough for the HUD.
-		int size = Math.min(128, Math.max(image.getWidth(), image.getHeight()));
+		int size = Math.min(128, side);
 		java.awt.image.BufferedImage scaled = new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB);
 		java.awt.Graphics2D graphics = scaled.createGraphics();
 		graphics.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-		graphics.drawImage(image, 0, 0, size, size, null);
+		graphics.drawImage(image, 0, 0, size, size, fromX, fromY, fromX + side, fromY + side, null);
 		graphics.dispose();
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		javax.imageio.ImageIO.write(scaled, "png", out);
