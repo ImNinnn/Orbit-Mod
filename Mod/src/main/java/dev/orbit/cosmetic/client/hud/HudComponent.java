@@ -57,7 +57,10 @@ public final class HudComponent {
 		TIME(false, "game_time", "real_time"),
 		LOOKING_AT(true),
 		LAST_HIT(true),
-		PARTY(false, "full", "compact", "vanilla");
+		PARTY(false, "full", "compact", "vanilla"),
+		PLAYER_NAME(true),
+		ITEM_COUNT(true, "box", "hotbar"),
+		MEDIA(false);
 
 		/** Needs a world (shown only in one). */
 		final boolean world;
@@ -155,6 +158,10 @@ public final class HudComponent {
 	public float offset;
 	/** Hotbar armour docked beside the hotbar: {@link #DOCK_NONE}, opposite the off hand slot, or beside it. */
 	public int dock = DOCK_NONE;
+	/** What the "looking at" component shows beyond the name (see LookDetails: armour, contents, progress, stats). */
+	public int lookParts = LookDetails.ALL;
+	/** The item amount component's item (its ID). */
+	public String countItem = "minecraft:arrow";
 	/** Whether it is a sample (the add menu's cards): sample values even in a world. */
 	private boolean sample;
 
@@ -185,6 +192,11 @@ public final class HudComponent {
 
 	public boolean isLongCompass() {
 		return type == Type.COMPASS && is("long");
+	}
+
+	/** The item amount's hotbar style: on the game's hotbar (not moved, not scaled), ammunition on each bow and crossbow. */
+	public boolean isItemCountHotbar() {
+		return type == Type.ITEM_COUNT && is("hotbar");
 	}
 
 	public boolean isArmorHotbar() {
@@ -247,7 +259,7 @@ public final class HudComponent {
 				// The name and the health (or "Unbreakable") on one line, the mod under them.
 				int first = font.width(look.name()) + (look.info().getString().isEmpty() ? 0 : 5 + font.width(look.info()));
 				int widest = Math.max(first, font.width(look.mod()));
-				yield Math.max(80, steady(widest + 34 + (look.tool() != null ? 20 : 0)));
+				yield Math.max(Math.max(80, extrasWidth(look.extras(), font)), steady(widest + 34 + (look.tool() != null ? 20 : 0)));
 			}
 			case PARTY -> is("compact") ? Math.max(76, 19 + partySlotsWidth(font) + 5)
 				: Math.max(Math.max(is("vanilla") ? 198 : 140, 25 + partySlotsWidth(font) + 5), steady(partyTextWidth(font)));
@@ -256,6 +268,9 @@ public final class HudComponent {
 				int name = font.width(target != null ? target.getDisplayName() : Component.translatable("orbit_cosmetic.hud.sample.zombie"));
 				yield Math.max(110, steady(name + 44));
 			}
+			case PLAYER_NAME -> Math.max(40, steady(font.width(playerName()) + 12));
+			case ITEM_COUNT -> is("hotbar") ? 182 : Math.max(40, steady(font.width(countText()) + 30));
+			case MEDIA -> 170;
 		};
 	}
 
@@ -271,18 +286,24 @@ public final class HudComponent {
 			case COMPASS -> is("long") ? 16 : 20;
 			case ARMOR -> is("hotbar") ? 22 : Math.max(1, armorSlots().size()) * (vanillaSlots ? SLOT_ROW : 18) + 4;
 			case ITEM -> vanillaSlots ? SLOT_ROW + 2 : 20;
-			case LOOKING_AT -> 24;
+			case LOOKING_AT -> {
+				Look look = look();
+				yield 24 + (look == null ? 0 : extrasHeight(look.extras()));
+			}
 			case LAST_HIT -> 42;
 			case PARTY -> partyHeight();
+			case PLAYER_NAME -> 14;
+			case ITEM_COUNT -> is("hotbar") ? 22 : 20;
+			case MEDIA -> 44;
 		};
 	}
 
 	public int scaledWidth() {
-		return Math.round(width() * scale);
+		return isItemCountHotbar() ? width() : Math.round(width() * scale);
 	}
 
 	public int scaledHeight() {
-		return Math.round(height() * scale);
+		return isItemCountHotbar() ? height() : Math.round(height() * scale);
 	}
 
 	/** Where it is across (its group and docking included). */
@@ -369,6 +390,8 @@ public final class HudComponent {
 			case LOOKING_AT -> look() != null;
 			case LAST_HIT -> lastHit() != null;
 			case PARTY -> !partyMembers().isEmpty();
+			case ITEM_COUNT -> is("hotbar") || countItemsCarried() != 0;
+			case MEDIA -> dev.orbit.cosmetic.client.media.SystemMedia.track() != null;
 			case ARMOR -> !(hideEmpty || hideEmptySlots) || !armorSlots().isEmpty() && armorSlots().stream().anyMatch(slot -> {
 				ItemStack stack = armor()[slot];
 				return stack == null || !stack.isEmpty();
@@ -397,6 +420,9 @@ public final class HudComponent {
 				drawDollPlaceholder(graphics, x, y, w, h);
 			}
 			return;
+		}
+		if (isItemCountHotbar()) {
+			scale = 1;
 		}
 		graphics.push();
 		graphics.translate(x, y);
@@ -535,9 +561,146 @@ public final class HudComponent {
 			case LOOKING_AT -> drawLookingAt(graphics, font, preview, screenX, screenY, scale);
 			case LAST_HIT -> drawLastHit(graphics, font, screenX, screenY, scale);
 			case PARTY -> drawParty(graphics, font);
+			case PLAYER_NAME -> {
+				drawFrame(graphics, 0, 0, w, h, 1);
+				graphics.text(font, playerName(), 6, 3, text(), false);
+			}
+			case ITEM_COUNT -> {
+				if (is("hotbar")) {
+					drawAmmo(graphics, font, preview);
+				} else {
+					drawFrame(graphics, 0, 0, w, h, 1);
+					ItemStack shown = countStack();
+					if (shown != null) {
+						graphics.item(shown, 5, 2);
+					}
+					int carried = countItemsCarried();
+					graphics.text(font, countText(), 25, 6, carried == 0 ? 0xFFFF5555 : text(), false);
+				}
+			}
+			case MEDIA -> drawMedia(graphics, font, screenX, screenY, scale);
 			default -> {
 			}
 		}
+	}
+
+	// ---------------------------------------------------------------- player name, item amount, media
+
+	/** The player's name as the server shows it in the player list (ranks, colours), else their name. */
+	private Component playerName() {
+		LocalPlayer player = player();
+		if (player == null) {
+			return Component.literal(Minecraft.getInstance().getUser().getName());
+		}
+		var connection = Minecraft.getInstance().getConnection();
+		var info = connection == null ? null : connection.getPlayerInfo(player.getUUID());
+		Component listed = info == null ? null : info.getTabListDisplayName();
+		return listed != null ? listed : player.getDisplayName();
+	}
+
+	/** The chosen item, as a stack to draw (null before items are ready or for an unknown ID). */
+	private @Nullable ItemStack countStack() {
+		if (!itemsReady() && !sample) {
+			return null;
+		}
+		Identifier id = Identifier.tryParse(countItem);
+		if (id == null || !net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id) || !itemsReady()) {
+			return null;
+		}
+		return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(id));
+	}
+
+	/** How many the player carries (inventory, bundles, shulker boxes); 64 as a sample. */
+	private int countItemsCarried() {
+		LocalPlayer player = player();
+		ItemStack stack = countStack();
+		if (player == null || stack == null) {
+			return 64;
+		}
+		return ItemCounts.count(player, stack.getItem());
+	}
+
+	private String countText() {
+		return Integer.toString(countItemsCarried());
+	}
+
+	/** On the hotbar: each bow and crossbow's ammunition, where the game writes a stack's count. */
+	private void drawAmmo(OrbitGraphics graphics, Font font, boolean preview) {
+		LocalPlayer player = player();
+		if (player == null) {
+			if (preview) {
+				// The sample: a hotbar's outline, a bow in its first slot with 64 arrows.
+				graphics.outline(0, 0, 182, 22, 0x80FFFFFF);
+				if (itemsReady()) {
+					graphics.item(new ItemStack(Items.BOW), 3, 3);
+				}
+				graphics.text(font, "64", 3 + 17 - font.width("64"), 12, text(), true);
+			}
+			return;
+		}
+		for (int slot = 0; slot < 9; slot++) {
+			int ammo = ItemCounts.ammo(player, player.getInventory().getItem(slot));
+			if (ammo == -2) {
+				continue;
+			}
+			String count = ammo == -1 ? "\u221E" : Integer.toString(ammo);
+			int x = 3 + slot * 20;
+			graphics.text(font, count, x + 17 - font.width(count), 3 + 9, ammo == 0 ? 0xFFFF5555 : text(), true);
+		}
+	}
+
+	/** The media playing: cover, title, artist, how far along, and the buttons (clicked with a screen open). */
+	private void drawMedia(OrbitGraphics graphics, Font font, int screenX, int screenY, float scale) {
+		int w = width();
+		int h = height();
+		drawFrame(graphics, 0, 0, w, h, 1);
+		var track = sample ? null : dev.orbit.cosmetic.client.media.SystemMedia.track();
+		boolean supported = dev.orbit.cosmetic.client.media.SystemMedia.supported();
+		String title = track != null ? track.title() : supported ? Component.translatable("orbit_cosmetic.hud.sample.song").getString()
+			: Component.translatable("orbit_cosmetic.hud.media.unsupported").getString();
+		String artist = track != null ? track.artist() : supported ? "Orbit" : "";
+		boolean playing = track == null || track.playing();
+		// The cover (a note while it loads, or for a player that has none).
+		Identifier cover = track == null ? null : dev.orbit.cosmetic.client.media.SystemMedia.cover(track.art());
+		if (cover != null) {
+			graphics.image(cover, 5, 4, 41, 40, 0, 1, 0, 1);
+		} else {
+			graphics.fill(5, 4, 41, 40, 0xFF26262C);
+			Theme.icon(graphics, "play", 18, 18, Theme.FAINT);
+		}
+		int x = 46;
+		int textWidth = w - x - 5;
+		graphics.text(font, font.plainSubstrByWidth(title, textWidth), x, 5, text(), false);
+		graphics.text(font, font.plainSubstrByWidth(artist, textWidth), x, 15, Theme.MUTED, false);
+		// How far along, and the times.
+		long now = System.currentTimeMillis();
+		long length = track != null ? track.lengthMs() : 214_000;
+		long position = track != null ? track.positionNow(now) : 61_000;
+		int barW = w - x - 44;
+		graphics.fill(x, 28, x + barW, 30, 0x60FFFFFF);
+		if (length > 0) {
+			graphics.fill(x, 28, x + Math.round(barW * Math.min(1F, position / (float) length)), 30, accentColor());
+		}
+		graphics.text(font, clock(position) + (length > 0 ? " / " + clock(length) : ""), x, 33, Theme.FAINT, false);
+		// The buttons: previous, play or pause, next.
+		int bx = w - 40;
+		Theme.icon(graphics, "back", bx, 25, text());
+		if (playing) {
+			graphics.fill(bx + 15, 25, bx + 17, 34, text());
+			graphics.fill(bx + 19, 25, bx + 21, 34, text());
+		} else {
+			Theme.icon(graphics, "play", bx + 13, 25, text());
+		}
+		Theme.icon(graphics, "forward", bx + 26, 25, text());
+		if (track != null) {
+			MediaButtons.place(this, screenX, screenY, scale, bx, 25);
+		}
+	}
+
+	private static String clock(long millis) {
+		long seconds = millis / 1000;
+		return seconds >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+			: String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
 	}
 
 	/** An accent label and a value, at x; returns where it ends. */
@@ -975,10 +1138,24 @@ public final class HudComponent {
 	 * and how far its breaking (or its health) is along.
 	 */
 	private record Look(@Nullable ItemStack icon, @Nullable LivingEntity living, Component name, Component info, int infoColor, String mod, float bar,
-		boolean health, @Nullable ItemStack tool, boolean toolOk) {
+		boolean health, @Nullable ItemStack tool, boolean toolOk, LookDetails.Extras extras) {
 	}
 
+	/** The look, worked out once a frame (the size and the drawing each ask for it). */
+	private @Nullable Look cachedLook;
+	private long cachedLookAt;
+
 	private @Nullable Look look() {
+		long now = System.nanoTime();
+		if (now - cachedLookAt < 15_000_000L) {
+			return cachedLook;
+		}
+		cachedLookAt = now;
+		cachedLook = findLook();
+		return cachedLook;
+	}
+
+	private @Nullable Look findLook() {
 		if (sample || Minecraft.getInstance().player == null) {
 			return null;
 		}
@@ -991,10 +1168,10 @@ public final class HudComponent {
 			if (entity instanceof LivingEntity living) {
 				Component health = Component.literal("❤ " + healthText(living));
 				return new Look(null, living, entity.getDisplayName(), health, 0xFFFF5555, mod, living.getHealth() / Math.max(1, living.getMaxHealth()), true, null,
-					false);
+					false, LookDetails.of(hit, lookParts));
 			}
 			ItemStack pick = entity.getPickResult();
-			return new Look(pick, null, entity.getDisplayName(), Component.empty(), Theme.MUTED, mod, 0, false, null, false);
+			return new Look(pick, null, entity.getDisplayName(), Component.empty(), Theme.MUTED, mod, 0, false, null, false, LookDetails.of(hit, lookParts));
 		}
 		if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK && level != null) {
 			BlockPos pos = blockHit.getBlockPos();
@@ -1015,7 +1192,7 @@ public final class HudComponent {
 			boolean canDrop = !state.requiresCorrectToolForDrops() || minecraft.player.getMainHandItem().isCorrectToolForDrops(state);
 			Component info = unbreakable ? Component.translatable("orbit_cosmetic.hud.tool.unbreakable") : Component.empty();
 			return new Look(icon.isEmpty() ? null : icon, null, state.getBlock().getName(), info, Theme.MUTED,
-				modName(BuiltInRegistries.BLOCK.getKey(state.getBlock())), progress, false, tool, canDrop);
+				modName(BuiltInRegistries.BLOCK.getKey(state.getBlock())), progress, false, tool, canDrop, LookDetails.of(hit, lookParts));
 		}
 		return null;
 	}
@@ -1096,7 +1273,8 @@ public final class HudComponent {
 		ItemStack tool = look != null ? look.tool() : itemsReady() ? new ItemStack(Items.WOODEN_PICKAXE) : null;
 		if (tool != null || look == null) {
 			int tx = w - 20;
-			int ty = (h - 16) / 2 - 1;
+			// In the first 24 pixels (more lines can follow under them).
+			int ty = (24 - 16) / 2 - 1;
 			if (tool != null) {
 				graphics.item(tool, tx, ty);
 			}
@@ -1104,8 +1282,95 @@ public final class HudComponent {
 		}
 		if (bar > 0 || health) {
 			int barW = w - 4;
-			graphics.fill(2, h - 2, w - 1, h - 1, 0x60000000);
-			graphics.fill(2, h - 2, 2 + Math.round(barW * bar), h - 1, health ? 0xFFFF5555 : accentColor());
+			graphics.fill(2, 22, w - 1, 23, 0x60000000);
+			graphics.fill(2, 22, 2 + Math.round(barW * bar), 23, health ? 0xFFFF5555 : accentColor());
+		}
+		if (look != null) {
+			drawExtras(graphics, font, look.extras(), 24, w);
+		}
+	}
+
+	// The "looking at" component's extras, under its first 24 pixels.
+
+	private static int extrasHeight(LookDetails.Extras extras) {
+		if (extras.empty()) {
+			return 0;
+		}
+		int height = 2;
+		if (!extras.armor().isEmpty()) {
+			height += 18;
+		}
+		if (extras.contents() != null) {
+			height += 11 + (extras.contents().stream().allMatch(ItemStack::isEmpty) ? 0 : (extras.contents().size() + 8) / 9 * 18);
+		}
+		height += extras.bars().size() * 11 + extras.stats().size() * 10;
+		return height;
+	}
+
+	private static int extrasWidth(LookDetails.Extras extras, Font font) {
+		int width = 0;
+		if (extras.contents() != null && !extras.contents().stream().allMatch(ItemStack::isEmpty)) {
+			width = 9 * 18 + 12;
+		}
+		for (Component stat : extras.stats()) {
+			width = Math.max(width, font.width(stat) + 12);
+		}
+		if (!extras.bars().isEmpty()) {
+			width = Math.max(width, 140);
+		}
+		return width;
+	}
+
+	private void drawExtras(OrbitGraphics graphics, Font font, LookDetails.Extras extras, int y, int w) {
+		if (extras.empty()) {
+			return;
+		}
+		graphics.fill(6, y, w - 4, y + 1, 0x40FFFFFF);
+		y += 2;
+		if (!extras.armor().isEmpty()) {
+			int x = 6;
+			for (ItemStack stack : extras.armor()) {
+				graphics.item(stack, x, y + 1);
+				graphics.itemDecorations(font, stack, x, y + 1);
+				x += 18;
+			}
+			y += 18;
+		}
+		if (extras.contents() != null) {
+			List<ItemStack> contents = extras.contents();
+			boolean empty = contents.stream().allMatch(ItemStack::isEmpty);
+			String label = Component.translatable(empty ? "orbit_cosmetic.hud.look.empty" : "orbit_cosmetic.hud.look.contents").getString();
+			if (extras.seenAt() > 0) {
+				long minutes = (System.currentTimeMillis() - extras.seenAt()) / 60_000;
+				label += " · " + Component.translatable("orbit_cosmetic.hud.look.seen", minutes < 1 ? Component.translatable("orbit_cosmetic.hud.look.seen.now").getString()
+					: Component.translatable("orbit_cosmetic.hud.look.seen.minutes", minutes).getString()).getString();
+			}
+			graphics.text(font, label, 6, y + 2, Theme.FAINT, false);
+			y += 11;
+			if (!empty) {
+				for (int i = 0; i < contents.size(); i++) {
+					int x = 6 + i % 9 * 18;
+					int row = y + i / 9 * 18;
+					graphics.fill(x, row, x + 17, row + 17, 0x30FFFFFF);
+					ItemStack stack = contents.get(i);
+					if (!stack.isEmpty()) {
+						graphics.item(stack, x, row);
+						graphics.itemDecorations(font, stack, x, row);
+					}
+				}
+				y += (contents.size() + 8) / 9 * 18;
+			}
+		}
+		for (LookDetails.Bar bar : extras.bars()) {
+			graphics.text(font, bar.label(), 6, y + 1, Theme.MUTED, false);
+			int left = Math.max(70, 6 + font.width(bar.label()) + 6);
+			graphics.fill(left, y + 4, w - 6, y + 7, 0x60000000);
+			graphics.fill(left, y + 4, left + Math.round((w - 6 - left) * Math.max(0, Math.min(1, bar.progress()))), y + 7, bar.color());
+			y += 11;
+		}
+		for (Component stat : extras.stats()) {
+			graphics.text(font, stat, 6, y + 1, text(), false);
+			y += 10;
 		}
 	}
 
@@ -1178,10 +1443,14 @@ public final class HudComponent {
 				return List.of();
 			}
 			return List.of(new Member(new UUID(0, 1), "Alex", new dev.orbit.cosmetic.client.social.PartyLink.Status(16, 20, 4, 18, 5, 0, 0, "survival", 0, 0,
-				new dev.orbit.cosmetic.client.social.PartyLink.Extra(23, 0.6F, 15, 300, 300, false, false, "", sampleItems(), ""), true, "play.example.net", "", 0)),
+				new dev.orbit.cosmetic.client.social.PartyLink.Extra(23, 0.6F, 15, 300, 300, false, false, "", sampleItems(), "",
+					List.of(new dev.orbit.cosmetic.client.social.PartyLink.Effect("minecraft:speed", 1, 1500, 2400, false),
+						new dev.orbit.cosmetic.client.social.PartyLink.Effect("minecraft:regeneration", 0, 300, 900, false))), true, "play.example.net", "",
+					System.currentTimeMillis())),
 				new Member(new UUID(0, 2), "Steve", new dev.orbit.cosmetic.client.social.PartyLink.Status(7, 20, 0, 9, 0, 0, dev.orbit.cosmetic.client.social.PartyLink.POISON, "survival", 0, 0,
-					new dev.orbit.cosmetic.client.social.PartyLink.Extra(4, 0.2F, 6, 120, 300, true, true, "", java.util.Map.of(), ""), true,
-					ownPlace(), "", 0)));
+					new dev.orbit.cosmetic.client.social.PartyLink.Extra(4, 0.2F, 6, 120, 300, true, true, "", java.util.Map.of(), "",
+						List.of(new dev.orbit.cosmetic.client.social.PartyLink.Effect("minecraft:poison", 0, 160, 900, false))), true,
+					ownPlace(), "", System.currentTimeMillis())));
 		}
 		List<Member> members = new java.util.ArrayList<>();
 		for (var person : party.members()) {
@@ -1300,8 +1569,16 @@ public final class HudComponent {
 				PartyBars.drawBars(graphics, member.uuid(), status, partyParts, barX, compact ? y + 2 : y + 11, barW);
 				below = (compact ? y + 2 : y + 11) + PartyBars.barsHeight(partyParts) + 2;
 			}
+			if (compact) {
+				below = Math.max(y + 13, below);
+			}
+			int effects = PartyBars.effectsHeight(status, partyParts, barW);
+			if (effects > 0) {
+				PartyBars.drawEffects(graphics, font, status, partyParts, barX, below, barW);
+				below += effects;
+			}
 			if (partySlotsHeight() > 0) {
-				drawPartySlots(graphics, font, status, barX, compact ? Math.max(y + 13, below) : below);
+				drawPartySlots(graphics, font, status, barX, below);
 			}
 			y += memberHeight(member);
 		}
@@ -1309,11 +1586,12 @@ public final class HudComponent {
 
 	/** One member's height: their name, what the toggles show (in the vanilla style, as tall as the game's), their items. */
 	private int memberHeight(Member member) {
+		var status = member.status();
+		int effects = PartyBars.effectsHeight(status, partyParts, width() - (5 + (is("compact") ? 10 : 16) + 4) - 5);
 		if (is("compact")) {
 			int top = Math.max(14, 2 + PartyBars.barsHeight(partyParts) + 4);
-			return partySlotsHeight() > 0 ? Math.max(13, 2 + PartyBars.barsHeight(partyParts) + 2) + partySlotsHeight() + 2 : top;
+			return partySlotsHeight() > 0 || effects > 0 ? Math.max(13, 2 + PartyBars.barsHeight(partyParts) + 2) + effects + partySlotsHeight() + 2 : top;
 		}
-		var status = member.status();
 		int shown;
 		if (is("vanilla")) {
 			shown = PartyBars.vanillaHeight(member.uuid(), status, partyParts) + 1;
@@ -1322,7 +1600,7 @@ public final class HudComponent {
 		} else {
 			shown = Math.max(6, PartyBars.barsHeight(partyParts)) + 2;
 		}
-		return 11 + shown + partySlotsHeight() + 3;
+		return 11 + shown + effects + partySlotsHeight() + 3;
 	}
 
 	private int partyHeight() {
@@ -1541,6 +1819,8 @@ public final class HudComponent {
 		json.addProperty("hideEmptySlots", hideEmptySlots);
 		json.addProperty("partyParts", partyParts);
 		json.addProperty("vanillaSlots", vanillaSlots);
+		json.addProperty("countItem", countItem);
+		json.addProperty("lookParts", lookParts);
 		json.addProperty("dock", dock);
 		json.addProperty("avoid", avoid);
 		if (parent != null) {
@@ -1580,6 +1860,8 @@ public final class HudComponent {
 			component.hideEmptySlots = json.has("hideEmptySlots") && json.get("hideEmptySlots").getAsBoolean();
 			component.partyParts = json.has("partyParts") ? json.get("partyParts").getAsInt() : PartyBars.DEFAULT_PARTS;
 			component.vanillaSlots = json.has("vanillaSlots") && json.get("vanillaSlots").getAsBoolean();
+			component.countItem = json.has("countItem") ? json.get("countItem").getAsString() : "minecraft:arrow";
+			component.lookParts = json.has("lookParts") ? json.get("lookParts").getAsInt() & LookDetails.ALL : LookDetails.ALL;
 			component.avoid = json.has("avoid") ? json.get("avoid").getAsInt() & 3 : 0;
 			component.dock = json.has("dock") ? Mth.clamp(json.get("dock").getAsInt(), DOCK_NONE, DOCK_BESIDE) : DOCK_NONE;
 			if (json.has("parent")) {

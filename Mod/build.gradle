@@ -76,6 +76,8 @@ stonecutter {
 			['\\bIdentifier\\b', 'ResourceLocation', '\\bResourceLocation\\b', 'Identifier'],
 			['net\\.minecraft\\.util\\.Util\\b', 'net.minecraft.Util', 'net\\.minecraft\\.Util\\b', 'net.minecraft.util.Util'],
 			['net\\.minecraft\\.world\\.entity\\.animal\\.cow\\.Cow\\b', 'net.minecraft.world.entity.animal.Cow', 'net\\.minecraft\\.world\\.entity\\.animal\\.Cow\\b', 'net.minecraft.world.entity.animal.cow.Cow'],
+			// Horses, donkeys, mules and llamas moved to "equine".
+			['net\\.minecraft\\.world\\.entity\\.animal\\.equine\\.', 'net.minecraft.world.entity.animal.horse.', 'net\\.minecraft\\.world\\.entity\\.animal\\.horse\\.', 'net.minecraft.world.entity.animal.equine.'],
 			['net\\.minecraft\\.client\\.model\\.player\\.(PlayerModel|PlayerCapeModel)\\b', 'net.minecraft.client.model.$1',
 			 'net\\.minecraft\\.client\\.model\\.(PlayerModel|PlayerCapeModel)\\b', 'net.minecraft.client.model.player.$1'],
 		])

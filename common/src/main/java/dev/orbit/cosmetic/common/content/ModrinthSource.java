@@ -89,7 +89,7 @@ public final class ModrinthSource implements ContentSource {
 			String projectId = text(hit, "project_id", "");
 			String slug = text(hit, "slug", projectId);
 			hits.add(new ContentProject(id, projectId, slug, text(hit, "title", slug), text(hit, "author", ""), text(hit, "description", ""),
-				nullableText(hit, "icon_url"), number(hit, "downloads"), kind, page(kind, slug)));
+				nullableText(hit, "icon_url"), number(hit, "downloads"), kind, page(kind, slug), categories(hit)));
 		}
 		return new SearchPage(hits, (int) number(body, "total_hits"));
 	}
@@ -174,7 +174,7 @@ public final class ModrinthSource implements ContentSource {
 			String slug = text(project, "slug", projectId);
 			ContentKind actual = kindOf(text(project, "project_type", kind.modrinthType), kind);
 			found.put(projectId, new ContentProject(id, projectId, slug, text(project, "title", slug), "", text(project, "description", ""),
-				nullableText(project, "icon_url"), number(project, "downloads"), actual, page(actual, slug)));
+				nullableText(project, "icon_url"), number(project, "downloads"), actual, page(actual, slug), categories(project)));
 		}
 		return found;
 	}
@@ -252,6 +252,21 @@ public final class ModrinthSource implements ContentSource {
 		}
 		return new ContentVersion(id, text(json, "project_id", ""), text(json, "id", ""), text(json, "name", ""), text(json, "version_number", ""),
 			strings(json, "game_versions"), strings(json, "loaders"), files, dependencies, published, text(json, "version_type", ContentFilter.RELEASE));
+	}
+
+	/** Modrinth lists loaders among a project's categories: the categories proper only. */
+	private static final java.util.Set<String> NOT_CATEGORIES = java.util.Set.of("fabric", "forge", "neoforge", "quilt", "liteloader", "modloader", "rift",
+		"minecraft", "datapack", "iris", "optifine", "canvas", "vanilla", "bukkit", "paper", "spigot", "folia", "purpur", "sponge", "velocity", "bungeecord",
+		"waterfall");
+
+	private static List<String> categories(JsonObject project) {
+		List<String> out = new ArrayList<>();
+		for (String category : strings(project, "categories")) {
+			if (!NOT_CATEGORIES.contains(category)) {
+				out.add(category);
+			}
+		}
+		return out;
 	}
 
 	private @Nullable String page(ContentKind kind, String slug) {

@@ -35,8 +35,17 @@ public final class HudRenderer {
 					graphics.layer();
 					draw(graphics, Filter.IN_MENUS, partialTick);
 				});
+				// The media component's buttons, clicked while the chat or inventory (or another screen) is open.
+				hooks.onClick(MediaButtons::click);
+				// What a container held when opened: the "looking at" component shows it later (servers).
+				LookDetails.screenOpened(screen);
+				hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> LookDetails.screenDrawn(screen));
 			}
 		});
+		OrbitPlatform.onLeave(LookDetails::forget);
+		// What plays on the computer is read only while there is a media component.
+		dev.orbit.cosmetic.client.media.SystemMedia.start(() -> HudLayout.components().stream().anyMatch(component -> component.type == HudComponent.Type.MEDIA
+			&& !component.hidden));
 	}
 
 	private enum Filter {

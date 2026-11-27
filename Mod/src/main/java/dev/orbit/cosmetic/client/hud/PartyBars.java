@@ -11,6 +11,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
@@ -46,6 +48,11 @@ final class PartyBars {
 	static final int SLOT_PARTS = ARMOR_SLOTS_PART | HELD_PART | OFFHAND_PART;
 	/** The items in rows with their durability (as the armour and held item components show them). */
 	static final int DURABILITY_PART = 256;
+	/** The member's status effects (icons; with Status Effect Bars installed, its duration bars too). */
+	static final int EFFECTS_PART = 512;
+	/** One status effect's square (its icon inside), and the gap between them. */
+	private static final int EFFECT_SIZE = 18;
+	private static final int EFFECT_GAP = 2;
 	static final int DEFAULT_PARTS = HEALTH_PART | HUNGER_PART | ARMOR_PART | AIR_PART;
 	private static final Identifier ARMOR_EMPTY = Identifier.withDefaultNamespace("hud/armor_empty");
 	private static final Identifier ARMOR_HALF = Identifier.withDefaultNamespace("hud/armor_half");
@@ -585,6 +592,92 @@ final class PartyBars {
 			graphics.item(stack, x, y);
 			graphics.itemDecorations(font, stack, x, y);
 		}
+	}
+
+	/** The effects a member has now (those that ran out since their status came are left out). */
+	static List<dev.orbit.cosmetic.client.social.PartyLink.Effect> effects(PartyLink.@Nullable Status status, int parts) {
+		if ((parts & EFFECTS_PART) == 0 || status == null || !status.playing()) {
+			return List.of();
+		}
+		List<dev.orbit.cosmetic.client.social.PartyLink.Effect> out = new java.util.ArrayList<>();
+		for (var effect : status.extra().effects()) {
+			if (effect.leftNow(status.at()) != 0) {
+				out.add(effect);
+			}
+		}
+		return out;
+	}
+
+	/** How tall a member's effects row is (none when they have none). */
+	static int effectsHeight(PartyLink.@Nullable Status status, int parts, int width) {
+		int count = effects(status, parts).size();
+		if (count == 0) {
+			return 0;
+		}
+		int perRow = Math.max(1, (width + EFFECT_GAP) / (EFFECT_SIZE + EFFECT_GAP));
+		int rows = (count + perRow - 1) / perRow;
+		return rows * (EFFECT_SIZE + EFFECT_GAP);
+	}
+
+	/** Status Effect Bars (or its Forge port) is installed: its bars go on the party's effects too. */
+	private static boolean effectBars() {
+		return dev.orbit.cosmetic.client.platform.OrbitPlatform.isModLoaded("status-effect-bars") || dev.orbit.cosmetic.client.platform.OrbitPlatform.isModLoaded("seb")
+			|| dev.orbit.cosmetic.client.platform.OrbitPlatform.isModLoaded("statuseffectbars");
+	}
+
+	/**
+	 * A member's status effects: each icon in a square (gold edged for a beacon's), its level from II, fading in and
+	 * out in its last ten seconds as the game's; with Status Effect Bars, its bar as that mod draws it by default
+	 * (one pixel, two above the bottom, three in from each side, in the effect's colour).
+	 */
+	static void drawEffects(OrbitGraphics graphics, Font font, PartyLink.@Nullable Status status, int parts, int x, int y, int width) {
+		List<dev.orbit.cosmetic.client.social.PartyLink.Effect> effects = effects(status, parts);
+		if (effects.isEmpty()) {
+			return;
+		}
+		int perRow = Math.max(1, (width + EFFECT_GAP) / (EFFECT_SIZE + EFFECT_GAP));
+		boolean bars = effectBars();
+		long now = System.currentTimeMillis();
+		for (int i = 0; i < effects.size(); i++) {
+			var effect = effects.get(i);
+			int ex = x + i % perRow * (EFFECT_SIZE + EFFECT_GAP);
+			int ey = y + i / perRow * (EFFECT_SIZE + EFFECT_GAP);
+			graphics.fill(ex, ey, ex + EFFECT_SIZE, ey + EFFECT_SIZE, 0xA0101012);
+			graphics.outline(ex, ey, EFFECT_SIZE, EFFECT_SIZE, effect.ambient() ? 0xFFD1A45C : 0xFF3A3A42);
+			int left = effect.leftNow(status.at());
+			// Blinking in its last ten seconds, as the game's effects do.
+			boolean shown = left < 0 || left > 200 || (now / 250) % 2 == 0;
+			Identifier id = Identifier.tryParse(effect.id());
+			if (id != null && shown) {
+				Identifier texture = Identifier.fromNamespaceAndPath(id.getNamespace(), "textures/mob_effect/" + id.getPath() + ".png");
+				graphics.image(texture, ex + 1, ey + 1, ex + 17, ey + 17, 0, 1, 0, 1);
+			}
+			if (effect.amplifier() > 0) {
+				String level = roman(effect.amplifier() + 1);
+				graphics.text(font, level, ex + EFFECT_SIZE - font.width(level) - 1, ey + EFFECT_SIZE - 8, 0xFFFFFFFF, true);
+			}
+			if (bars && left >= 0 && effect.total() > 0 && !(effect.ambient() && effect.total() - left < 90)) {
+				float progress = Math.min(1F, left / (float) effect.total());
+				int bx0 = ex + 3;
+				int bx1 = ex + EFFECT_SIZE - 3;
+				int by = ey + EFFECT_SIZE - 3;
+				graphics.fill(bx0, by, bx1, by + 1, 0x80000000);
+				graphics.fill(bx0, by, bx0 + Math.round((bx1 - bx0) * progress), by + 1, effectColor(id));
+			}
+		}
+	}
+
+	/** The effect's own colour (white for one this game does not know). */
+	private static int effectColor(@Nullable Identifier id) {
+		if (id == null || !net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.containsKey(id)) {
+			return 0xFFFFFFFF;
+		}
+		return 0xFF000000 | net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getValue(id).getColor();
+	}
+
+	private static String roman(int number) {
+		String[] numerals = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+		return number >= 0 && number < numerals.length ? numerals[number] : Integer.toString(number);
 	}
 
 	/** The item a member's game described (its ID, count, damage and glint), or null when there is none. */

@@ -204,7 +204,7 @@ public final class ContentManager {
 		Map<String, List<ContentIndex.Entry>> bySource = new LinkedHashMap<>();
 		for (InstalledContent.Item item : items) {
 			ContentIndex.Entry entry = index.entry(item);
-			if (entry.known() && entry.title == null) {
+			if (entry.known() && (entry.title == null || entry.categories == null)) {
 				bySource.computeIfAbsent(entry.source, ignored -> new ArrayList<>()).add(entry);
 			}
 		}
@@ -220,6 +220,7 @@ public final class ContentManager {
 					if (project != null) {
 						entry.title = project.title();
 						entry.iconUrl = project.iconUrl();
+						entry.categories = project.categories();
 					}
 				}
 			} catch (IOException | RuntimeException e) {

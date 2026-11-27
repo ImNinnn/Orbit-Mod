@@ -39,8 +39,8 @@ import java.util.function.Function;
 /**
  * Places the HUD components and the chat windows.
  * <ul>
- *   <li>Click one to pick it (a linked group is picked whole; click a member again for its own settings), Shift-click
- *   to add to what is picked, or drag over empty space to pick everything in a rectangle.</li>
+ *   <li>Click one to pick it (only it, linked or not: dragging it still moves its linked group), Shift-click to add
+ *   to what is picked, or drag over empty space to pick everything in a rectangle.</li>
  *   <li>Drag what is picked to move it (it snaps to the screen's edges and middle and to the others), or its bottom
  *   right corner to resize it.</li>
  *   <li>Between two components next to each other, the link button links them: they move, resize and go together,
@@ -171,14 +171,6 @@ public final class HudEditorScreen extends OrbitScreen {
 
 	private boolean visible(Object item) {
 		return !(item instanceof HudComponent component) || component.available() || !inWorld();
-	}
-
-	/** What an item brings with it when picked: its whole linked group. */
-	private List<Object> withGroup(Object item) {
-		if (item instanceof HudComponent component) {
-			return new ArrayList<>(HudLayout.group(component));
-		}
-		return List.of(item);
 	}
 
 	/** The things a move moves: each picked group's root, and the chat windows. */
@@ -549,7 +541,7 @@ public final class HudEditorScreen extends OrbitScreen {
 			int y = panel[1] + 24 + i * ROW;
 			Hotspot row = addRenderableWidget(new Hotspot(component.type.label(), h -> {
 				mode = Mode.EDIT;
-				select(withGroup(component));
+				select(List.of(component));
 				rebuildWidgets();
 			}));
 			row.place(panel[0] + 8, y, LIST_W - 16 - 34, ROW - 1);
@@ -675,7 +667,7 @@ public final class HudEditorScreen extends OrbitScreen {
 			HudLayout.save();
 			rebuildWidgets();
 		}));
-		boolean group = single instanceof HudComponent component && HudLayout.linked(component) || single == null;
+		boolean group = single == null;
 		Component removeLabel = Component.translatable(single instanceof FloatingChats.Window ? "orbit_cosmetic.hud.close_chat"
 			: group ? "orbit_cosmetic.hud.remove_all" : "orbit_cosmetic.hud.remove");
 		addRenderableWidget(new FlatButton(x + half + 4, by, half, 18, removeLabel, "trash", FlatButton.Style.DANGER, b -> removeSelection()));
@@ -726,7 +718,7 @@ public final class HudEditorScreen extends OrbitScreen {
 			Object[][] parts = {{"minecraft:hud/heart/full", "health", PartyBars.HEALTH_PART}, {"minecraft:hud/food_full", "hunger", PartyBars.HUNGER_PART},
 				{"xp", "xp", PartyBars.XP_PART}, {"minecraft:hud/armor_full", "armor", PartyBars.ARMOR_PART}, {"minecraft:hud/air", "air", PartyBars.AIR_PART},
 				{"armor_slots", "armor_slots", PartyBars.ARMOR_SLOTS_PART}, {"held_item", "held", PartyBars.HELD_PART}, {"offhand", "offhand", PartyBars.OFFHAND_PART},
-				{"durability", "durability", PartyBars.DURABILITY_PART}};
+				{"durability", "durability", PartyBars.DURABILITY_PART}, {"star", "effects", PartyBars.EFFECTS_PART}};
 			for (Object[] part : parts) {
 				int bit = (Integer) part[2];
 				cells.add(cell(toggleButton(half, (String) part[0], "orbit_cosmetic.hud.party." + part[1], () -> (component.partyParts & bit) != 0,
@@ -736,6 +728,32 @@ public final class HudEditorScreen extends OrbitScreen {
 						rebuildWidgets();
 					})));
 			}
+		}
+		if (component.type == HudComponent.Type.LOOKING_AT) {
+			// What it shows beyond the name.
+			Object[][] parts = {{"armor_slots", "armor", LookDetails.ARMOR}, {"bundle", "contents", LookDetails.CONTENTS}, {"clock", "progress", LookDetails.PROGRESS},
+				{"filter", "stats", LookDetails.STATS}};
+			for (Object[] part : parts) {
+				int bit = (Integer) part[2];
+				cells.add(cell(toggleButton(half, (String) part[0], "orbit_cosmetic.hud.look.part." + part[1], () -> (component.lookParts & bit) != 0,
+					on -> component.lookParts = on ? component.lookParts | bit : component.lookParts & ~bit)));
+			}
+		}
+		if (component.type == HudComponent.Type.ITEM_COUNT && !component.isItemCountHotbar()) {
+			// The item counted: the one held when clicked.
+			net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.tryParse(component.countItem);
+			String name = id != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id)
+				? net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(id).getDefaultInstance().getHoverName().getString() : component.countItem;
+			FlatButton item = new FlatButton(0, 0, half, 18, Component.translatable("orbit_cosmetic.hud.count_item", name), "bundle", FlatButton.Style.SECONDARY, b -> {
+				var player = net.minecraft.client.Minecraft.getInstance().player;
+				if (player != null && !player.getMainHandItem().isEmpty()) {
+					component.countItem = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).toString();
+					HudLayout.save();
+					rebuildWidgets();
+				}
+			});
+			item.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.hud.count_item.tooltip")));
+			cells.add(cell(item));
 		}
 		if (component.type == HudComponent.Type.PAPERDOLL) {
 			// Its turn, typed in degrees, or 15 at a time with the arrows.
@@ -868,7 +886,7 @@ public final class HudEditorScreen extends OrbitScreen {
 				HudLayout.unlink(link.a(), link.b(), width, height);
 			} else {
 				HudLayout.link(link.a(), link.b(), width, height);
-				select(withGroup(link.a()));
+				select(List.of(link.a()));
 			}
 			rebuildWidgets();
 			return true;
@@ -890,19 +908,14 @@ public final class HudEditorScreen extends OrbitScreen {
 			rebuildWidgets();
 			return true;
 		}
+		// Only what is clicked is picked (its linked components are not): dragging still moves the linked group.
 		if (event.hasShiftDown()) {
-			List<Object> group = withGroup(item);
-			if (selection.contains(item)) {
-				group.forEach(selection::remove);
-			} else {
-				selection.addAll(group);
+			if (!selection.remove(item)) {
+				selection.add(item);
 			}
 			focused = null;
-		} else if (selection.contains(item)) {
-			// Clicked again: that member's own settings (a linked group stays picked to move together).
-			focused = selection.size() > 1 && item instanceof HudComponent component && HudLayout.linked(component) ? item : null;
-		} else {
-			select(withGroup(item));
+		} else if (!selection.contains(item)) {
+			select(List.of(item));
 		}
 		raise(item);
 		setFocused(null);
@@ -1074,7 +1087,7 @@ public final class HudEditorScreen extends OrbitScreen {
 					int[] b = bounds(item);
 					boolean touches = b[0] < r[0] + r[2] && b[0] + b[2] > r[0] && b[1] < r[1] + r[3] && b[1] + b[3] > r[1];
 					if (visible(item) && touches) {
-						selection.addAll(withGroup(item));
+						selection.add(item);
 					}
 				}
 			}
@@ -1182,7 +1195,7 @@ public final class HudEditorScreen extends OrbitScreen {
 			FloatingChats.drawPlaced(graphics);
 		}
 		graphics.layer();
-		List<Object> hoveredGroup = hovered != null ? withGroup(hovered) : List.of();
+		List<Object> hoveredGroup = hovered != null ? List.of(hovered) : List.of();
 		for (Object item : items()) {
 			if (!visible(item)) {
 				continue;

@@ -50,6 +50,11 @@ public final class ContentScreen extends OrbitScreen {
 	private static ContentKind kind = ContentKind.MOD;
 	private static String sourceId = "modrinth";
 	private static String query = "";
+	/** The Installed tab's search and filters (kept while the game runs). */
+	private static String installedQuery = "";
+	private static boolean onlyUpdates;
+	private static boolean onlyDisabled;
+	private static @Nullable String installedCategory;
 	/** Each kind's filters (this game's version and loader at first), and whether the filter panel shows. */
 	private static final Map<ContentKind, ContentFilter> FILTERS = new java.util.EnumMap<>(ContentKind.class);
 	private static boolean filtersOpen;
@@ -111,7 +116,7 @@ public final class ContentScreen extends OrbitScreen {
 	}
 
 	private int listTop() {
-		return py() + HEADER + (browsing ? 46 : 24);
+		return py() + HEADER + 46;
 	}
 
 	private int listBottom() {
@@ -238,7 +243,7 @@ public final class ContentScreen extends OrbitScreen {
 				filterPanel = new ContentFilterPanel(font, () -> search(true));
 			}
 		} else {
-			searchBox = null;
+			initInstalledFilters(right, tabY);
 		}
 		if (browsing && results.isEmpty() && !loading) {
 			search(true);
@@ -259,6 +264,95 @@ public final class ContentScreen extends OrbitScreen {
 			}
 		}
 		installedProjects = content.installedProjects(kind);
+	}
+
+	/** The Installed tab's second row: updates, turned off, a category, and a search. */
+	private void initInstalledFilters(int right, int tabY) {
+		List<ContentManager.Installed> all = content.list(kind);
+		int x = listX();
+		long updates = all.stream().filter(item -> item.update() != null).count();
+		long off = all.stream().filter(item -> !item.item().enabled()).count();
+		for (int i = 0; i < 2; i++) {
+			boolean updatesChip = i == 0;
+			Component label = Component.translatable(updatesChip ? "orbit_cosmetic.content.filter.updates" : "orbit_cosmetic.content.filter.disabled", updatesChip ? updates : off);
+			int width = font.width(label) + 12;
+			addRenderableWidget(new FlatButton(x, tabY + 22, width, 16, label, null, FlatButton.Style.GHOST, b -> {
+				if (updatesChip) {
+					onlyUpdates = !onlyUpdates;
+				} else {
+					onlyDisabled = !onlyDisabled;
+				}
+				scroll = 0;
+				rebuildWidgets();
+			})).setSelected(updatesChip ? onlyUpdates : onlyDisabled);
+			x += width + 4;
+		}
+		// The categories the installed content has: one at a time, in turn.
+		List<String> categories = installedCategories(all);
+		if (installedCategory != null && !categories.contains(installedCategory)) {
+			installedCategory = null;
+		}
+		if (!categories.isEmpty()) {
+			Component label = Component.translatable("orbit_cosmetic.content.filter.category",
+				installedCategory == null ? Component.translatable("orbit_cosmetic.content.filter.any").getString() : categoryName(installedCategory));
+			int width = Math.min(font.width(label) + 22, 150);
+			FlatButton category = addRenderableWidget(new FlatButton(x, tabY + 22, width, 16, label, null, FlatButton.Style.GHOST, b -> {
+				int index = installedCategory == null ? -1 : categories.indexOf(installedCategory);
+				installedCategory = index + 1 >= categories.size() ? null : categories.get(index + 1);
+				scroll = 0;
+				rebuildWidgets();
+			}));
+			category.setSelected(installedCategory != null);
+			category.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.content.filter.category.tooltip")));
+			x += width + 4;
+		}
+		int searchX = Math.max(x + 14, right - 140);
+		searchBox = new EditBox(font, searchX, tabY + 26, Math.max(40, right - searchX - 14), 10, Component.translatable("orbit_cosmetic.menu.search"));
+		searchBox.setBordered(false);
+		searchBox.setHint(Component.translatable("orbit_cosmetic.menu.search").withStyle(ChatFormatting.DARK_GRAY));
+		searchBox.setTextColor(Theme.TEXT);
+		searchBox.setValue(installedQuery);
+		searchBox.setResponder(text -> {
+			installedQuery = text.strip();
+			scroll = 0;
+		});
+		addRenderableWidget(searchBox);
+	}
+
+	private static List<String> installedCategories(List<ContentManager.Installed> all) {
+		java.util.TreeSet<String> found = new java.util.TreeSet<>();
+		for (ContentManager.Installed item : all) {
+			if (item.entry().categories != null) {
+				found.addAll(item.entry().categories);
+			}
+		}
+		return new ArrayList<>(found);
+	}
+
+	/** "game-mechanics" as "Game mechanics" (CurseForge's names are shown as they are). */
+	private static String categoryName(String category) {
+		String spaced = category.replace('-', ' ').replace('_', ' ');
+		return spaced.isEmpty() ? spaced : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
+	}
+
+	/** The installed content the search and filters let through. */
+	private List<ContentManager.Installed> shownInstalled() {
+		String needle = installedQuery.toLowerCase(Locale.ROOT);
+		List<ContentManager.Installed> out = new ArrayList<>();
+		for (ContentManager.Installed item : installedList) {
+			if (onlyUpdates && item.update() == null || onlyDisabled && item.item().enabled()) {
+				continue;
+			}
+			if (installedCategory != null && (item.entry().categories == null || !item.entry().categories.contains(installedCategory))) {
+				continue;
+			}
+			if (!needle.isEmpty() && !item.title().toLowerCase(Locale.ROOT).contains(needle) && !item.item().name().toLowerCase(Locale.ROOT).contains(needle)
+				&& (item.entry().categories == null || item.entry().categories.stream().noneMatch(category -> category.toLowerCase(Locale.ROOT).contains(needle)))) {
+				continue;
+			}
+			out.add(item);
+		}
+		return out;
 	}
 
 	/** Back to the top of a new list (another kind, tab or source). */
@@ -375,7 +469,7 @@ public final class ContentScreen extends OrbitScreen {
 				search(false);
 			}
 		} else {
-			for (ContentManager.Installed item : installedList) {
+			for (ContentManager.Installed item : shownInstalled()) {
 				if (y + ROW >= top && y <= bottom) {
 					Component hovered = installedRow(graphics, item, x, y, width, mouseX, mouseY, top, bottom);
 					tooltip = hovered != null ? hovered : tooltip;
@@ -389,6 +483,8 @@ public final class ContentScreen extends OrbitScreen {
 		Component empty = null;
 		if (loading && (browsing ? results.isEmpty() : installedList.isEmpty())) {
 			empty = Component.translatable("orbit_cosmetic.content.loading");
+		} else if (!browsing && !installedList.isEmpty() && shownInstalled().isEmpty()) {
+			empty = Component.translatable("orbit_cosmetic.content.none_match");
 		} else if (!browsing && installedList.isEmpty()) {
 			empty = Component.translatable("orbit_cosmetic.content.none_installed");
 		} else if (browsing && results.isEmpty() && !loading) {

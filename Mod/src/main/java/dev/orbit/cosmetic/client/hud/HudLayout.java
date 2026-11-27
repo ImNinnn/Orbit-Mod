@@ -267,6 +267,10 @@ public final class HudLayout {
 
 	/** Where a component is (left, top) on a screen of this size: as placed, attached in its group, or docked by the hotbar. */
 	static int[] position(HudComponent component, int screenWidth, int screenHeight) {
+		if (component.isItemCountHotbar()) {
+			// On the game's hotbar.
+			return new int[] {screenWidth / 2 - 91, screenHeight - 22};
+		}
 		if (component.dock != HudComponent.DOCK_NONE) {
 			return dockPosition(component, component.dock, screenWidth, screenHeight);
 		}

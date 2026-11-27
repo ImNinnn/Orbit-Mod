@@ -12,6 +12,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
 
 import java.net.http.WebSocket;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
@@ -57,9 +58,23 @@ public final class PartyLink implements WebSocket.Listener {
 	 * slot: head, chest, legs, feet, mainhand, offhand; each its item's ID, count, damage and glint).
 	 */
 	public record Extra(int xpLevel, float xpProgress, int armor, int air, int maxAir, boolean underwater, boolean invisible, String host, Map<String, JsonObject> items,
-		String scoreboard) {
-		public static final Extra NONE = new Extra(0, 0, 0, 300, 300, false, false, "", Map.of(), "");
+		String scoreboard, List<Effect> effects) {
+		public static final Extra NONE = new Extra(0, 0, 0, 300, 300, false, false, "", Map.of(), "", List.of());
 	}
+
+	/**
+	 * A status effect a member has: its ID ("minecraft:speed"), level (0 for I), the ticks it had left when sent (-1:
+	 * for ever), its whole length as far as their game saw it (for duration bars), and whether a beacon gives it.
+	 */
+	public record Effect(String id, int amplifier, int left, int total, boolean ambient) {
+		/** Ticks left now, counted down from when the status arrived (-1: for ever). */
+		public int leftNow(long sentAt) {
+			return left < 0 ? -1 : Math.max(0, left - (int) ((System.currentTimeMillis() - sentAt) / 50));
+		}
+	}
+
+	/** The longest each of this player's effects was seen (by ID and level): the bars' full length. */
+	private static final Map<String, Integer> LONGEST = new java.util.HashMap<>();
 
 	public static final int POISON = 1;
 	public static final int WITHER = 2;
@@ -133,12 +148,52 @@ public final class PartyLink implements WebSocket.Listener {
 			return;
 		}
 		String state = ownState();
-		if (state.equals(lastSent) && now - sentAt < SEND_ANYWAY_MS) {
+		if (comparable(state).equals(comparable(lastSent)) && now - sentAt < SEND_ANYWAY_MS) {
 			return;
 		}
 		sentAt = now;
 		lastSent = state;
 		open.sendText(state, true);
+	}
+
+	/** This player's status effects (those whose icon shows), with their levels and time left. */
+	private static com.google.gson.JsonArray statusEffects(@org.jspecify.annotations.Nullable LocalPlayer player) {
+		com.google.gson.JsonArray out = new com.google.gson.JsonArray();
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		if (player != null) {
+			for (var effect : player.getActiveEffects()) {
+				if (!effect.showIcon() || out.size() >= 24) {
+					continue;
+				}
+				//? if >=1.20.5 {
+				var key = net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect().value());
+				//?} else
+				/*var key = net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect());*/
+				if (key == null) {
+					continue;
+				}
+				String id = key.toString();
+				int left = effect.isInfiniteDuration() ? -1 : effect.getDuration();
+				String which = id + "#" + effect.getAmplifier();
+				seen.add(which);
+				int total = left < 0 ? -1 : Math.max(left, LONGEST.getOrDefault(which, 0));
+				LONGEST.put(which, total);
+				JsonObject entry = new JsonObject();
+				entry.addProperty("id", id);
+				entry.addProperty("amplifier", effect.getAmplifier());
+				entry.addProperty("left", left);
+				entry.addProperty("total", total);
+				entry.addProperty("ambient", effect.isAmbient());
+				out.add(entry);
+			}
+		}
+		LONGEST.keySet().retainAll(seen);
+		return out;
+	}
+
+	/** The state without the effects' time left (that alone changing is no reason to send again: others count it down). */
+	private static String comparable(@org.jspecify.annotations.Nullable String state) {
+		return state == null ? "" : state.replaceAll("\"left\":-?\\d+", "");
 	}
 
 	/** This player's state, as JSON: health and hunger in a world, the server's address (or the world's name). */
@@ -163,6 +218,7 @@ public final class PartyLink implements WebSocket.Listener {
 			}
 		}
 		json.add("effects", effects);
+		json.add("status_effects", statusEffects(player));
 		json.addProperty("mode", minecraft.gameMode == null ? "survival" : minecraft.gameMode.getPlayerMode().getSerializedName());
 		if (player != null && player.getVehicle() instanceof LivingEntity mount && mount.showVehicleHealth()) {
 			json.addProperty("mount_health", mount.getHealth());
@@ -377,7 +433,22 @@ public final class PartyLink implements WebSocket.Listener {
 		return new Extra((int) number(message, "xp_level"), number(message, "xp_progress"), (int) number(message, "armor"),
 			message.has("air") ? message.get("air").getAsInt() : 300, message.has("max_air") ? message.get("max_air").getAsInt() : 300,
 			message.has("underwater") && message.get("underwater").getAsBoolean(), message.has("invisible") && message.get("invisible").getAsBoolean(),
-			message.has("host") ? message.get("host").getAsString() : "", Map.copyOf(items), message.has("scoreboard") ? message.get("scoreboard").getAsString() : "");
+			message.has("host") ? message.get("host").getAsString() : "", Map.copyOf(items), message.has("scoreboard") ? message.get("scoreboard").getAsString() : "",
+			readEffects(message));
+	}
+
+	private static List<Effect> readEffects(JsonObject message) {
+		List<Effect> effects = new java.util.ArrayList<>();
+		if (message.get("status_effects") instanceof com.google.gson.JsonArray list) {
+			for (var element : list) {
+				if (element instanceof JsonObject effect && effect.has("id")) {
+					effects.add(new Effect(effect.get("id").getAsString(), effect.has("amplifier") ? effect.get("amplifier").getAsInt() : 0,
+						effect.has("left") ? effect.get("left").getAsInt() : -1, effect.has("total") ? effect.get("total").getAsInt() : -1,
+						effect.has("ambient") && effect.get("ambient").getAsBoolean()));
+				}
+			}
+		}
+		return List.copyOf(effects);
 	}
 
 	private static float number(JsonObject message, String key) {

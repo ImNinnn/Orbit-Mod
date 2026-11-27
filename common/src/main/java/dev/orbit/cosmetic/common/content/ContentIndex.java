@@ -38,6 +38,8 @@ public final class ContentIndex {
 		public @Nullable String title;
 		public @Nullable String version;
 		public @Nullable String iconUrl;
+		/** The project's categories (Modrinth's names, CurseForge's), null when not asked yet. */
+		public java.util.@Nullable List<String> categories;
 		/** When the sources were last asked about this file (0: never). */
 		public long checked;
 		/** Hidden from the mod lists others see. */
@@ -91,6 +93,7 @@ public final class ContentIndex {
 		if (project != null) {
 			entry.title = project.title();
 			entry.iconUrl = project.iconUrl();
+			entry.categories = project.categories();
 		}
 	}
 

@@ -7,6 +7,7 @@
 	"client": [
 		"SplashManagerMixin",
 		"AbstractSelectionListMixin",
+		"AbstractHorseAccessor",
 		"AbstractWidgetAccessor",
 		"AvatarRendererMixin",
 		"AvatarRenderStateMixin",
@@ -17,6 +18,8 @@
 		"CreateWorldScreenMixin",
 		"ChatComponentMixin",
 		"ConnectScreenMixin",
+		"BrewingDataAccessor",
+		"FurnaceDataAccessor",
 		"ClientLevelMixin",
 		"GameRendererMixin",
 		"GuiChatMixin",

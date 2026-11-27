@@ -28,6 +28,10 @@ public final class OrbitKeys {
 	private static KeyMapping toggleCosmetics;
 	private static KeyMapping hud;
 	private static KeyMapping hudProfile;
+	/** The media component's play/pause, next and previous (unset: keyboards' own media keys already work). */
+	private static KeyMapping mediaPlayPause;
+	private static KeyMapping mediaNext;
+	private static KeyMapping mediaPrevious;
 	private static final KeyMapping[] EMOTE_SLOTS = new KeyMapping[OrbitState.WHEEL_SLOTS];
 
 	private OrbitKeys() {
@@ -42,6 +46,9 @@ public final class OrbitKeys {
 		toggleCosmetics = key("toggle_cosmetics", InputConstants.UNKNOWN.getValue());
 		hud = key("hud", InputConstants.UNKNOWN.getValue());
 		hudProfile = key("hud_profile", InputConstants.UNKNOWN.getValue());
+		mediaPlayPause = key("media_play_pause", InputConstants.UNKNOWN.getValue());
+		mediaNext = key("media_next", InputConstants.UNKNOWN.getValue());
+		mediaPrevious = key("media_previous", InputConstants.UNKNOWN.getValue());
 		for (int slot = 0; slot < EMOTE_SLOTS.length; slot++) {
 			EMOTE_SLOTS[slot] = OrbitPlatform.key("emote_slot_" + (slot + 1), InputConstants.UNKNOWN.getValue());
 		}
@@ -63,6 +70,15 @@ public final class OrbitKeys {
 	static void tick(Minecraft minecraft) {
 		OrbitClient orbit = OrbitClient.get();
 		boolean free = Compat.screen() == null;
+		while (mediaPlayPause.consumeClick()) {
+			dev.orbit.cosmetic.client.media.SystemMedia.control(dev.orbit.cosmetic.client.media.SystemMedia.Action.PLAY_PAUSE);
+		}
+		while (mediaNext.consumeClick()) {
+			dev.orbit.cosmetic.client.media.SystemMedia.control(dev.orbit.cosmetic.client.media.SystemMedia.Action.NEXT);
+		}
+		while (mediaPrevious.consumeClick()) {
+			dev.orbit.cosmetic.client.media.SystemMedia.control(dev.orbit.cosmetic.client.media.SystemMedia.Action.PREVIOUS);
+		}
 		while (host.consumeClick()) {
 			if (free) {
 				Compat.setScreen(new HostScreen(null));

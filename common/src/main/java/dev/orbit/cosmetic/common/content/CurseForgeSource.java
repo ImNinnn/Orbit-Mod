@@ -191,7 +191,14 @@ public final class CurseForgeSource implements ContentSource {
 		}
 		String icon = json.has("logo") && json.get("logo").isJsonObject() ? nullableText(json.getAsJsonObject("logo"), "thumbnailUrl") : null;
 		String page = json.has("links") && json.get("links").isJsonObject() ? nullableText(json.getAsJsonObject("links"), "websiteUrl") : null;
-		return new ContentProject("curseforge", id, slug, text(json, "name", slug), author, text(json, "summary", ""), icon, number(json, "downloadCount"), kind, page);
+		List<String> categories = new ArrayList<>();
+		for (JsonElement element : array(json, "categories")) {
+			if (element.isJsonObject() && !text(element.getAsJsonObject(), "name", "").isEmpty()) {
+				categories.add(text(element.getAsJsonObject(), "name", ""));
+			}
+		}
+		return new ContentProject("curseforge", id, slug, text(json, "name", slug), author, text(json, "summary", ""), icon, number(json, "downloadCount"), kind, page,
+			categories);
 	}
 
 	private static ContentVersion version(JsonObject json) {
