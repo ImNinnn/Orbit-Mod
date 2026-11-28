@@ -4,6 +4,9 @@ import dev.orbit.cosmetic.client.gfx.OrbitTextures;
 import dev.orbit.cosmetic.client.gfx.OrbitImage;
 import dev.orbit.cosmetic.client.Notifications;
 import dev.orbit.cosmetic.client.OrbitClient;
+import dev.orbit.cosmetic.client.video.VideoTools;
+import dev.orbit.cosmetic.common.video.VideoInfo;
+import dev.orbit.cosmetic.common.video.VideoJobs;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -25,15 +28,24 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * The player's screenshots: the game's {@code screenshots} folder, and {@code screenshots/favorites} for the
- * favourites. Also small preview textures of them (thumbnails), made in the background and kept until released.
- * Game thread only, except where noted.
+ * The player's screenshots and videos: the game's {@code screenshots} and {@code recordings} folders, each with a
+ * {@code favorites} folder in it. Also small preview textures of them (thumbnails), made in the background and kept
+ * until released, and the videos' lengths. Game thread only, except where noted.
  */
 public final class ScreenshotLibrary {
-	/** One screenshot file. */
+	/** One screenshot or video file. */
 	public record Shot(Path path, long modified, boolean favorite) {
 		public String name() {
 			return path.getFileName().toString();
+		}
+
+		public boolean isVideo() {
+			return ScreenshotLibrary.isVideoName(name());
+		}
+
+		/** The name without its extension. */
+		public String stem() {
+			return stripExtension(name());
 		}
 	}
 
@@ -45,6 +57,9 @@ public final class ScreenshotLibrary {
 	private final Map<Path, Thumbnail> thumbnails = new HashMap<>();
 	private final Map<Path, Integer> thumbnailSizes = new HashMap<>();
 	private final java.util.Set<Path> loading = new java.util.HashSet<>();
+	private final java.util.Set<Path> failed = new java.util.HashSet<>();
+	private final Map<Path, VideoInfo> infos = new HashMap<>();
+	private final java.util.Set<Path> readingInfos = new java.util.HashSet<>();
 	private int nextTexture;
 
 	public Path folder() {
@@ -55,21 +70,36 @@ public final class ScreenshotLibrary {
 		return folder().resolve("favorites");
 	}
 
-	/** Every screenshot, newest first. */
+	public Path videos() {
+		return dev.orbit.cosmetic.client.video.Recorder.folder();
+	}
+
+	public Path favoriteVideos() {
+		return videos().resolve("favorites");
+	}
+
+	/** Every screenshot and video, newest first. */
 	public List<Shot> list() {
 		List<Shot> shots = new ArrayList<>();
-		scan(folder(), false, shots);
-		scan(favorites(), true, shots);
+		scan(folder(), false, false, shots);
+		scan(favorites(), true, false, shots);
+		scan(videos(), false, true, shots);
+		scan(favoriteVideos(), true, true, shots);
 		shots.sort(Comparator.comparingLong(Shot::modified).reversed());
 		return shots.size() > MAX_FILES ? shots.subList(0, MAX_FILES) : shots;
 	}
 
-	private static void scan(Path folder, boolean favorite, List<Shot> into) {
+	/** Every screenshot (no videos), newest first. */
+	public List<Shot> pictures() {
+		return list().stream().filter(shot -> !shot.isVideo()).toList();
+	}
+
+	private static void scan(Path folder, boolean favorite, boolean videos, List<Shot> into) {
 		if (!Files.isDirectory(folder)) {
 			return;
 		}
 		try (Stream<Path> files = Files.list(folder)) {
-			for (Path path : files.filter(ScreenshotLibrary::isImage).toList()) {
+			for (Path path : files.filter(videos ? ScreenshotLibrary::isVideo : ScreenshotLibrary::isImage).toList()) {
 				into.add(new Shot(path, Files.getLastModifiedTime(path).toMillis(), favorite));
 			}
 		} catch (IOException e) {
@@ -82,7 +112,25 @@ public final class ScreenshotLibrary {
 		return Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) && name.endsWith(".png") && !name.startsWith(".");
 	}
 
-	/** The screenshot at a path (it may have just been saved). */
+	static boolean isVideo(Path path) {
+		String name = path.getFileName().toString();
+		return isVideoName(name) && !name.startsWith(".") && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS);
+	}
+
+	public static boolean isVideoName(String name) {
+		return name.toLowerCase(Locale.ROOT).endsWith(".mp4");
+	}
+
+	/** A file name's extension with its dot, if it is one of ours. */
+	private static String extension(String name) {
+		return isVideoName(name) || name.toLowerCase(Locale.ROOT).endsWith(".png") ? name.substring(name.length() - 4) : "";
+	}
+
+	public static String stripExtension(String name) {
+		return name.substring(0, name.length() - extension(name).length());
+	}
+
+	/** The screenshot or video at a path (it may have just been saved). */
 	public Shot shot(Path path) {
 		long modified;
 		try {
@@ -90,12 +138,12 @@ public final class ScreenshotLibrary {
 		} catch (IOException e) {
 			modified = System.currentTimeMillis();
 		}
-		return new Shot(path, modified, path.getParent() != null && path.getParent().equals(favorites()));
+		return new Shot(path, modified, path.getParent() != null && (path.getParent().equals(favorites()) || path.getParent().equals(favoriteVideos())));
 	}
 
 	/** Moves a screenshot into (or out of) the favourites folder. Returns where it is now. */
 	public Shot toggleFavorite(Shot shot) {
-		Path target = shot.favorite() ? folder() : favorites();
+		Path target = shot.isVideo() ? shot.favorite() ? videos() : favoriteVideos() : shot.favorite() ? folder() : favorites();
 		try {
 			Files.createDirectories(target);
 			Path moved = Files.move(shot.path(), unique(target, shot.name()));
@@ -110,11 +158,12 @@ public final class ScreenshotLibrary {
 	/** Renames a screenshot (the extension is kept). Returns where it is now. */
 	public Shot rename(Shot shot, String name) {
 		String clean = cleanName(name);
-		if (clean.isEmpty() || (clean + ".png").equals(shot.name())) {
+		String extension = extension(shot.name());
+		if (clean.isEmpty() || (clean + extension).equals(shot.name())) {
 			return shot;
 		}
 		try {
-			Path moved = Files.move(shot.path(), unique(shot.path().getParent(), clean + ".png"));
+			Path moved = Files.move(shot.path(), unique(shot.path().getParent(), clean + extension));
 			forget(shot.path());
 			return new Shot(moved, shot.modified(), shot.favorite());
 		} catch (IOException e) {
@@ -136,19 +185,17 @@ public final class ScreenshotLibrary {
 
 	/** A file name without what file systems refuse, and without the extension. */
 	public static String cleanName(String name) {
-		String base = name.trim();
-		if (base.toLowerCase(Locale.ROOT).endsWith(".png")) {
-			base = base.substring(0, base.length() - 4);
-		}
+		String base = stripExtension(name.trim());
 		return base.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").replaceAll("^\\.+", "").trim();
 	}
 
 	/** {@code name} in {@code folder}, or {@code name (2)}, {@code name (3)}... when taken. */
 	public static Path unique(Path folder, String name) {
 		Path candidate = folder.resolve(name);
-		String base = name.endsWith(".png") ? name.substring(0, name.length() - 4) : name;
+		String base = stripExtension(name);
+		String extension = extension(name);
 		for (int i = 2; Files.exists(candidate); i++) {
-			candidate = folder.resolve(base + " (" + i + ").png");
+			candidate = folder.resolve(base + " (" + i + ")" + extension);
 		}
 		return candidate;
 	}
@@ -164,12 +211,14 @@ public final class ScreenshotLibrary {
 		if (known != null && thumbnailSizes.getOrDefault(path, 0) >= maxSize) {
 			return known;
 		}
-		if (loading.add(path)) {
+		if (!failed.contains(path) && loading.add(path)) {
 			Util.ioPool().execute(() -> {
-				OrbitImage image = readScaled(path, maxSize);
+				OrbitImage image = isVideoName(path.getFileName().toString()) ? readStill(path, maxSize) : readScaled(path, maxSize);
 				Minecraft.getInstance().execute(() -> {
 					loading.remove(path);
 					if (image == null) {
+						// Not again and again: a video that cannot be read, or no ffmpeg yet.
+						failed.add(path);
 						return;
 					}
 					forget(path);
@@ -183,6 +232,38 @@ public final class ScreenshotLibrary {
 			});
 		}
 		return known;
+	}
+
+	/** A video's length, size and sound; null while it is being read (ask again later), or when it cannot be. */
+	public @Nullable VideoInfo info(Path video) {
+		VideoInfo known = infos.get(video);
+		if (known == null && !readingInfos.contains(video)) {
+			readingInfos.add(video);
+			Util.ioPool().execute(() -> {
+				try {
+					VideoInfo read = VideoTools.required().info(video);
+					Minecraft.getInstance().execute(() -> {
+						if (read != null) {
+							infos.put(video, read);
+							readingInfos.remove(video);
+						}
+					});
+				} catch (IOException e) {
+					OrbitClient.LOGGER.debug("Videos: could not read {}: {}", video, e.toString());
+				}
+			});
+		}
+		return known;
+	}
+
+	/** A video's first picture. Any thread. */
+	private static @Nullable OrbitImage readStill(Path video, int maxSize) {
+		try {
+			return OrbitImage.read(VideoJobs.still(VideoTools.required(), video, 0, maxSize));
+		} catch (IOException | RuntimeException e) {
+			OrbitClient.LOGGER.debug("Videos: no preview of {}: {}", video, e.toString());
+			return null;
+		}
 	}
 
 	/** Reads an image and shrinks it to fit {@code maxSize} (averaging pixels). Any thread. */
@@ -223,6 +304,9 @@ public final class ScreenshotLibrary {
 	public void forget(Path path) {
 		Thumbnail thumbnail = thumbnails.remove(path);
 		thumbnailSizes.remove(path);
+		failed.remove(path);
+		infos.remove(path);
+		readingInfos.remove(path);
 		if (thumbnail != null) {
 			OrbitTextures.release(thumbnail.id());
 		}
@@ -233,11 +317,13 @@ public final class ScreenshotLibrary {
 		for (Path path : List.copyOf(thumbnails.keySet())) {
 			forget(path);
 		}
+		failed.clear();
+		readingInfos.clear();
 	}
 
 	/** Copies a file next to itself with another name, for edits saved as a copy. */
 	public static Path copyNextTo(Path source, String name) throws IOException {
-		Path target = unique(source.getParent(), cleanName(name) + ".png");
+		Path target = unique(source.getParent(), cleanName(name) + extension(source.getFileName().toString()));
 		Files.copy(source, target, StandardCopyOption.COPY_ATTRIBUTES);
 		return target;
 	}

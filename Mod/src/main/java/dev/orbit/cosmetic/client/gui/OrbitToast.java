@@ -95,6 +95,10 @@ public final class OrbitToast implements Toast {
 	*///?}
 
 	private void draw(OrbitGraphics graphics, Font font) {
+		dev.orbit.cosmetic.client.video.PrivateOverlay.draw(graphics, later -> drawNow(later, font));
+	}
+
+	private void drawNow(OrbitGraphics graphics, Font font) {
 		int height = height();
 		graphics.sprite(BACKGROUND, 0, 0, width, height);
 		int iconY = (height - 16) / 2;

@@ -543,7 +543,7 @@ public final class BackendClient {
 
 	public String socialUpload(byte[] data) throws IOException, InterruptedException {
 		HttpRequest.Builder builder = request("/v1/social/attachments").header("Content-Type", "application/octet-stream")
-			.timeout(java.time.Duration.ofMinutes(2)).POST(HttpRequest.BodyPublishers.ofByteArray(data));
+			.timeout(java.time.Duration.ofMinutes(10)).POST(HttpRequest.BodyPublishers.ofByteArray(data));
 		String id = text(json(send(builder, MAX_JSON_BYTES)), "id");
 		if (id == null || !id.matches("[0-9a-f]{32}")) {
 			throw new IOException("Invalid attachment ID");
@@ -558,7 +558,7 @@ public final class BackendClient {
 	}
 
 	public byte[] socialDownload(String id, int maxBytes) throws IOException, InterruptedException {
-		return send(request("/v1/social/attachments/" + id).timeout(java.time.Duration.ofMinutes(2)).GET(), maxBytes);
+		return send(request("/v1/social/attachments/" + id).timeout(java.time.Duration.ofMinutes(10)).GET(), maxBytes);
 	}
 
 	private byte[] send(HttpRequest.Builder builder, int maxBytes) throws IOException, InterruptedException {

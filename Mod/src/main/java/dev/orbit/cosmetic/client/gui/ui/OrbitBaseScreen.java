@@ -26,6 +26,11 @@ public abstract class OrbitBaseScreen extends Screen {
 		super(title);
 	}
 
+	/** Shows friends' messages, codes or keys: left out of recordings (the world behind it is recorded). */
+	public boolean isPrivate() {
+		return false;
+	}
+
 	//? if <1.21.6 {
 	/*/^* While Minecraft draws the widgets: its drawing would put the background (and its blur) over the screen. ^/
 	private boolean drawingWidgets;

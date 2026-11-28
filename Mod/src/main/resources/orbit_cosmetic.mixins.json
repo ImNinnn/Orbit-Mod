@@ -16,6 +16,7 @@
 		"CameraMixin",
 		"CapeLayerMixin",
 		"CreateWorldScreenMixin",
+		"ChannelMixin",
 		"ChatComponentMixin",
 		"ConnectScreenMixin",
 		"BrewingDataAccessor",
@@ -26,6 +27,7 @@
 		"GuiGraphicsExtractorAccessor",
 		"InventoryScreenMixin",
 		"JoinMultiplayerScreenAccessor",
+		"KeyMappingAccessor",
 		"KeyMappingMixin",
 		"MinecraftSessionAccessor",
 		"LevelRendererMixin",
@@ -35,9 +37,12 @@
 		"MultiplayerTitleMixin",
 		"ModelPartAccessor",
 		"ModelPartCubeAccessor",
+		"NativeImageAccessor",
 		"PlayerInfoMixin",
 		"PlayerModelMixin",
 		"ScreenshotMixin",
+		"SoundBufferAccessor",
+		"SoundBufferLibraryMixin",
 		"WorldOpenFlowsMixin"
 	],
 	"injectors": {

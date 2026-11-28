@@ -57,6 +57,22 @@ public final class ClientConfig {
 	public boolean smoothAnimations = true;
 	/** New screenshots show as a picture in the corner (with Edit, Favorite, Copy, Send) instead of a chat line. */
 	public boolean screenshotNotifications = true;
+	/** Recordings (the screenshot key held): frames a second, quality, and the picture's height at most. */
+	public int recordFps = 60;
+	public RecordQuality recordQuality = RecordQuality.HIGH;
+	public RecordResolution recordResolution = RecordResolution.NATIVE;
+	/** The game's sound is recorded. */
+	public boolean recordSound = true;
+	/** Only the world is recorded: no HUD, hand or menus. */
+	public boolean recordHideHud = false;
+	/** A recording stops by itself after this many minutes (0: never). */
+	public int recordMinutes = 10;
+	/** Videos are encoded by the graphics card where it can. */
+	public boolean recordGraphicsCard = true;
+	/** A red dot and the time are shown while recording (not in the video). */
+	public boolean recordIndicator = true;
+	/** How loud videos play in Orbit, 0 to 1. */
+	public float videoVolume = 0.8F;
 	/** On-screen notifications (loading cosmetics, connections, bans, uploads). */
 	public boolean showNotifications = true;
 	/** Show the emotes other Orbit players play. */
@@ -73,6 +89,28 @@ public final class ClientConfig {
 	public boolean gridBackground = true;
 	/** Orbit's buttons drawn with Minecraft's button texture. */
 	public boolean vanillaButtons = false;
+
+	/** How good recordings look: the encoder's quality level (lower is better, and larger). */
+	public enum RecordQuality {
+		LOW(32), MEDIUM(28), HIGH(24), VERY_HIGH(19);
+
+		public final int level;
+
+		RecordQuality(int level) {
+			this.level = level;
+		}
+	}
+
+	/** A recording's height at most (0: as the window is). */
+	public enum RecordResolution {
+		NATIVE(0), P1440(1440), P1080(1080), P720(720), P480(480);
+
+		public final int height;
+
+		RecordResolution(int height) {
+			this.height = height;
+		}
+	}
 
 	private transient Path file;
 
@@ -99,6 +137,15 @@ public final class ClientConfig {
 		animationDistance = clamp(animationDistance, 4, renderDistance);
 		maxFacesPerPlayer = clamp(maxFacesPerPlayer, 100, ModelLimits.HARD.maxQuads() * 4);
 		maxCacheMegabytes = clamp(maxCacheMegabytes, 8, 4096);
+		recordFps = clamp(recordFps, 10, 144);
+		recordMinutes = clamp(recordMinutes, 0, 120);
+		videoVolume = Math.max(0, Math.min(1, videoVolume));
+		if (recordQuality == null) {
+			recordQuality = RecordQuality.HIGH;
+		}
+		if (recordResolution == null) {
+			recordResolution = RecordResolution.NATIVE;
+		}
 		if (attachMode == null) {
 			attachMode = AttachMode.ANIMATED_MODEL;
 		}

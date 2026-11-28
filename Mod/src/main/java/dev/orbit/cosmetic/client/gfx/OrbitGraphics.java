@@ -296,8 +296,22 @@ public final class OrbitGraphics {
 		graphics.pose().translate(x, y);
 	}
 
+	/** Where the moment's position (0, 0) is on the screen. */
+	public float originX() {
+		return graphics.pose().m20();
+	}
+
+	public float originY() {
+		return graphics.pose().m21();
+	}
+
 	public void scale(float x, float y) {
 		graphics.pose().scale(x, y);
+	}
+
+	/** Turns clockwise, in degrees. */
+	public void rotate(float degrees) {
+		graphics.pose().rotate((float) Math.toRadians(degrees));
 	}
 	//?} else {
 	/*/^* Saves the current position and scale, for {@link #pop}. ^/
@@ -313,8 +327,22 @@ public final class OrbitGraphics {
 		graphics.pose().translate(x, y, 0);
 	}
 
+	/^* Where the moment's position (0, 0) is on the screen. ^/
+	public float originX() {
+		return graphics.pose().last().pose().m30();
+	}
+
+	public float originY() {
+		return graphics.pose().last().pose().m31();
+	}
+
 	public void scale(float x, float y) {
 		graphics.pose().scale(x, y, 1);
+	}
+
+	/^* Turns clockwise, in degrees. ^/
+	public void rotate(float degrees) {
+		graphics.pose().mulPose(new Quaternionf().rotateZ((float) Math.toRadians(degrees)));
 	}
 	*///?}
 

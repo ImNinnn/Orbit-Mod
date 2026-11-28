@@ -38,6 +38,7 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 		GENERAL,
 		APPEARANCE,
 		EMOTES,
+		RECORDING,
 		CLOUD,
 		PERFORMANCE,
 		ADVANCED;
@@ -372,6 +373,43 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 				rows.add(new Action("emote_wheels", () -> Component.translatable("orbit_cosmetic.settings.emote_wheels.open"),
 					() -> Compat.setScreen(OrbitMenuScreen.emotes(this))));
 				rows.add(new Heading(Component.translatable("orbit_cosmetic.settings.emote_key", OrbitClient.get().emoteWheelKey().getTranslatedKeyMessage())));
+			}
+			case RECORDING -> {
+				rows.add(new Heading(Component.translatable("orbit_cosmetic.settings.record.how", net.minecraft.client.Minecraft.getInstance().options.keyScreenshot.getTranslatedKeyMessage())));
+				int[] rates = {15, 24, 30, 48, 60, 90, 120};
+				rows.add(new Slider("record_fps", 0, rates.length - 1, 1, () -> {
+					int nearest = 0;
+					for (int i = 0; i < rates.length; i++) {
+						nearest = Math.abs(rates[i] - config.recordFps) < Math.abs(rates[nearest] - config.recordFps) ? i : nearest;
+					}
+					return nearest;
+				}, v -> config.recordFps = rates[(int) v], v -> rates[(int) v] + " FPS"));
+				rows.add(new Choice<>("record_quality", ClientConfig.RecordQuality.values(), () -> config.recordQuality, v -> config.recordQuality = v));
+				rows.add(new Choice<>("record_resolution", ClientConfig.RecordResolution.values(), () -> config.recordResolution, v -> config.recordResolution = v));
+				rows.add(new Toggle("record_sound", () -> config.recordSound, v -> config.recordSound = v));
+				rows.add(new Toggle("record_hide_hud", () -> config.recordHideHud, v -> config.recordHideHud = v));
+				rows.add(new Toggle("record_indicator", () -> config.recordIndicator, v -> config.recordIndicator = v));
+				rows.add(new Slider("record_minutes", 0, 60, 1, () -> config.recordMinutes, v -> config.recordMinutes = (int) v,
+					v -> v < 1 ? Component.translatable("orbit_cosmetic.settings.record_minutes.none").getString() : (int) v + " min"));
+				rows.add(new Toggle("record_graphics_card", () -> config.recordGraphicsCard, v -> config.recordGraphicsCard = v));
+				rows.add(new Action("record_folder", () -> Component.translatable("orbit_cosmetic.settings.folder.open"), () -> {
+					dev.orbit.cosmetic.client.video.Recorder.folder().toFile().mkdirs();
+					Compat.openPath(dev.orbit.cosmetic.client.video.Recorder.folder());
+				}));
+				rows.add(new Action("ffmpeg", () -> {
+					double downloading = dev.orbit.cosmetic.client.video.VideoTools.downloading();
+					var ffmpeg = dev.orbit.cosmetic.client.video.VideoTools.ffmpeg();
+					return downloading >= 0 ? Component.literal((int) (downloading * 100) + " %")
+						: Component.translatable("orbit_cosmetic.settings.ffmpeg." + (ffmpeg == null ? "get" : ffmpeg.isOwn() ? "remove" : "installed"));
+				}, () -> {
+					var ffmpeg = dev.orbit.cosmetic.client.video.VideoTools.ffmpeg();
+					if (ffmpeg == null) {
+						dev.orbit.cosmetic.client.video.VideoTools.need(() -> {
+						});
+					} else if (ffmpeg.isOwn() && !dev.orbit.cosmetic.client.video.Recorder.get().isBusy()) {
+						dev.orbit.cosmetic.client.video.VideoTools.removeOwn();
+					}
+				}));
 			}
 			case CLOUD -> {
 				rows.add(new Toggle("backend", () -> config.useBackend, v -> config.useBackend = v));

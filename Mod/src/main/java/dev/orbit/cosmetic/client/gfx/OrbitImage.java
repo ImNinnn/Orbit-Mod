@@ -1,6 +1,7 @@
 package dev.orbit.cosmetic.client.gfx;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import dev.orbit.cosmetic.client.mixin.NativeImageAccessor;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,7 +37,8 @@ public final class OrbitImage implements AutoCloseable {
 	}
 
 	public static OrbitImage read(byte[] png) throws IOException {
-		return new OrbitImage(NativeImage.read(png));
+		// Not NativeImage.read(byte[]): before 1.21.2 it only has room for small pictures.
+		return read(new java.io.ByteArrayInputStream(png));
 	}
 
 	/** Minecraft's own image, for version-specific code. */
@@ -87,6 +89,15 @@ public final class OrbitImage implements AutoCloseable {
 	/** Copies the pixels of a picture of the same size into this one. */
 	public void copyFrom(OrbitImage source) {
 		image.copyFrom(source.image);
+	}
+
+	/** Sets every pixel at once, from 4 bytes each (red, green, blue, alpha), row by row. */
+	public void setRgba(byte[] pixels) {
+		if (pixels.length != width() * height() * 4 || image.format() != NativeImage.Format.RGBA) {
+			throw new IllegalArgumentException("Wrong size");
+		}
+		long address = ((NativeImageAccessor) (Object) image).orbit$pixels();
+		org.lwjgl.system.MemoryUtil.memByteBuffer(address, pixels.length).put(pixels);
 	}
 
 	/** Saves it as a PNG file. */

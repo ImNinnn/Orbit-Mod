@@ -40,6 +40,11 @@ final class FloatingChatInput extends OrbitBaseScreen {
 	}
 
 	@Override
+	public boolean isPrivate() {
+		return true;
+	}
+
+	@Override
 	protected void init() {
 		String typed = box == null ? "" : box.getValue();
 		box = new EditBox(font, window.inputX() + 4, window.inputY() + 3, window.inputW() - 8, FloatingChats.INPUT - 4, Component.translatable("orbit_cosmetic.social.message"));

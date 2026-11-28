@@ -46,6 +46,11 @@ final class GroupEditScreen extends OrbitScreen {
 	}
 
 	@Override
+	public boolean isPrivate() {
+		return true;
+	}
+
+	@Override
 	protected void init() {
 		Social social = OrbitClient.get().social();
 		int x = left() + 8;
@@ -63,7 +68,7 @@ final class GroupEditScreen extends OrbitScreen {
 		y += 24;
 		int half = (WIDTH - 16 - 78 - 4) / 2;
 		addRenderableWidget(new FlatButton(x + 74, y, half, 18, Component.translatable("orbit_cosmetic.social.group.picture.screenshot"), "image", FlatButton.Style.SECONDARY,
-			b -> Compat.setScreen(new PickScreenshotScreen(this, shot ->
+			b -> Compat.setScreen(new PickScreenshotScreen(this, false, shot ->
 				// Cropped (square), turned and drawn on as the player likes, then used.
 				Compat.setScreen(new dev.orbit.cosmetic.client.gui.ScreenshotEditScreen(this, shot, edited -> {
 					social.setGroupPicture(group.id(), edited);

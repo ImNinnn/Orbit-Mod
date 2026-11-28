@@ -60,7 +60,8 @@ public final class HudComponent {
 		PARTY(false, "full", "compact", "vanilla"),
 		PLAYER_NAME(true),
 		ITEM_COUNT(true, "box", "hotbar"),
-		MEDIA(false);
+		MEDIA(false),
+		RECORDING(false);
 
 		/** Needs a world (shown only in one). */
 		final boolean world;
@@ -271,6 +272,7 @@ public final class HudComponent {
 			case PLAYER_NAME -> Math.max(40, steady(font.width(playerName()) + 12));
 			case ITEM_COUNT -> is("hotbar") ? 182 : Math.max(40, steady(font.width(countText()) + 30));
 			case MEDIA -> 170;
+			case RECORDING -> dev.orbit.cosmetic.client.video.RecordKey.indicatorWidth(font, recordingTime());
 		};
 	}
 
@@ -295,6 +297,7 @@ public final class HudComponent {
 			case PLAYER_NAME -> 14;
 			case ITEM_COUNT -> is("hotbar") ? 22 : 20;
 			case MEDIA -> 44;
+			case RECORDING -> dev.orbit.cosmetic.client.video.RecordKey.INDICATOR_HEIGHT;
 		};
 	}
 
@@ -392,6 +395,7 @@ public final class HudComponent {
 			case PARTY -> !partyMembers().isEmpty();
 			case ITEM_COUNT -> is("hotbar") || countItemsCarried() != 0;
 			case MEDIA -> dev.orbit.cosmetic.client.media.SystemMedia.track() != null;
+			case RECORDING -> dev.orbit.cosmetic.client.video.Recorder.get().isRecording();
 			case ARMOR -> !(hideEmpty || hideEmptySlots) || !armorSlots().isEmpty() && armorSlots().stream().anyMatch(slot -> {
 				ItemStack stack = armor()[slot];
 				return stack == null || !stack.isEmpty();
@@ -579,6 +583,10 @@ public final class HudComponent {
 				}
 			}
 			case MEDIA -> drawMedia(graphics, font, screenX, screenY, scale);
+			case RECORDING -> {
+				drawFrame(graphics, 0, 0, w, h, 1);
+				dev.orbit.cosmetic.client.video.RecordKey.drawIndicator(graphics, font, recordingTime(), text());
+			}
 			default -> {
 			}
 		}
@@ -647,6 +655,10 @@ public final class HudComponent {
 			int x = 3 + slot * 20;
 			graphics.text(font, count, x + 17 - font.width(count), 2, ammo == 0 ? 0xFFFF5555 : text(), true);
 		}
+	}
+
+	private static String recordingTime() {
+		return dev.orbit.cosmetic.client.video.Recorder.get().isRecording() ? dev.orbit.cosmetic.client.video.RecordKey.time() : "0:00";
 	}
 
 	/** The media playing: cover, title, artist, how far along, and the buttons (clicked with a screen open). */

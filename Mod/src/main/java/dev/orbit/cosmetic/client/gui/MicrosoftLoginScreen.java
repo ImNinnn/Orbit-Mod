@@ -96,6 +96,11 @@ public final class MicrosoftLoginScreen extends OrbitScreen {
 	}
 
 	@Override
+	public boolean isPrivate() {
+		return true;
+	}
+
+	@Override
 	protected void init() {
 		int left = left();
 		int y = top() + 108;

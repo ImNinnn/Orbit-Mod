@@ -66,7 +66,8 @@ public final class HudRenderer {
 				case IN_MENUS -> component.inMenus;
 				case NOT_IN_MENUS -> !component.inMenus;
 			};
-			if (pass && component.available() && !component.hidden) {
+			// The recording indicator is drawn once the frame is taken (RecordingIndicator).
+			if (pass && component.type != HudComponent.Type.RECORDING && component.available() && !component.hidden) {
 				component.draw(graphics, w, h, false, partialTick);
 			}
 		}

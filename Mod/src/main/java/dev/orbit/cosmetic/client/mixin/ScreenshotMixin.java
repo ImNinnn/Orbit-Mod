@@ -1,22 +1,43 @@
 package dev.orbit.cosmetic.client.mixin;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.screenshot.ScreenshotToasts;
+import dev.orbit.cosmetic.client.video.RecordKey;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.io.File;
 import java.util.function.Consumer;
 
-/** A saved screenshot shows as Orbit's screenshot notification instead of its name in the chat. */
+/**
+ * A saved screenshot shows as Orbit's screenshot notification instead of its name in the chat. The screenshot key
+ * also starts (held) and stops recordings.
+ */
 @Mixin(Screenshot.class)
 abstract class ScreenshotMixin {
+	//? if >=1.21.2 {
+	@Inject(method = "grab(Ljava/io/File;Ljava/lang/String;Lcom/mojang/blaze3d/pipeline/RenderTarget;ILjava/util/function/Consumer;)V", at = @At("HEAD"), cancellable = true)
+	private static void orbit$recordKey(File folder, @Nullable String name, RenderTarget target, int downscale, Consumer<Component> callback, CallbackInfo ci) {
+	//?} else {
+	/*@Inject(method = "grab(Ljava/io/File;Ljava/lang/String;Lcom/mojang/blaze3d/pipeline/RenderTarget;Ljava/util/function/Consumer;)V", at = @At("HEAD"), cancellable = true)
+	private static void orbit$recordKey(File folder, @Nullable String name, RenderTarget target, Consumer<Component> callback, CallbackInfo ci) {
+	*///?}
+		// A name is given for other pictures than the key's (panoramas).
+		if (name == null && !RecordKey.pressed()) {
+			ci.cancel();
+		}
+	}
+
 	//? if >=1.21.2 {
 	@ModifyVariable(
 		method = "grab(Ljava/io/File;Ljava/lang/String;Lcom/mojang/blaze3d/pipeline/RenderTarget;ILjava/util/function/Consumer;)V",
@@ -32,19 +53,22 @@ abstract class ScreenshotMixin {
 	)
 	*///?}
 	private static Consumer<Component> orbit$showAsNotification(Consumer<Component> callback) {
-		if (!OrbitClient.get().config().screenshotNotifications) {
-			return callback;
-		}
+		boolean previews = OrbitClient.get().config().screenshotNotifications;
 		return message -> {
 			File file = savedFile(message);
 			if (file == null) {
 				callback.accept(message);
-			} else {
-				Minecraft.getInstance().execute(() -> {
-					dev.orbit.cosmetic.client.OrbitClient.get().social().addScreenshot();
-					ScreenshotToasts.show(file.toPath());
-				});
+				return;
 			}
+			// Shown once the key is let go: a press held long enough is a recording instead.
+			Minecraft.getInstance().execute(() -> RecordKey.saved(file.toPath(), () -> {
+				if (previews) {
+					OrbitClient.get().social().addScreenshot();
+					ScreenshotToasts.show(file.toPath());
+				} else {
+					callback.accept(message);
+				}
+			}));
 		};
 	}
 

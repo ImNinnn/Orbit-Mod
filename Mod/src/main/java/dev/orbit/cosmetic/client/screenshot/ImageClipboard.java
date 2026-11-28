@@ -41,7 +41,17 @@ public final class ImageClipboard {
 		String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
 		String path = image.toString();
 		List<List<String>> commands;
-		if (os.contains("win")) {
+		if (ScreenshotLibrary.isVideoName(path)) {
+			// The file itself, to paste in a folder or a chat program.
+			String uri = image.toUri() + "\r\n";
+			if (os.contains("win")) {
+				commands = List.of(List.of("powershell", "-NoProfile", "-STA", "-Command", "Set-Clipboard -LiteralPath '" + path.replace("'", "''") + "'"));
+			} else if (os.contains("mac")) {
+				commands = List.of(List.of("osascript", "-e", "set the clipboard to POSIX file \"" + path.replace("\\", "\\\\").replace("\"", "\\\"") + "\""));
+			} else {
+				commands = List.of(List.of("wl-copy", "--type", "text/uri-list", uri), List.of("xclip", "-selection", "clipboard", "-t", "text/uri-list", "-i"));
+			}
+		} else if (os.contains("win")) {
 			String quoted = path.replace("'", "''");
 			commands = List.of(List.of("powershell", "-NoProfile", "-STA", "-Command",
 				"Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; $i = [System.Drawing.Image]::FromFile('" + quoted
@@ -58,11 +68,16 @@ public final class ImageClipboard {
 		for (List<String> command : commands) {
 			try {
 				ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
-				if (Lists.first(command).equals("wl-copy")) {
+				if (Lists.first(command).equals("wl-copy") && !command.contains("text/uri-list")) {
 					// wl-copy reads the image from its input and keeps serving it after this returns.
 					builder.redirectInput(image.toFile());
 				}
 				Process process = builder.start();
+				if (Lists.first(command).equals("xclip") && command.contains("text/uri-list")) {
+					try (var input = process.getOutputStream()) {
+						input.write((image.toUri() + "\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+					}
+				}
 				if (!process.waitFor(15, TimeUnit.SECONDS)) {
 					process.destroy();
 					problem = "the clipboard tool did not answer";

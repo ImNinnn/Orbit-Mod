@@ -179,6 +179,7 @@ public final class OrbitClient {
 		// Particles live in the world, so they are drawn with it rather than with their player.
 		OrbitPlatform.onWorldDraw(this::submitParticles);
 		OrbitPlatform.onStopping(() -> {
+			dev.orbit.cosmetic.client.video.Recorder.get().close();
 			backend.onStop();
 			backend.shutdown();
 			registry.releaseAll();
@@ -204,6 +205,8 @@ public final class OrbitClient {
 			emotes.reload();
 			skins.library().reload();
 		}).start();
+		// What a crash cut short is saved now.
+		net.minecraft.util.Util.ioPool().execute(dev.orbit.cosmetic.client.video.Recorder.get()::recover);
 		LOGGER.info("Orbit {} ready on {}; folder: {}", OrbitPlatform.version(), OrbitPlatform.gameName(), paths.root());
 	}
 
@@ -373,6 +376,7 @@ public final class OrbitClient {
 			social.addPlayed(60);
 			state.save();
 		}
+		dev.orbit.cosmetic.client.video.RecordKey.tick();
 		OrbitKeys.tick(minecraft);
 		DiscordPresence.tick(minecraft);
 		while (openMenu.consumeClick()) {

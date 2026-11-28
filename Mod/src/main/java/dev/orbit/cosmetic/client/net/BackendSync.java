@@ -1120,6 +1120,7 @@ public final class BackendSync {
 		worker.shutdownNow();
 		socialWorker.shutdownNow();
 		liveWorker.shutdownNow();
+		fileWorker.shutdownNow();
 	}
 
 	/**
@@ -1227,6 +1228,17 @@ public final class BackendSync {
 	/** Downloads a file of the friends API by its path (Orbit's pictures to every player). */
 	public void socialDownloadPath(String path, Consumer<byte[]> done, Consumer<String> failed) {
 		social(client -> client.download(path, 9 * 1024 * 1024, true), done, failed);
+	}
+
+	/** Large files (videos) go on their own thread: messages do not wait for them. */
+	private final ExecutorService fileWorker = worker("Orbit files");
+
+	public void socialUploadLarge(byte[] data, Consumer<String> done, Consumer<String> failed) {
+		social(fileWorker, client -> client.socialUpload(data), done, failed);
+	}
+
+	public void socialDownloadLarge(String id, Consumer<byte[]> done, Consumer<String> failed) {
+		social(fileWorker, client -> client.socialDownload(id, 21 * 1024 * 1024), done, failed);
 	}
 
 	public void socialDownload(String id, Consumer<byte[]> done, Consumer<String> failed) {

@@ -6,6 +6,7 @@ import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
 import com.google.gson.JsonObject;
 import dev.orbit.cosmetic.client.OrbitClient;
+import dev.orbit.cosmetic.client.video.PrivateOverlay;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.ui.Theme;
 import net.minecraft.ChatFormatting;
@@ -135,11 +136,11 @@ public final class SocialPopups {
 	public static void register() {
 		OrbitPlatform.hudOnTop(Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "social_popups"), (graphics, partialTick) -> {
 			if (Compat.screen() == null && !Compat.hudHidden()) {
-				draw(graphics, -1, -1);
+				PrivateOverlay.draw(graphics, later -> draw(later, -1, -1));
 			}
 		});
 		OrbitPlatform.onScreenOpened((screen, hooks) -> {
-			hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> draw(graphics, mouseX, mouseY));
+			hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> PrivateOverlay.draw(graphics, later -> draw(later, mouseX, mouseY)));
 			hooks.onClick((x, y) -> click(screen, x, y));
 		});
 	}

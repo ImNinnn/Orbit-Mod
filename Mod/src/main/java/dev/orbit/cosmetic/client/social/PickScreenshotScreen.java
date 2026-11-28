@@ -15,21 +15,29 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Picks one of the player's screenshots (newest first) to send. */
+/** Picks one of the player's screenshots or videos (newest first) to send. */
 final class PickScreenshotScreen extends OrbitScreen {
 	private final Consumer<ScreenshotLibrary.Shot> picked;
+	private final boolean videos;
 	private List<ScreenshotLibrary.Shot> shots = List.of();
 	private final List<int[]> tiles = new ArrayList<>();
 	private double scroll;
 
-	PickScreenshotScreen(@Nullable Screen parent, Consumer<ScreenshotLibrary.Shot> picked) {
+	/** {@code videos}: videos can be picked too. */
+	PickScreenshotScreen(@Nullable Screen parent, boolean videos, Consumer<ScreenshotLibrary.Shot> picked) {
 		super(Component.translatable("orbit_cosmetic.social.pick_picture"), parent);
+		this.videos = videos;
 		this.picked = picked;
 	}
 
 	@Override
+	public boolean isPrivate() {
+		return true;
+	}
+
+	@Override
 	protected void init() {
-		shots = OrbitClient.get().screenshots().list();
+		shots = videos ? OrbitClient.get().screenshots().list() : OrbitClient.get().screenshots().pictures();
 		backButton(6, 6);
 	}
 
@@ -52,6 +60,9 @@ final class PickScreenshotScreen extends OrbitScreen {
 			ScreenshotLibrary.Thumbnail thumbnail = OrbitClient.get().screenshots().thumbnail(shots.get(i).path(), 256);
 			if (thumbnail != null) {
 				graphics.image(thumbnail.id(), x, y, x + tileW, y + tileH, 0, 1, 0, 1);
+			}
+			if (shots.get(i).isVideo()) {
+				dev.orbit.cosmetic.client.screenshot.ScreenshotToasts.videoBadge(graphics, OrbitClient.get().screenshots(), shots.get(i), x, y + tileH);
 			}
 			if (Theme.inside(mouseX, mouseY, x, y, tileW, tileH)) {
 				graphics.outline(x - 1, y - 1, tileW + 2, tileH + 2, Theme.EDGE_HOT);

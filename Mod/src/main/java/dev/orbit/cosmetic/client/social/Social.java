@@ -14,6 +14,11 @@ import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import dev.orbit.cosmetic.client.Notifications;
 import dev.orbit.cosmetic.client.OrbitClient;
+import dev.orbit.cosmetic.client.screenshot.ScreenshotLibrary;
+import dev.orbit.cosmetic.client.video.VideoTools;
+import dev.orbit.cosmetic.common.video.Ffmpeg;
+import dev.orbit.cosmetic.common.video.VideoInfo;
+import dev.orbit.cosmetic.common.video.VideoJobs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -1006,7 +1011,7 @@ public final class Social {
 	public static StatsCounts counts() {
 		OrbitClient orbit = OrbitClient.get();
 		int bodyParts = (int) orbit.library().entries().stream().filter(entry -> entry.isBodyPart()).count();
-		return new StatsCounts(orbit.screenshots().list().size(), orbit.library().entries().size() - bodyParts, orbit.emotes().emotes().size(), bodyParts);
+		return new StatsCounts(orbit.screenshots().pictures().size(), orbit.library().entries().size() - bodyParts, orbit.emotes().emotes().size(), bodyParts);
 	}
 
 	/** A friend's statistics page (or one's own) from Orbit Cloud. */
@@ -1242,6 +1247,30 @@ public final class Social {
 				clean.add("image", picture);
 			}
 		}
+		if (content.get("video") instanceof JsonObject video) {
+			String id = string(video, "id", 32);
+			String key = string(video, "key", 200);
+			String name = string(video, "name", 255);
+			Long bytes = number(video, "bytes", MAX_VIDEO_BYTES);
+			Long millis = number(video, "millis", 24L * 3600 * 1000);
+			if (id != null && HEX32.matcher(id).matches() && key != null && isBase64(key) && name != null && bytes != null && millis != null) {
+				JsonObject item = new JsonObject();
+				item.addProperty("id", id);
+				item.addProperty("key", key);
+				item.addProperty("name", ScreenshotLibrary.cleanName(name) + ".mp4");
+				item.addProperty("bytes", bytes);
+				item.addProperty("millis", millis);
+				String poster = string(video, "poster", MAX_POSTER_BYTES * 4 / 3 + 8);
+				if (poster != null && isBase64(poster)) {
+					item.addProperty("poster", poster);
+				}
+				clean.add("video", item);
+				if ((VIDEO_TEXT + name).equals(text)) {
+					// What older versions show instead of the video.
+					clean.remove("text");
+				}
+			}
+		}
 		if (content.get("cosmetic") instanceof JsonObject cosmetic) {
 			String name = string(cosmetic, "name", 128);
 			String kind = string(cosmetic, "kind", 16);
@@ -1352,6 +1381,9 @@ public final class Social {
 		if (content.has("image")) {
 			return Component.translatable("orbit_cosmetic.social.preview.image").getString();
 		}
+		if (content.has("video")) {
+			return Component.translatable("orbit_cosmetic.social.preview.video").getString();
+		}
 		if (content.has("cosmetic")) {
 			return Component.translatable("orbit_cosmetic.social.preview.cosmetic", content.getAsJsonObject("cosmetic").get("name").getAsString()).getString();
 		}
@@ -1412,7 +1444,7 @@ public final class Social {
 		}
 		// A ban keeps friends and messages, but limits sharing: no cosmetics (any ban), no pictures (a complete ban).
 		var backend = OrbitClient.get().backend();
-		boolean hasPicture = image != null || content.has("image");
+		boolean hasPicture = image != null || content.has("image") || content.has("video");
 		if (content.has("cosmetic") && backend.isBanned() || hasPicture && backend.isFullBan()) {
 			Notifications.warning(Component.translatable("orbit_cosmetic.social.banned_sharing"),
 				Component.translatable(hasPicture ? "orbit_cosmetic.social.banned_sharing.pictures" : "orbit_cosmetic.social.banned_sharing.cosmetics"));
@@ -1422,6 +1454,10 @@ public final class Social {
 			for (UUID friend : to) {
 				sendTo(friend, content, null, done);
 			}
+			return;
+		}
+		if (ScreenshotLibrary.isVideoName(image.getFileName().toString())) {
+			sendVideo(to, content, image, done);
 			return;
 		}
 		Util.ioPool().execute(() -> {
@@ -1455,10 +1491,147 @@ public final class Social {
 		});
 	}
 
+	// ---------------------------------------------------------------- videos
+
+	/** What an Orbit from before videos shows instead of one. */
+	private static final String VIDEO_TEXT = "[video] ";
+	private static final long MAX_VIDEO_BYTES = dev.orbit.cosmetic.client.gui.VideoFitScreen.MAX_BYTES;
+
+	/** The message as it is sent: a video without words says what it is, for an Orbit that does not know videos. */
+	private static JsonObject wire(JsonObject content) {
+		if (!(content.get("video") instanceof JsonObject video) || content.has("text")) {
+			return content;
+		}
+		JsonObject copy = content.deepCopy();
+		copy.addProperty("text", VIDEO_TEXT + video.get("name").getAsString());
+		return copy;
+	}
+
+	private void sendVideo(List<UUID> to, JsonObject content, Path file, Runnable done) {
+		Notifications.info(Component.translatable("orbit_cosmetic.video.sending"), Component.literal(file.getFileName().toString()));
+		Util.ioPool().execute(() -> {
+			try {
+				long size = Files.size(file);
+				if (size > MAX_VIDEO_BYTES) {
+					throw new IOException("The video is larger than 20 MB");
+				}
+				Ffmpeg ffmpeg = VideoTools.required();
+				VideoInfo info = ffmpeg.info(file);
+				if (info == null) {
+					throw new IOException(Component.translatable("orbit_cosmetic.video.unreadable").getString());
+				}
+				byte[] poster = VideoJobs.poster(ffmpeg, file);
+				byte[] key = SocialCrypto.randomKey();
+				byte[] sealed = SocialCrypto.seal(Files.readAllBytes(file), key);
+				Minecraft.getInstance().execute(() -> OrbitClient.get().backend().socialUploadLarge(sealed, attachment -> {
+					JsonObject video = new JsonObject();
+					video.addProperty("id", attachment);
+					video.addProperty("key", Base64.getEncoder().encodeToString(key));
+					video.addProperty("name", file.getFileName().toString());
+					video.addProperty("bytes", size);
+					video.addProperty("millis", info.millis());
+					if (poster.length <= MAX_POSTER_BYTES) {
+						video.addProperty("poster", Base64.getEncoder().encodeToString(poster));
+					}
+					content.add("video", video);
+					// Kept here as sent, so it plays without downloading it back.
+					try {
+						Path kept = videoPath(video);
+						Files.createDirectories(kept.getParent());
+						Files.copy(file, kept, StandardCopyOption.REPLACE_EXISTING);
+					} catch (IOException ignored) {
+						// it is downloaded when played
+					}
+					for (UUID friend : to) {
+						sendTo(friend, content, attachment, done);
+					}
+				}, error -> Notifications.error(Component.translatable("orbit_cosmetic.social.failed"), Component.literal(error))));
+			} catch (IOException | GeneralSecurityException | RuntimeException e) {
+				Minecraft.getInstance().execute(() -> Notifications.error(Component.translatable("orbit_cosmetic.social.failed"), Component.literal(String.valueOf(e.getMessage()))));
+			}
+		});
+	}
+
+	private static final int MAX_POSTER_BYTES = 20 * 1024;
+
+	private Path videoPath(JsonObject video) {
+		return folder().resolve("videos").resolve(video.get("id").getAsString() + ".mp4");
+	}
+
+	/** A message's video on this computer, or null when it has not been downloaded. */
+	@Nullable Path videoFile(JsonObject video) {
+		Path file = videoPath(video);
+		return Files.isRegularFile(file) ? file : null;
+	}
+
+	/** Downloads and decrypts a message's video. */
+	void downloadVideo(JsonObject video, Consumer<Path> done, Runnable failed) {
+		byte[] key;
+		try {
+			key = Base64.getDecoder().decode(video.get("key").getAsString());
+		} catch (RuntimeException e) {
+			failed.run();
+			return;
+		}
+		Path file = videoPath(video);
+		OrbitClient.get().backend().socialDownloadLarge(video.get("id").getAsString(), sealed -> Util.ioPool().execute(() -> {
+			try {
+				byte[] mp4 = SocialCrypto.open(sealed, key);
+				// Only an MP4 is ever given to ffmpeg (a playlist could name other files).
+				if (!VideoJobs.isMp4(mp4)) {
+					throw new IOException("not an MP4");
+				}
+				Files.createDirectories(file.getParent());
+				Path part = file.resolveSibling(file.getFileName() + ".part");
+				Files.write(part, mp4);
+				Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
+				Minecraft.getInstance().execute(() -> done.accept(file));
+			} catch (IOException | GeneralSecurityException | RuntimeException e) {
+				OrbitClient.LOGGER.warn("Friends: could not open video: {}", e.toString());
+				Minecraft.getInstance().execute(failed);
+			}
+		}), error -> failed.run());
+	}
+
+	/** A picture a friend sent with a message, as a small PNG whatever it was. */
+	static byte[] smallPicture(byte[] bytes) throws IOException {
+		try (var in = javax.imageio.ImageIO.createImageInputStream(new java.io.ByteArrayInputStream(bytes))) {
+			var readers = javax.imageio.ImageIO.getImageReaders(in);
+			if (!readers.hasNext()) {
+				throw new IOException("not a picture");
+			}
+			var reader = readers.next();
+			try {
+				reader.setInput(in);
+				// Its size is looked at first: a tiny file can claim to be enormous.
+				if (reader.getWidth(0) > 512 || reader.getHeight(0) > 512) {
+					throw new IOException("too large");
+				}
+				java.awt.image.BufferedImage read = reader.read(0);
+				java.awt.image.BufferedImage argb = new java.awt.image.BufferedImage(read.getWidth(), read.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+				argb.createGraphics().drawImage(read, 0, 0, null);
+				java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+				javax.imageio.ImageIO.write(argb, "png", out);
+				return out.toByteArray();
+			} finally {
+				reader.dispose();
+			}
+		}
+	}
+
+	private static @Nullable Long number(JsonObject json, String key, long max) {
+		JsonElement value = json.get(key);
+		if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
+			return null;
+		}
+		long number = value.getAsLong();
+		return number >= 0 && number <= max ? number : null;
+	}
+
 	private void sendTo(UUID friend, JsonObject content, @Nullable String attachment, Runnable done) {
 		UUID account = me;
 		boolean encrypted = isEncrypted(friend);
-		envelope(friend, content, attachment, encrypted, body -> OrbitClient.get().backend().socialCall("POST", "/messages", body,
+		envelope(friend, wire(content), attachment, encrypted, body -> OrbitClient.get().backend().socialCall("POST", "/messages", body,
 			sent -> added(friend, account, sent, content, encrypted, done),
 			error -> Notifications.error(Component.translatable("orbit_cosmetic.social.failed"), Component.literal(error))));
 	}

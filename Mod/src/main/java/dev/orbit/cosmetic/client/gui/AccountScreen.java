@@ -94,6 +94,11 @@ public final class AccountScreen extends OrbitScreen {
 	}
 
 	@Override
+	public boolean isPrivate() {
+		return true;
+	}
+
+	@Override
 	protected void init() {
 		backButton(px() - 22, py());
 		int right = px() + pw() - PAD;

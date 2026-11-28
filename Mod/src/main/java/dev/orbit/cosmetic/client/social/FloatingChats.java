@@ -7,6 +7,7 @@ import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.orbit.cosmetic.client.OrbitClient;
+import dev.orbit.cosmetic.client.video.PrivateOverlay;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.ui.Theme;
 import dev.orbit.cosmetic.client.hud.HudLayout;
@@ -242,7 +243,7 @@ public final class FloatingChats {
 		// With the HUD components, under the chat (screens and notifications go over them).
 		OrbitPlatform.hudAfter(dev.orbit.cosmetic.client.hud.HudRenderer.ID, Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "floating_chats"), (graphics, partialTick) -> {
 			if (Compat.screen() == null && !Compat.hudHidden() && available()) {
-				draw(graphics, -1, -1, false);
+				PrivateOverlay.draw(graphics, later -> draw(later, -1, -1, false));
 			}
 		});
 		OrbitPlatform.onScreenOpened((screen, hooks) -> {
@@ -259,7 +260,7 @@ public final class FloatingChats {
 			}
 			if (!(screen instanceof FloatingChatInput)) {
 				// The message box draws the windows itself, under its text field.
-				hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> draw(graphics, mouseX, mouseY, true));
+				hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> PrivateOverlay.draw(graphics, later -> draw(later, mouseX, mouseY, true)));
 			}
 			hooks.onClick((x, y) -> click(screen, x, y));
 			hooks.onRelease((x, y) -> {
@@ -476,6 +477,9 @@ public final class FloatingChats {
 		}
 		if (content.has("image")) {
 			parts.add(new Part(Component.translatable("orbit_cosmetic.social.sent.screenshot"), true));
+		}
+		if (content.has("video")) {
+			parts.add(new Part(Component.translatable("orbit_cosmetic.social.sent.video"), true));
 		}
 		if (content.get("cosmetic") instanceof JsonObject cosmetic) {
 			String kind = cosmetic.has("kind") ? cosmetic.get("kind").getAsString() : "cosmetic";

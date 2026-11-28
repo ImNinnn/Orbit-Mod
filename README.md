@@ -21,6 +21,9 @@ play in parties, host your worlds for them, manage your screenshots and zoom.
 * Hosting: put a singleplayer world online for your friends in two clicks (with the optional e4mc mod).
 * Screenshots: F2 shows a preview to edit, favorite, copy or send the picture; a manager to browse them, and an
   editor to draw on, crop, rotate and rename them.
+* Videos: hold F2 for three seconds to record the game (picture and game sound), press it once to stop; watch, trim,
+  crop, rotate, rename and favorite them in the game, and send them to friends (20 MB at most). Encoding needs
+  ffmpeg: the installed one is used, or Orbit offers to download it.
 * Zoom: hold **C**, scroll to zoom more or less.
 * HUD components: FPS, coordinates, rotation, keystrokes, CPS and mouse, a paperdoll, the inventory, a compass
   ribbon and chat windows, placed and sized anywhere on the screen.

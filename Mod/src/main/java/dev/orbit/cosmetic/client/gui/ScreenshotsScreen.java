@@ -8,6 +8,9 @@ import dev.orbit.cosmetic.client.gui.ui.FlatButton;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
 import dev.orbit.cosmetic.client.gui.ui.Theme;
 import dev.orbit.cosmetic.client.screenshot.ScreenshotLibrary;
+import dev.orbit.cosmetic.client.screenshot.ScreenshotToasts;
+import dev.orbit.cosmetic.client.video.VideoPlayer;
+import dev.orbit.cosmetic.client.video.VideoTools;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -23,8 +26,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The screenshot manager: every screenshot, newest first, grouped by day (Today, Yesterday) then by month, with
- * the favourites on their own tab. Clicking one opens it.
+ * The screenshot and video manager: all of them, newest first, grouped by day (Today, Yesterday) then by month, with
+ * tabs for screenshots, videos and favourites. A video plays while the mouse is on it; clicking one opens it.
  */
 public final class ScreenshotsScreen extends OrbitScreen {
 	private static final int HEADER = 24;
@@ -33,7 +36,7 @@ public final class ScreenshotsScreen extends OrbitScreen {
 	private static final int GAP = 6;
 
 	/** Kept while the game runs: the tab, and whether tiles are small. */
-	private static boolean favoritesOnly;
+	private static Tab tab = Tab.ALL;
 	private static boolean small;
 
 	private List<ScreenshotLibrary.Shot> shots = List.of();
@@ -43,6 +46,24 @@ public final class ScreenshotsScreen extends OrbitScreen {
 	private int contentHeight;
 	/** Tiles drawn last frame, for the mouse. */
 	private final List<Placed> placed = new ArrayList<>();
+
+	private enum Tab {
+		ALL, SCREENSHOTS, VIDEOS, FAVORITES;
+
+		boolean has(ScreenshotLibrary.Shot shot) {
+			return switch (this) {
+				case ALL -> true;
+				case SCREENSHOTS -> !shot.isVideo();
+				case VIDEOS -> shot.isVideo();
+				case FAVORITES -> shot.favorite();
+			};
+		}
+	}
+
+	/** The video the mouse is on plays in its tile, without sound. */
+	private @Nullable VideoPlayer preview;
+	private java.nio.file.@Nullable Path previewOf;
+	private long hoveredSince;
 
 	private record Placed(ScreenshotLibrary.Shot shot, int x, int y, int w, int h) {
 	}
@@ -75,7 +96,11 @@ public final class ScreenshotsScreen extends OrbitScreen {
 		backButton(px - 22, panelY());
 		int right = px + pw - PAD;
 		addRenderableWidget(FlatButton.icon(right - 18, panelY() + 3, 18, "folder", Component.translatable("orbit_cosmetic.screenshots.open_folder"),
-			FlatButton.Style.SECONDARY, b -> Compat.openPath(orbit().screenshots().folder())));
+			FlatButton.Style.SECONDARY, b -> {
+				java.nio.file.Path folder = tab == Tab.VIDEOS ? orbit().screenshots().videos() : orbit().screenshots().folder();
+				folder.toFile().mkdirs();
+				Compat.openPath(folder);
+			}));
 		addRenderableWidget(FlatButton.icon(right - 40, panelY() + 3, 18, small ? "image" : "grid", Component.translatable(small ? "orbit_cosmetic.screenshots.large" : "orbit_cosmetic.screenshots.small"),
 			FlatButton.Style.SECONDARY, b -> {
 				small = !small;
@@ -93,23 +118,21 @@ public final class ScreenshotsScreen extends OrbitScreen {
 		});
 		addRenderableWidget(searchBox);
 		int tabY = panelY() + HEADER + 2;
-		FlatButton all = addRenderableWidget(new FlatButton(px + PAD, tabY, 50, 16, Component.translatable("orbit_cosmetic.screenshots.all"), null, FlatButton.Style.GHOST, b -> {
-			favoritesOnly = false;
-			scroll = 0;
-			rebuildWidgets();
-		}));
-		all.setSelected(!favoritesOnly);
-		FlatButton favorites = addRenderableWidget(new FlatButton(px + PAD + 54, tabY, 70, 16, Component.translatable("orbit_cosmetic.screenshots.favorites"), null,
-			FlatButton.Style.GHOST, b -> {
-				favoritesOnly = true;
+		int tabX = px + PAD;
+		for (Tab entry : Tab.values()) {
+			Component label = Component.translatable("orbit_cosmetic.screenshots." + entry.name().toLowerCase(Locale.ROOT));
+			int tabW = font.width(label) + 16;
+			addRenderableWidget(new FlatButton(tabX, tabY, tabW, 16, label, null, FlatButton.Style.GHOST, b -> {
+				tab = entry;
 				scroll = 0;
 				rebuildWidgets();
-			}));
-		favorites.setSelected(favoritesOnly);
+			})).setSelected(tab == entry);
+			tabX += tabW + 4;
+		}
 	}
 
 	private List<ScreenshotLibrary.Shot> visible() {
-		return shots.stream().filter(shot -> (!favoritesOnly || shot.favorite()) && (search.isEmpty() || shot.name().toLowerCase(Locale.ROOT).contains(search))).toList();
+		return shots.stream().filter(shot -> tab.has(shot) && (search.isEmpty() || shot.name().toLowerCase(Locale.ROOT).contains(search))).toList();
 	}
 
 	/** "Today", "Yesterday", or the month ("July 2026"). */
@@ -197,6 +220,12 @@ public final class ScreenshotsScreen extends OrbitScreen {
 				}
 				graphics.image(thumbnail.id(), x, y, x + tileW, y + tileH, u0, u1, v0, v1);
 			}
+			if (shot.isVideo()) {
+				if (shot.path().equals(previewOf) && preview != null) {
+					drawPreview(graphics, x, y, tileW, tileH);
+				}
+				ScreenshotToasts.videoBadge(graphics, orbit().screenshots(), shot, x, y + tileH);
+			}
 			boolean hot = mouseX >= x && mouseY >= y && mouseX < x + tileW && mouseY < y + tileH && mouseY >= gridTop && mouseY < gridBottom;
 			if (hot) {
 				hovered = shot;
@@ -209,12 +238,57 @@ public final class ScreenshotsScreen extends OrbitScreen {
 		contentHeight = list.isEmpty() ? 0 : y + tileH + (int) scroll - gridTop;
 		graphics.disableScissor();
 		if (list.isEmpty()) {
-			graphics.centeredText(font, Component.translatable(favoritesOnly ? "orbit_cosmetic.screenshots.no_favorites" : "orbit_cosmetic.screenshots.empty")
+			graphics.centeredText(font, Component.translatable(switch (tab) {
+				case FAVORITES -> "orbit_cosmetic.screenshots.no_favorites";
+				case VIDEOS -> "orbit_cosmetic.screenshots.no_videos";
+				default -> "orbit_cosmetic.screenshots.empty";
+			})
 				.withStyle(ChatFormatting.GRAY), px + pw / 2, gridTop + 30, Theme.TEXT);
 		}
+		follow(hovered);
 		if (hovered != null) {
 			graphics.tooltip(font, Component.literal(hovered.name()), mouseX, mouseY);
 		}
+	}
+
+	/** Starts and stops the playing preview as the mouse moves over the tiles. */
+	private void follow(ScreenshotLibrary.@Nullable Shot hovered) {
+		java.nio.file.Path path = hovered != null && hovered.isVideo() ? hovered.path() : null;
+		if (!java.util.Objects.equals(path, previewOf)) {
+			closePreview();
+			previewOf = path;
+			hoveredSince = System.currentTimeMillis();
+		}
+		if (path != null && preview == null && System.currentTimeMillis() - hoveredSince > 350 && VideoTools.ffmpeg() != null) {
+			preview = new VideoPlayer(path, 360, true);
+			preview.loop(true);
+			preview.play();
+		}
+	}
+
+	private void drawPreview(OrbitGraphics graphics, int x, int y, int w, int h) {
+		var frame = preview.frame();
+		if (frame != null) {
+			float scale = Math.min(w / (float) preview.width(), h / (float) preview.height());
+			int fw = Math.round(preview.width() * scale);
+			int fh = Math.round(preview.height() * scale);
+			graphics.fill(x, y, x + w, y + h, 0xFF000000);
+			graphics.image(frame, x + (w - fw) / 2, y + (h - fh) / 2, x + (w - fw) / 2 + fw, y + (h - fh) / 2 + fh, 0, 1, 0, 1);
+		}
+	}
+
+	private void closePreview() {
+		if (preview != null) {
+			preview.close();
+			preview = null;
+		}
+		previewOf = null;
+	}
+
+	@Override
+	public void removed() {
+		closePreview();
+		super.removed();
 	}
 
 	@Override
@@ -224,7 +298,7 @@ public final class ScreenshotsScreen extends OrbitScreen {
 		}
 		for (Placed p : placed) {
 			if (event.x() >= p.x && event.y() >= p.y && event.x() < p.x + p.w && event.y() < p.y + p.h) {
-				Compat.setScreen(new ScreenshotViewScreen(this, p.shot));
+				ScreenshotViewScreen.open(this, p.shot);
 				return true;
 			}
 		}

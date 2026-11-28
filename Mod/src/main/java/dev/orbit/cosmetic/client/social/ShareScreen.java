@@ -65,8 +65,16 @@ public final class ShareScreen extends OrbitScreen {
 		Compat.setScreen(new ShareScreen(parent, Component.literal(shot.name()), shot.path(), new JsonObject(), null));
 	}
 
-	/** Sends a screenshot straight to one friend (from their conversation). */
+	/** Sends a screenshot or video straight to one friend (from their conversation). */
 	static void screenshotTo(Screen back, ScreenshotLibrary.Shot shot, @Nullable UUID friend) {
+		if (shot.isVideo()) {
+			dev.orbit.cosmetic.client.gui.VideoFitScreen.check(back, shot, fitting -> sendTo(back, fitting, friend));
+		} else {
+			sendTo(back, shot, friend);
+		}
+	}
+
+	private static void sendTo(Screen back, ScreenshotLibrary.Shot shot, @Nullable UUID friend) {
 		Compat.setScreen(back);
 		if (friend != null) {
 			OrbitClient.get().social().send(List.of(friend), new JsonObject(), shot.path(), () -> {
@@ -126,6 +134,11 @@ public final class ShareScreen extends OrbitScreen {
 		JsonObject content = new JsonObject();
 		content.add("invite", invite);
 		Compat.setScreen(new ShareScreen(parent, Component.translatable("orbit_cosmetic.host.invite_to", server.name), null, content, null));
+	}
+
+	@Override
+	public boolean isPrivate() {
+		return true;
 	}
 
 	@Override

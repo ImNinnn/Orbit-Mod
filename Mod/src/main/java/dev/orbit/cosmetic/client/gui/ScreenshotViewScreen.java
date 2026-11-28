@@ -3,6 +3,7 @@ package dev.orbit.cosmetic.client.gui;
 import dev.orbit.cosmetic.client.input.OrbitKey;
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.ui.FlatButton;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
@@ -32,9 +33,38 @@ public final class ScreenshotViewScreen extends OrbitScreen {
 		this.shot = shot;
 	}
 
-	/** Sends a screenshot to friends: opens the friend picker (with a message). */
+	/** The viewer of a screenshot or a video. */
+	public static void open(@Nullable Screen parent, ScreenshotLibrary.Shot shot) {
+		Compat.setScreen(shot.isVideo() ? new VideoViewScreen(parent, shot) : new ScreenshotViewScreen(parent, shot));
+	}
+
+	/** The editor of a screenshot or a video. */
+	public static void edit(@Nullable Screen parent, ScreenshotLibrary.Shot shot) {
+		if (shot.isVideo()) {
+			VideoEditScreen.open(parent, shot);
+		} else {
+			Compat.setScreen(new ScreenshotEditScreen(parent, shot));
+		}
+	}
+
+	/** The screenshot or video before (-1) or after (1) this one, newest first; null at the ends. */
+	static ScreenshotLibrary.@Nullable Shot next(ScreenshotLibrary.Shot shot, int direction) {
+		List<ScreenshotLibrary.Shot> all = OrbitClient.get().screenshots().list();
+		for (int i = 0; i < all.size(); i++) {
+			if (all.get(i).path().equals(shot.path())) {
+				return i + direction >= 0 && i + direction < all.size() ? all.get(i + direction) : null;
+			}
+		}
+		return null;
+	}
+
+	/** Sends a screenshot or video to friends: opens the friend picker (with a message). */
 	public static void send(@Nullable Screen parent, ScreenshotLibrary.Shot shot) {
-		dev.orbit.cosmetic.client.social.ShareScreen.screenshot(parent, shot);
+		if (shot.isVideo()) {
+			VideoFitScreen.check(parent, shot, fitting -> dev.orbit.cosmetic.client.social.ShareScreen.screenshot(parent, fitting));
+		} else {
+			dev.orbit.cosmetic.client.social.ShareScreen.screenshot(parent, shot);
+		}
 	}
 
 	@Override
@@ -44,7 +74,7 @@ public final class ScreenshotViewScreen extends OrbitScreen {
 		nameBox.setBordered(false);
 		nameBox.setTextColor(Theme.TEXT);
 		nameBox.setMaxLength(100);
-		nameBox.setValue(shot.name().endsWith(".png") ? shot.name().substring(0, shot.name().length() - 4) : shot.name());
+		nameBox.setValue(shot.stem());
 		addRenderableWidget(nameBox);
 
 		int y = height - BAR + 4;
@@ -93,15 +123,11 @@ public final class ScreenshotViewScreen extends OrbitScreen {
 	/** Shows the previous (-1) or next (1) screenshot of the same tab, newest first. */
 	private void step(int direction) {
 		rename();
-		List<ScreenshotLibrary.Shot> all = orbit().screenshots().list();
-		int index = -1;
-		for (int i = 0; i < all.size(); i++) {
-			if (all.get(i).path().equals(shot.path())) {
-				index = i;
-			}
-		}
-		if (index >= 0 && index + direction >= 0 && index + direction < all.size()) {
-			shot = all.get(index + direction);
+		ScreenshotLibrary.Shot next = next(shot, direction);
+		if (next != null && next.isVideo()) {
+			open(parent, next);
+		} else if (next != null) {
+			shot = next;
 			rebuildWidgets();
 		}
 	}

@@ -89,6 +89,8 @@ public final class SocialScreen extends OrbitScreen {
 
 	private final ServerLinks links = new ServerLinks();
 	private final Map<String, Path> pictures = new HashMap<>();
+	private final ChatVideos videos = new ChatVideos(this);
+	private final Map<String, JsonObject> shownVideos = new HashMap<>();
 	private final Map<String, Long> pictureRetry = new HashMap<>();
 	private final Map<String, PreviewModel> previews = new HashMap<>();
 	private final Set<String> requested = new HashSet<>();
@@ -168,6 +170,11 @@ public final class SocialScreen extends OrbitScreen {
 	}
 
 	@Override
+	public boolean isPrivate() {
+		return true;
+	}
+
+	@Override
 	protected void init() {
 		spots.clear();
 		layout = layoutKey();
@@ -219,7 +226,7 @@ public final class SocialScreen extends OrbitScreen {
 			addRenderableWidget(input);
 			setInitialFocus(input);
 			addRenderableWidget(FlatButton.icon(x, y, 18, "image", Component.translatable("orbit_cosmetic.social.send_picture"), FlatButton.Style.SECONDARY,
-				b -> Compat.setScreen(new PickScreenshotScreen(this, shot -> ShareScreen.screenshotTo(this, shot, open)))));
+				b -> Compat.setScreen(new PickScreenshotScreen(this, true, shot -> ShareScreen.screenshotTo(this, shot, open)))));
 			addRenderableWidget(FlatButton.icon(x + w - 18, y, 18, "send", Component.translatable("orbit_cosmetic.social.send"), FlatButton.Style.PRIMARY, b -> sendText()));
 			int headerY = py() + HEADER + TABS + 6;
 			UUID friend = open;
@@ -556,6 +563,8 @@ public final class SocialScreen extends OrbitScreen {
 	@Override
 	public void removed() {
 		social().view(null);
+		videos.close();
+		shownVideos.clear();
 	}
 
 	/**
@@ -586,6 +595,7 @@ public final class SocialScreen extends OrbitScreen {
 
 	@Override
 	protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		videos.frame();
 		this.mouseX = mouseX;
 		this.mouseY = mouseY;
 		drawn.clear();
@@ -616,6 +626,7 @@ public final class SocialScreen extends OrbitScreen {
 		}
 		drawWidgets(graphics, mouseX, mouseY, partialTick);
 		drawMemberMenu(graphics, mouseX, mouseY);
+		videos.drawn();
 	}
 
 	private void face(OrbitGraphics graphics, UUID uuid, String name, int x, int y, int size) {
@@ -895,7 +906,21 @@ public final class SocialScreen extends OrbitScreen {
 			}
 			return true;
 		}
+		if (videos.click(shownVideos, event.x(), event.y())) {
+			return true;
+		}
 		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(OrbitClick event, double dx, double dy) {
+		return videos.drag(event.x()) || super.mouseDragged(event, dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(OrbitClick event) {
+		videos.release();
+		return super.mouseReleased(event);
 	}
 
 	/**
@@ -1039,6 +1064,17 @@ public final class SocialScreen extends OrbitScreen {
 			if (draw) {
 				drawPicture(graphics, entry, image, mine ? x + w - 6 - iw : x + 6, cy, iw, ih, areaTop, areaBottom);
 				secured(graphics, entry, mine ? x + w - 6 - iw : x + 6, cy, iw, ih);
+			}
+			cy += ih + 4;
+		}
+		if (content.get("video") instanceof JsonObject video) {
+			int iw = 176;
+			int ih = 99;
+			if (draw) {
+				int ix = mine ? x + w - 6 - iw : x + 6;
+				shownVideos.put(video.get("id").getAsString(), video);
+				videos.draw(graphics, font, video, ix, cy, iw, ih, areaTop, areaBottom, mouseX, mouseY);
+				secured(graphics, entry, ix, cy, iw, ih);
 			}
 			cy += ih + 4;
 		}

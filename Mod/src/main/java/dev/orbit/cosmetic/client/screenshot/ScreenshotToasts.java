@@ -4,6 +4,8 @@ import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.OrbitClient;
+import dev.orbit.cosmetic.client.video.PrivateOverlay;
+import dev.orbit.cosmetic.client.video.RecordKey;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.ui.Theme;
 import net.minecraft.client.Minecraft;
@@ -57,11 +59,15 @@ public final class ScreenshotToasts {
 	public static void register() {
 		OrbitPlatform.hudOnTop(Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "screenshots"), (graphics, partialTick) -> {
 			if (Compat.screen() == null && !Compat.hudHidden()) {
-				draw(graphics, -1, -1);
+				PrivateOverlay.draw(graphics, later -> draw(later, -1, -1));
+				RecordKey.drawRing(graphics);
 			}
 		});
 		OrbitPlatform.onScreenOpened((screen, hooks) -> {
-			hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> draw(graphics, mouseX, mouseY));
+			hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> {
+				PrivateOverlay.draw(graphics, later -> draw(later, mouseX, mouseY));
+				RecordKey.drawRing(graphics);
+			});
 			hooks.onClick((x, y) -> click(screen, x, y));
 		});
 	}
@@ -73,6 +79,11 @@ public final class ScreenshotToasts {
 		while (TOASTS.size() > MAX_SHOWN) {
 			TOASTS.remove(TOASTS.size() - 1);
 		}
+	}
+
+	/** Shows a video that was just saved. */
+	public static void showVideo(Path file) {
+		show(file);
 	}
 
 	private static void draw(OrbitGraphics graphics, int mouseX, int mouseY) {
@@ -110,6 +121,9 @@ public final class ScreenshotToasts {
 			if (thumbnail != null) {
 				graphics.image(thumbnail.id(), x + 1, y + 1, x + 1 + WIDTH, y + 1 + imageHeight, 0, 1, 0, 1);
 			}
+			if (toast.shot.isVideo()) {
+				videoBadge(graphics, library, toast.shot, x + 1, y + 1 + imageHeight);
+			}
 			if (hovered) {
 				graphics.fill(x + 1, y + 1, x + 1 + WIDTH, y + 1 + imageHeight, 0x80000000);
 				int hoveredAction = actionAt(toast, mouseX, mouseY);
@@ -135,6 +149,16 @@ public final class ScreenshotToasts {
 			}
 			y += height + MARGIN;
 		}
+	}
+
+	/** The play mark and length of a video, in the bottom left corner of its preview ({@code bottom} is its edge). */
+	public static void videoBadge(OrbitGraphics graphics, ScreenshotLibrary library, ScreenshotLibrary.Shot video, int x, int bottom) {
+		var font = Minecraft.getInstance().font;
+		dev.orbit.cosmetic.common.video.VideoInfo info = library.info(video.path());
+		String text = info == null ? "" : dev.orbit.cosmetic.common.video.VideoInfo.clock(info.millis());
+		graphics.fill(x + 2, bottom - 14, x + 16 + (text.isEmpty() ? 0 : font.width(text) + 4), bottom - 2, 0xC0141416);
+		Theme.icon(graphics, "play", x + 4, bottom - 12, Theme.TEXT);
+		graphics.text(font, text, x + 16, bottom - 12, Theme.TEXT, false);
 	}
 
 	private static int buttonX(Toast toast, int index) {
@@ -167,7 +191,7 @@ public final class ScreenshotToasts {
 			switch (actionAt(toast, mouseX, mouseY)) {
 				case 0 -> {
 					TOASTS.remove(toast);
-					Compat.setScreen(new dev.orbit.cosmetic.client.gui.ScreenshotEditScreen(screen, toast.shot));
+					dev.orbit.cosmetic.client.gui.ScreenshotViewScreen.edit(screen, toast.shot);
 				}
 				case 1 -> toast.shot = library.toggleFavorite(toast.shot);
 				case 2 -> ImageClipboard.copy(toast.shot.path());
@@ -177,7 +201,7 @@ public final class ScreenshotToasts {
 				}
 				default -> {
 					TOASTS.remove(toast);
-					Compat.setScreen(new dev.orbit.cosmetic.client.gui.ScreenshotViewScreen(screen, toast.shot));
+					dev.orbit.cosmetic.client.gui.ScreenshotViewScreen.open(screen, toast.shot);
 				}
 			}
 			return true;

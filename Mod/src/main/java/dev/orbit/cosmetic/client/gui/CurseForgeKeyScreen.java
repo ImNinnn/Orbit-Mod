@@ -39,6 +39,11 @@ public final class CurseForgeKeyScreen extends OrbitScreen {
 	}
 
 	@Override
+	public boolean isPrivate() {
+		return true;
+	}
+
+	@Override
 	protected void init() {
 		int left = left();
 		int y = top() + 50;
