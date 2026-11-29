@@ -418,7 +418,11 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 					config.shareStatistics = v;
 					OrbitClient.get().social().shareStats();
 				}));
-				// Content: the mod list others see when joining your world or in your party, and CurseForge.
+				rows.add(new Toggle("share_activity", () -> config.shareActivity, v -> {
+					config.shareActivity = v;
+					OrbitClient.get().social().activitySettingChanged();
+				}));
+				// Content: the mod list friends, your party and players joining your world see, and CurseForge.
 				rows.add(new Toggle("share_mod_list", () -> config.shareModList, v -> {
 					config.shareModList = v;
 					dev.orbit.cosmetic.client.content.ModLists.share();

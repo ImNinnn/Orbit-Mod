@@ -369,9 +369,23 @@ public final class ContentScreen extends OrbitScreen {
 		return content.source(sourceId);
 	}
 
+	/** Why the chosen source has nothing: it is reached through Orbit Cloud, which is off or not accepted yet. */
+	private Component needsCloud() {
+		boolean off = !dev.orbit.cosmetic.client.OrbitClient.get().config().useBackend;
+		return Component.translatable(sourceId.equals("curseforge") ? "orbit_cosmetic.content.needs_cloud.curseforge" : "orbit_cosmetic.content.needs_cloud",
+			Component.translatable(off ? "orbit_cosmetic.social.cloud_off" : "orbit_cosmetic.terms.needed"));
+	}
+
 	private void search(boolean fresh) {
 		ContentSource source = source();
 		if (source == null) {
+			// Gravity, and CurseForge without a key of one's own, are reached through Orbit Cloud. An answer still on
+			// its way is for another source.
+			searchGeneration++;
+			loading = false;
+			results.clear();
+			total = 0;
+			status = null;
 			return;
 		}
 		if (fresh) {
@@ -488,10 +502,14 @@ public final class ContentScreen extends OrbitScreen {
 		} else if (!browsing && installedList.isEmpty()) {
 			empty = Component.translatable("orbit_cosmetic.content.none_installed");
 		} else if (browsing && results.isEmpty() && !loading) {
-			empty = Component.translatable("orbit_cosmetic.content.no_results");
+			empty = source() == null ? needsCloud() : Component.translatable("orbit_cosmetic.content.no_results");
 		}
 		if (empty != null) {
-			graphics.centeredText(font, empty.copy().withStyle(ChatFormatting.GRAY), x + width / 2, top + 30, Theme.TEXT);
+			int ly = top + 30;
+			for (var line : font.split(empty.copy().withStyle(ChatFormatting.GRAY), width - 16)) {
+				graphics.centeredText(font, line, x + width / 2, ly, Theme.TEXT);
+				ly += 11;
+			}
 		}
 		if (status != null) {
 			statusBar(graphics, font, status, statusFailed, x, bottom + 3, px + pw - PAD - x);

@@ -41,8 +41,10 @@ public final class ClientConfig {
 	public boolean useBackend = true;
 	/** The player's own CurseForge API key for the Content menu (empty: CurseForge through Orbit Cloud). */
 	public String curseForgeKey = "";
-	/** Whether the mods installed are shown to party members and players joining a world one hosts. */
+	/** Whether the mods installed are shown to friends, party members and players joining a world one hosts. */
 	public boolean shareModList = true;
+	/** Friends see what the player does (the server they play on, a menu...) and the game they play it in. */
+	public boolean shareActivity = true;
 	/** Compared mod lists as one list with who has each mod (or side by side, a column per player). */
 	public boolean modCompareCombined = false;
 	/** Cosmetics on players further away than this many blocks are not rendered. */
@@ -154,6 +156,11 @@ public final class ClientConfig {
 	/** Orbit Cloud may be used: the current terms were accepted (kept in gg.orbit.mod, for every instance). */
 	public boolean hasAcceptedTerms() {
 		return dev.orbit.cosmetic.client.OrbitData.settings().hasAcceptedTerms();
+	}
+
+	/** Orbit Cloud may be contacted at all: it is on, and its terms were accepted. */
+	public boolean cloudAllowed() {
+		return useBackend && hasAcceptedTerms();
 	}
 
 	public void save() {

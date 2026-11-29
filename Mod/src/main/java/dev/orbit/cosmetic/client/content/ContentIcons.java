@@ -47,6 +47,9 @@ public final class ContentIcons {
 		if (known instanceof Identifier id) {
 			return id;
 		}
+		if (known == null && !OrbitClient.get().config().cloudAllowed()) {
+			return null;
+		}
 		if (known == null) {
 			ICONS.put(url, LOADING);
 			WORKER.execute(() -> load(url));

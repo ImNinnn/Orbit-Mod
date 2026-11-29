@@ -302,17 +302,32 @@ public final class Social {
 		return !entries.isEmpty() && Lists.last(entries).content() != null && Lists.last(entries).content().has("party") && !Lists.last(entries).deleted();
 	}
 
-	/** Tells Orbit Cloud what the player does, when it changes (friends see it under their name). */
+	/** Nothing is shown to friends (they see "Online"). */
+	private static final String[] HIDDEN_ACTIVITY = {"", ""};
 	private String[] sharedActivity;
 	private long activitySentAt;
 
+	/** Tells Orbit Cloud what the player does, when it changes (friends see it under their name), unless they hide it. */
 	private void shareActivity(long now) {
-		String[] activity = dev.orbit.cosmetic.client.DiscordPresence.activity(Minecraft.getInstance());
+		boolean share = OrbitClient.get().config().shareActivity;
+		String[] activity = !share ? HIDDEN_ACTIVITY : dev.orbit.cosmetic.client.DiscordPresence.activity(Minecraft.getInstance());
 		if (java.util.Arrays.equals(activity, sharedActivity) || now - activitySentAt < 5_000) {
 			return;
 		}
 		sharedActivity = activity;
 		activitySentAt = now;
+		if (!share) {
+			OrbitClient.get().backend().socialCall("DELETE", "/activity", null, result -> {
+			}, error -> {
+				// Must not stay visible: asked again in a minute.
+				if (sharedActivity == HIDDEN_ACTIVITY) {
+					sharedActivity = null;
+					activitySentAt = System.currentTimeMillis() + 55_000;
+				}
+				OrbitClient.LOGGER.debug("Friends: activity not hidden: {}", error);
+			});
+			return;
+		}
 		JsonObject body = new JsonObject();
 		body.addProperty("key", activity[0]);
 		body.addProperty("argument", activity[1]);
@@ -320,6 +335,12 @@ public final class Social {
 		body.addProperty("game", dev.orbit.cosmetic.client.DiscordPresence.gameLine());
 		OrbitClient.get().backend().socialCall("PUT", "/activity", body, result -> {
 		}, error -> OrbitClient.LOGGER.debug("Friends: activity not shared: {}", error));
+	}
+
+	/** The player changed whether friends see what they do. */
+	public void activitySettingChanged() {
+		sharedActivity = null;
+		activitySentAt = 0;
 	}
 
 	private java.util.Optional<String> partyName(UUID player) {
@@ -607,7 +628,10 @@ public final class Social {
 	public void tick() {
 		Minecraft minecraft = Minecraft.getInstance();
 		UUID account = minecraft.getUser().getProfileId();
-		if (account == null || !OrbitClient.get().config().useBackend || !OrbitClient.get().config().hasAcceptedTerms()) {
+		if (account == null || !OrbitClient.get().config().cloudAllowed()) {
+			PartyLink.get().stop();
+			// Orbit Cloud may forget it meanwhile: told again when it is back on.
+			sharedActivity = null;
 			return;
 		}
 		if (!account.equals(me)) {
@@ -675,6 +699,8 @@ public final class Social {
 		unread = Map.of();
 		chats.clear();
 		loaded = false;
+		sharedActivity = null;
+		activitySentAt = 0;
 		deviceRegistered = false;
 		lastState = 0;
 		lastPoll = 0;

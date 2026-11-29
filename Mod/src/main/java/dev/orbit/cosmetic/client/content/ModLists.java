@@ -34,19 +34,28 @@ public final class ModLists {
 
 	/** Every tick: sends the list once Orbit Cloud's Social part is ready. */
 	public static void tick() {
-		if (!sent && OrbitClient.get().social().isLoaded()) {
+		if (!sent && OrbitClient.get().social().isLoaded() && OrbitClient.get().config().cloudAllowed()) {
 			sent = true;
 			share();
 		}
 	}
 
-	/** Sends this game's list (or removes it when sharing is off), after finding out what the mods are. */
+	/** Sends this game's list, after finding out what the mods are; when sharing is off, removes it and looks nothing up. */
 	public static void share() {
+		OrbitClient orbit = OrbitClient.get();
+		if (!orbit.config().cloudAllowed()) {
+			// Done once Orbit Cloud is back (see tick).
+			sent = false;
+			return;
+		}
+		if (!orbit.config().shareModList) {
+			orbit.backend().socialCall("DELETE", "/mods", null, ok -> {
+			}, error -> OrbitClient.LOGGER.debug("Mod list: {}", error));
+			return;
+		}
 		ContentManager.get().refresh(ContentKind.MOD, () -> {
-			OrbitClient orbit = OrbitClient.get();
 			if (!orbit.config().shareModList) {
-				orbit.backend().socialCall("DELETE", "/mods", null, ok -> {
-				}, error -> OrbitClient.LOGGER.debug("Mod list: {}", error));
+				// Turned off meanwhile (which removed it).
 				return;
 			}
 			ModList own = own();

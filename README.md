@@ -67,8 +67,7 @@ sit on Minecraft's blurred background.
 
 The first time you start the game with Orbit, it asks you to accept the
 [Terms of Service](https://orbitcosmetics.dev/terms.html) and [Privacy Policy](https://orbitcosmetics.dev/privacy.html).
-Until you do, Orbit does not sign in to Orbit Cloud (it asks again on the next start, or from Social). Opening
-**Content** still uses its catalogue, icons and CurseForge search, without signing in.
+Until you do, Orbit does not connect to Orbit Cloud (it asks again on the next start, or from Social).
 
 **Statistics** shows your page: your pronouns and description, the outfit you chose (on your player, at the
 right; set them with **Edit**, with the page's colour), friends, time played (in worlds and on servers, counted by Orbit), your
@@ -218,7 +217,8 @@ Encoding and playing need [ffmpeg](https://ffmpeg.org): the installed one is use
 **Content** lists your mods, resource packs, shaders and datapacks: turn them on or off, update or remove them.
 **Browse** searches Modrinth, CurseForge and the Gravity Studios catalogue, filtered to what fits your game. Orbit
 tells what your files are by asking these sources with the files' hashes. CurseForge is reached through Orbit Cloud,
-or directly with your own key in the settings. Datapacks listed there go into every new world.
+or directly with your own key in the settings. With Orbit Cloud off, there is only Modrinth (and CurseForge with your
+key), and no icons. Datapacks listed there go into every new world.
 
 A mod's **Settings** opens its own settings screen; if it has none, Orbit turns its config file into one, or opens it
 in a text editor.
@@ -323,6 +323,7 @@ them (a party member playing elsewhere), see their page, make them group leader 
 **What friends do.** Under an online friend's name, instead of "Online", is what they do, as their Discord
 status says: "Playing on mc.hypixel.net", "On the main menu", "Changing cosmetics"... In their conversation and
 in the friends list it is followed by the game they play: "Playing on mc.hypixel.net · Minecraft Fabric 1.21.10".
+Turn off **Share what you're doing** in the settings to show as online only.
 
 **Social notifications** are coloured by what they are about: messages and friend requests in red, the party in
 green, a friend coming online in gold, and invitations to a world in blue; each is as wide as its text needs.

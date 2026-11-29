@@ -117,6 +117,13 @@ public final class PartyLink implements WebSocket.Listener {
 		return socket != null;
 	}
 
+	/** Closes the link while Orbit Cloud is off. */
+	void stop() {
+		if (socket != null) {
+			close();
+		}
+	}
+
 	/** Called every tick: opens the link in a party, closes it out of one, sends this player's state. */
 	void tick(Social social) {
 		long now = System.currentTimeMillis();

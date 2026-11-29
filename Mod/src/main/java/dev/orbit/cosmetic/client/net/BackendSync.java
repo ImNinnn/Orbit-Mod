@@ -255,6 +255,12 @@ public final class BackendSync {
 		if (!connected || minecraft.player == null || minecraft.getConnection() == null) {
 			return;
 		}
+		if (active && !orbit.config().cloudAllowed()) {
+			// Turned off while on a server: what was worn is taken back; turning it on again starts over.
+			endSession();
+			connected = true;
+			return;
+		}
 		if (!active) {
 			if (++ticksSinceJoin >= ACTIVATE_AFTER_TICKS && !checking && eligible(minecraft)) {
 				activate();
@@ -310,10 +316,16 @@ public final class BackendSync {
 		reset();
 	}
 
-	/** The client for the configured URL, created when needed. Game thread only. */
+	/** Why there is no client: Orbit Cloud is off, its terms are not accepted, or it cannot be reached. */
+	private String unavailable() {
+		return Component.translatable(!orbit.config().useBackend ? "orbit_cosmetic.social.cloud_off"
+			: orbit.config().hasAcceptedTerms() ? "orbit_cosmetic.social.unreachable" : "orbit_cosmetic.terms.needed").getString();
+	}
+
+	/** The client for the configured URL, null while there may be none, created when needed. Game thread only. */
 	private BackendClient ensureClient() {
-		if (!orbit.config().hasAcceptedTerms()) {
-			// Nothing goes to Orbit Cloud before the Terms of Service and Privacy Policy are accepted.
+		if (!orbit.config().cloudAllowed()) {
+			// Nothing goes to Orbit Cloud while it is off, or before the Terms of Service and Privacy Policy are accepted.
 			return null;
 		}
 		try {
@@ -810,7 +822,7 @@ public final class BackendSync {
 
 	private void refreshAnnouncement(boolean changed) {
 		long now = System.currentTimeMillis();
-		if (announcementCheckedAt != 0 && !changed || !orbit.config().hasAcceptedTerms() || !orbit.config().useBackend) {
+		if (announcementCheckedAt != 0 && !changed || !orbit.config().cloudAllowed()) {
 			return;
 		}
 		if (announcementCheckedAt == 0) {
@@ -841,7 +853,7 @@ public final class BackendSync {
 	public void recommendedServers(Consumer<com.google.gson.JsonArray> done, Consumer<String> failed) {
 		BackendClient current = ensureClient();
 		if (current == null) {
-			failed.accept(Component.translatable(orbit.config().hasAcceptedTerms() ? "orbit_cosmetic.social.unreachable" : "orbit_cosmetic.terms.needed").getString());
+			failed.accept(unavailable());
 			return;
 		}
 		worker.execute(() -> {
@@ -861,7 +873,7 @@ public final class BackendSync {
 	public void loadCatalog(Consumer<Catalog> done, Consumer<String> failed) {
 		BackendClient current = ensureClient();
 		if (current == null) {
-			failed.accept(Component.translatable(orbit.config().hasAcceptedTerms() ? "orbit_cosmetic.social.unreachable" : "orbit_cosmetic.terms.needed").getString());
+			failed.accept(unavailable());
 			return;
 		}
 		worker.execute(() -> {
@@ -913,7 +925,7 @@ public final class BackendSync {
 	private void download(CatalogItem item, boolean withSettings, BiConsumer<byte[], byte[]> done, Consumer<String> failed) {
 		BackendClient current = ensureClient();
 		if (current == null) {
-			failed.accept(Component.translatable(orbit.config().hasAcceptedTerms() ? "orbit_cosmetic.social.unreachable" : "orbit_cosmetic.terms.needed").getString());
+			failed.accept(unavailable());
 			return;
 		}
 		AssetId id = AssetId.tryParse(item.sha256());
@@ -948,7 +960,7 @@ public final class BackendSync {
 		Minecraft minecraft = Minecraft.getInstance();
 		// Profiles are reported from the statistics page, anywhere; cosmetics from a world.
 		if (current == null || minecraft.player == null && !"profile".equals(reason)) {
-			failed.accept(Component.translatable(orbit.config().hasAcceptedTerms() ? "orbit_cosmetic.social.unreachable" : "orbit_cosmetic.terms.needed").getString());
+			failed.accept(unavailable());
 			return;
 		}
 		net.minecraft.client.User user = minecraft.getUser();
@@ -1158,13 +1170,9 @@ public final class BackendSync {
 
 	private <T> void social(ExecutorService executor, SocialCall<T> call, Consumer<T> done, Consumer<String> failed) {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (!orbit.config().useBackend) {
-			failed.accept(Component.translatable("orbit_cosmetic.social.cloud_off").getString());
-			return;
-		}
 		BackendClient current = ensureClient();
 		if (current == null) {
-			failed.accept(Component.translatable(orbit.config().hasAcceptedTerms() ? "orbit_cosmetic.social.unreachable" : "orbit_cosmetic.terms.needed").getString());
+			failed.accept(unavailable());
 			return;
 		}
 		net.minecraft.client.User user = minecraft.getUser();

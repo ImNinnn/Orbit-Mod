@@ -92,23 +92,42 @@ public final class ContentManager {
 		return new ContentQuery(OrbitPlatform.minecraftVersion(), loader);
 	}
 
-	/** The sources in the order they are tried: Modrinth, Gravity, CurseForge. */
+	/**
+	 * The sources in the order they are tried: Modrinth, Gravity, CurseForge. Without Orbit Cloud (off, or its terms
+	 * not accepted) there is no Gravity, and CurseForge only with the player's own key.
+	 */
 	public List<ContentSource> sources() {
-		return List.of(modrinth(), gravity(), curseForge());
+		List<ContentSource> sources = new ArrayList<>();
+		sources.add(modrinth());
+		if (cloud()) {
+			sources.add(gravity());
+		}
+		if (cloud() || ownCurseForgeKey()) {
+			sources.add(curseForge());
+		}
+		return sources;
+	}
+
+	private static boolean cloud() {
+		return OrbitClient.get().config().cloudAllowed();
+	}
+
+	private static boolean ownCurseForgeKey() {
+		String key = OrbitClient.get().config().curseForgeKey;
+		return key != null && !key.isBlank();
 	}
 
 	public ModrinthSource modrinth() {
 		return ModrinthSource.modrinth(http);
 	}
 
-	public ModrinthSource gravity() {
+	private ModrinthSource gravity() {
 		return ModrinthSource.gravity(dev.orbit.cosmetic.client.net.OrbitCloud.url(), http);
 	}
 
 	/** CurseForge with the player's own key when set, through Orbit Cloud otherwise. */
-	public CurseForgeSource curseForge() {
-		String key = OrbitClient.get().config().curseForgeKey;
-		return key != null && !key.isBlank() ? CurseForgeSource.withKey(key.trim(), http)
+	private CurseForgeSource curseForge() {
+		return ownCurseForgeKey() ? CurseForgeSource.withKey(OrbitClient.get().config().curseForgeKey.trim(), http)
 			: CurseForgeSource.throughOrbitCloud(dev.orbit.cosmetic.client.net.OrbitCloud.url(), http);
 	}
 
@@ -191,7 +210,10 @@ public final class ContentManager {
 					OrbitClient.LOGGER.debug("Content: {} could not identify files: {}", source.id(), e.toString());
 				}
 			}
-			unknown.values().forEach(entry -> index.identified(entry, null, null, now));
+			if (cloud()) {
+				// Without Orbit Cloud not every source was asked: asked again later.
+				unknown.values().forEach(entry -> index.identified(entry, null, null, now));
+			}
 			named(kind, items);
 			findUpdates(kind, items);
 			index.save();
@@ -239,18 +261,22 @@ public final class ContentManager {
 			}
 		}
 		for (Map.Entry<String, List<InstalledContent.Item>> group : bySource.entrySet()) {
+			ContentSource from = source(group.getKey());
+			if (from == null) {
+				continue;
+			}
 			try {
 				if (group.getKey().equals("curseforge")) {
 					for (InstalledContent.Item item : group.getValue()) {
 						ContentIndex.Entry entry = index.entry(item);
-						List<ContentVersion> versions = curseForge().versions(entry.projectId, kind, game);
+						List<ContentVersion> versions = from.versions(entry.projectId, kind, game);
 						if (!versions.isEmpty() && !versions.get(0).id().equals(entry.versionId)) {
 							updates.put(key(item), versions.get(0));
 						}
 					}
 					continue;
 				}
-				ModrinthSource source = group.getKey().equals("gravity") ? gravity() : modrinth();
+				ModrinthSource source = (ModrinthSource) from;
 				Map<String, InstalledContent.Item> bySha1 = new LinkedHashMap<>();
 				group.getValue().forEach(item -> bySha1.put(index.entry(item).sha1, item));
 				for (Map.Entry<String, ContentVersion> latest : source.latest(bySha1.keySet(), kind, game).entrySet()) {

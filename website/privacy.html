@@ -52,14 +52,14 @@
 			<ul>
 				<li>Orbit Cloud knows you by your Minecraft name and UUID. It never receives your password, or the sign-in tokens of the accounts you add to Orbit: those stay on your computer.</li>
 				<li>Orbit Cloud deletes messages to friends 30 days after they're seen, group messages 30 days after they're sent, and videos over 8 MB after 7 days. Turn on end-to-end encryption in a private conversation (the lock) and Orbit Cloud can't read its new messages at all.</li>
-				<li>Your friends can see what you're doing in the game, including the address of the server you're on, and compare their mods with yours.</li>
+				<li>Your friends can see what you're doing in the game, including the address of the server you're on, and compare their mods with yours. You can turn off both.</li>
 				<li>There are no ads, no analytics and no tracking, and nothing is sold.</li>
 			</ul>
 
 			<h2 id="stored">What Orbit Cloud stores</h2>
 			<ul>
 				<li><strong>Your player:</strong> your Minecraft UUID and name, and when you first and last used Orbit Cloud. Your friends see when you were last online.</li>
-				<li><strong>What you're doing:</strong> whether you're in a menu, in singleplayer, hosting or on a server (and its address), and your game's version, mod loader and number of mods. Your friends see it while you're online. It's kept in memory only, not in the database.</li>
+				<li><strong>What you're doing:</strong> whether you're in a menu, in singleplayer, hosting or on a server (and its address), and your game's version, mod loader and number of mods. Your friends see it while you're online. Turn off <em>Share what you're doing</em> and they only see that you're online. It's kept in memory only, not in the database.</li>
 				<li><strong>Sign-in:</strong> sign-in uses Minecraft's own check, the same one Minecraft servers use. Orbit Cloud keeps a session for 24 hours, and stores only a hash of the session key. Sign-ins are logged with your name and UUID.</li>
 				<li><strong>What you wear:</strong> on a server, the cosmetics and emote you're using and the texture IDs of your skin and cape, so other Orbit players there can see them. This is deleted about 90 seconds after you stop sending it.</li>
 				<li><strong>Your cosmetics and emotes:</strong> the files you share, with their name and your UUID. A file nobody has used for 24 hours is deleted.</li>
@@ -100,7 +100,7 @@
 				<li><strong>Cloudflare</strong> carries the connection between your game and Orbit Cloud.</li>
 				<li><strong>Mojang</strong> handles sign-in and skins: Orbit asks Minecraft's own services for players' skins, and changes yours there when you choose one.</li>
 				<li><strong>Microsoft and Xbox Live</strong> handle signing in when you add a Microsoft account to Orbit, and renewing it.</li>
-				<li><strong>Modrinth and CurseForge</strong> provide <em>Content</em>: searches, downloads, and recognising your files by their hashes. Orbit looks your mods up when it connects to Orbit Cloud at the start of the game, and your other files when you open <em>Content</em>. CurseForge is asked through Orbit Cloud, or directly if you enter your own key; its files are downloaded from it directly.</li>
+				<li><strong>Modrinth and CurseForge</strong> provide <em>Content</em>: searches, downloads, and recognising your files by their hashes. Orbit looks your mods up when the game starts while <em>Share mod list</em> is on, and your mods, packs and shaders when you open <em>Content</em>. CurseForge is asked through Orbit Cloud, or directly if you enter your own key; its files are downloaded from it directly.</li>
 				<li><strong>Cover pictures:</strong> while the media component is on, the picture of what's playing is loaded from the address your media player gives, or from YouTube for its videos.</li>
 				<li><strong>Maven Central</strong>, if you let Orbit download ffmpeg for videos.</li>
 				<li><strong>e4mc</strong>, if you host a world with it, handles that connection under its own terms.</li>
@@ -113,11 +113,11 @@
 
 			<h2 id="choices">Your choices</h2>
 			<ul>
-				<li>Turn off <em>Use Orbit Cloud</em> in Orbit's settings: Orbit then doesn't sign in and sends nothing about you. Opening <em>Content</em> still uses Orbit Cloud for its catalogue, icons and CurseForge, without signing in; the hashes of your files are part of that. The same goes before you accept this policy.</li>
+				<li>Turn off <em>Use Orbit Cloud</em> in Orbit's settings: Orbit then stops using Orbit Cloud and sends nothing to it. The same goes before you accept this policy. <em>Content</em> then only has Modrinth, and CurseForge if you enter your own key.</li>
 				<li>Remove friends, or block players, at any time in Social.</li>
 				<li>Turn off <em>Share statistics</em>: nobody else sees your statistics page.</li>
 				<li>Turn off <em>Share mod list</em>, or hide single mods with the eye in <em>Content</em>.</li>
-				<li>Friends always see what you're doing while you're connected to Orbit Cloud: to stop that, remove them as a friend or turn Orbit Cloud off.</li>
+				<li>Turn off <em>Share what you're doing</em>. Your party still sees your server, and Discord has its own setting.</li>
 				<li>To get a copy of your data, or to have it deleted, open an issue on <a href="https://github.com/ImNinnn/Orbit-Mod/issues">GitHub</a> and ask for a private way to reach us. Don't post private details there.</li>
 			</ul>
 
