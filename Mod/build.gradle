@@ -62,6 +62,8 @@ stonecutter {
 			// Render states moved packages.
 			['net\\.minecraft\\.client\\.renderer\\.state\\.level\\.(CameraRenderState|LevelRenderState)\\b', 'net.minecraft.client.renderer.state.$1',
 			 'net\\.minecraft\\.client\\.renderer\\.state\\.(CameraRenderState|LevelRenderState)\\b', 'net.minecraft.client.renderer.state.level.$1'],
+			// Chat messages moved packages.
+			['net\\.minecraft\\.client\\.multiplayer\\.chat\\.GuiMessage\\b', 'net.minecraft.client.GuiMessage', 'net\\.minecraft\\.client\\.GuiMessage\\b', 'net.minecraft.client.multiplayer.chat.GuiMessage'],
 			['net\\.minecraft\\.client\\.renderer\\.state\\.gui\\.', 'net.minecraft.client.gui.render.state.', 'net\\.minecraft\\.client\\.gui\\.render\\.state\\.', 'net.minecraft.client.renderer.state.gui.'],
 			// Fabric API took Mojang's names in 26.1.
 			['\\bScreenEvents\\.beforeExtract\\b', 'ScreenEvents.beforeRender', '\\bScreenEvents\\.beforeRender\\b', 'ScreenEvents.beforeExtract'],

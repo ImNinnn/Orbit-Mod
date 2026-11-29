@@ -8,6 +8,7 @@ import dev.orbit.cosmetic.client.gui.ui.Theme;
 import dev.orbit.cosmetic.client.mixin.MultiPlayerGameModeAccessor;
 import dev.orbit.cosmetic.client.zoom.Zoom;
 import dev.orbit.cosmetic.common.discord.DiscordCall;
+import dev.orbit.cosmetic.common.waypoint.Waypoint;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -66,7 +67,14 @@ public final class HudComponent {
 		/** A conversation with a friend or a group (see FloatingChats). */
 		CHAT(true),
 		/** Who is in the player's Discord call, and who is talking (see DiscordVoice). */
-		DISCORD(false);
+		DISCORD(false),
+		NOTES(false),
+		/** The nearest waypoints (see Waypoints). */
+		LOCATIONS(true),
+		ENTITIES(true, "all", "players"),
+		BATTERY(false),
+		/** Not placed: the game's chat in Orbit's look (see ChatStyle). */
+		CHAT_STYLE(true);
 
 		/** Needs a world (shown only in one). */
 		final boolean world;
@@ -181,6 +189,14 @@ public final class HudComponent {
 	public int dock = DOCK_NONE;
 	/** What the "looking at" component shows beyond the name (see LookDetails: armour, contents, progress, stats). */
 	public int lookParts = LookDetails.ALL;
+	/** The note's text and size; the battery shows at this percentage or less; how far entities are looked for. */
+	public String noteText = "";
+	public int noteW = 120;
+	public int noteH = 60;
+	public int batteryMost = 100;
+	public int entityRadius = 32;
+	/** How many rows the locations and entities show. */
+	public int rowsMost = 5;
 	/** What the Discord component leaves out. */
 	public int discordParts;
 	/** What the media component shows. */
@@ -200,7 +216,7 @@ public final class HudComponent {
 	public HudComponent(UUID id, Type type) {
 		this.id = id;
 		this.type = type;
-		if (type == Type.CHAT) {
+		if (type == Type.CHAT || type == Type.CHAT_STYLE) {
 			accent = dev.orbit.cosmetic.client.social.FloatingChats.DEFAULT_ACCENT;
 		}
 	}
@@ -236,6 +252,8 @@ public final class HudComponent {
 		scale = 1;
 		chatW = CHAT_W;
 		chatH = CHAT_H;
+		noteW = 120;
+		noteH = 60;
 	}
 
 	/** Its name in lists: what it shows, and whose conversation. */
@@ -263,6 +281,11 @@ public final class HudComponent {
 	/** The item amount's hotbar style: on the game's hotbar (not moved, not scaled), ammunition on each bow and crossbow. */
 	public boolean isItemCountHotbar() {
 		return type == Type.ITEM_COUNT && is("hotbar");
+	}
+
+	/** Held to its place in the game's own HUD: not moved and not scaled. */
+	public boolean isAttached() {
+		return isItemCountHotbar() || type == Type.CHAT_STYLE;
 	}
 
 	public boolean isArmorHotbar() {
@@ -340,6 +363,11 @@ public final class HudComponent {
 			case RECORDING -> dev.orbit.cosmetic.client.video.RecordKey.indicatorWidth(font, recordingTime());
 			case CHAT -> chatW;
 			case DISCORD -> discordWidth(font);
+			case NOTES -> noteW;
+			case LOCATIONS -> 120;
+			case ENTITIES -> 120;
+			case BATTERY -> Math.max(40, font.width(batteryText()) + 30);
+			case CHAT_STYLE -> sample ? 120 : chatBounds()[2];
 		};
 	}
 
@@ -367,15 +395,20 @@ public final class HudComponent {
 			case RECORDING -> dev.orbit.cosmetic.client.video.RecordKey.INDICATOR_HEIGHT;
 			case CHAT -> chatH;
 			case DISCORD -> Math.max(1, discordMembers().size()) * 16 + 2;
+			case NOTES -> noteH;
+			case LOCATIONS -> Math.max(1, locations().size()) * 12 + 4;
+			case ENTITIES -> Math.max(1, nearEntities().size()) * 17 + 3;
+			case BATTERY -> 14;
+			case CHAT_STYLE -> sample ? 60 : chatBounds()[3];
 		};
 	}
 
 	public int scaledWidth() {
-		return isItemCountHotbar() ? width() : Math.round(width() * scale);
+		return isAttached() ? width() : Math.round(width() * scale);
 	}
 
 	public int scaledHeight() {
-		return isItemCountHotbar() ? height() : Math.round(height() * scale);
+		return isAttached() ? height() : Math.round(height() * scale);
 	}
 
 	/** Where it is across (its group and docking included). */
@@ -422,6 +455,9 @@ public final class HudComponent {
 
 	/** Puts its top left corner at this place on a screen of this size (undocking it). */
 	public void place(int x, int y, int screenWidth, int screenHeight) {
+		if (type == Type.CHAT_STYLE) {
+			return;
+		}
 		legacyX = -1;
 		legacyAt = null;
 		dock = DOCK_NONE;
@@ -473,6 +509,11 @@ public final class HudComponent {
 			case ITEM_COUNT -> is("hotbar") || countItemsCarried() != 0;
 			case MEDIA -> dev.orbit.cosmetic.client.media.SystemMedia.track() != null;
 			case RECORDING -> dev.orbit.cosmetic.client.video.Recorder.get().isRecording();
+			case LOCATIONS -> !locations().isEmpty();
+			case ENTITIES -> !nearEntities().isEmpty();
+			case BATTERY -> Battery.state().percent() >= 0 && Battery.state().percent() <= batteryMost;
+			// The chat itself is drawn in its place.
+			case CHAT_STYLE -> false;
 			case DISCORD -> dev.orbit.cosmetic.client.DiscordVoice.inCall() && !discordMembers().isEmpty();
 			case CHAT -> chat != null && dev.orbit.cosmetic.client.social.FloatingChats.shows(chat);
 			case ARMOR -> !(hideEmpty || hideEmptySlots) || !armorSlots().isEmpty() && armorSlots().stream().anyMatch(slot -> {
@@ -510,7 +551,7 @@ public final class HudComponent {
 			}
 			return;
 		}
-		if (isItemCountHotbar()) {
+		if (isAttached() && !sample) {
 			scale = 1;
 		}
 		graphics.push();
@@ -668,6 +709,16 @@ public final class HudComponent {
 				}
 			}
 			case DISCORD -> drawDiscord(graphics, font);
+			case NOTES -> drawNote(graphics, font);
+			case LOCATIONS -> drawLocations(graphics, font);
+			case ENTITIES -> drawEntities(graphics, font, screenX, screenY, scale);
+			case BATTERY -> drawBattery(graphics, font);
+			case CHAT_STYLE -> {
+				// In a world the chat itself is there.
+				if (sample || Minecraft.getInstance().level == null) {
+					dev.orbit.cosmetic.client.chat.ChatStyle.drawSample(graphics, font, this, w, h);
+				}
+			}
 			case MEDIA -> drawMedia(graphics, font, screenX, screenY, scale);
 			case RECORDING -> {
 				drawFrame(graphics, 0, 0, w, h, 1);
@@ -745,6 +796,172 @@ public final class HudComponent {
 
 	private static String recordingTime() {
 		return dev.orbit.cosmetic.client.video.Recorder.get().isRecording() ? dev.orbit.cosmetic.client.video.RecordKey.time() : "0:00";
+	}
+
+	// ---------------------------------------------------------------- notes, locations, entities, battery
+
+	private static int[] chatBounds() {
+		var window = Minecraft.getInstance().getWindow();
+		return dev.orbit.cosmetic.client.chat.ChatStyle.bounds(window.getGuiScaledWidth(), window.getGuiScaledHeight());
+	}
+
+	private void drawNote(OrbitGraphics graphics, Font font) {
+		drawFrame(graphics, 0, 0, noteW, noteH, 1);
+		String text = sample ? Component.translatable("orbit_cosmetic.hud.sample.note").getString() : noteText;
+		boolean empty = text.isBlank();
+		Component shown = Component.literal(empty ? Component.translatable("orbit_cosmetic.hud.notes.empty").getString() : dev.orbit.cosmetic.client.chat.EmojiText.display(text));
+		int y = 4;
+		for (net.minecraft.util.FormattedCharSequence line : font.split(shown, noteW - 12)) {
+			if (y + 8 > noteH) {
+				break;
+			}
+			graphics.text(font, line, 7, y, empty ? Theme.FAINT : text(), false);
+			y += 10;
+		}
+	}
+
+	private static final List<Waypoint> SAMPLE_LOCATIONS = List.of(new Waypoint(new UUID(0, 1), "Home", "", 40, 64, 70, 0x3A9D4A),
+		new Waypoint(new UUID(0, 2), "Village", "", -300, 64, 120, 0xD6B21E));
+
+	private List<Waypoint> locations() {
+		List<Waypoint> shown = sample ? SAMPLE_LOCATIONS : dev.orbit.cosmetic.client.waypoint.Waypoints.shown();
+		return shown.size() > rowsMost ? shown.subList(0, rowsMost) : shown;
+	}
+
+	private void drawLocations(OrbitGraphics graphics, Font font) {
+		int w = width();
+		drawFrame(graphics, 0, 0, w, height(), 1);
+		LocalPlayer player = player();
+		List<Waypoint> locations = locations();
+		if (locations.isEmpty()) {
+			graphics.text(font, Component.translatable("orbit_cosmetic.hud.locations.empty"), 7, 4, Theme.FAINT, false);
+		}
+		int y = 3;
+		for (Waypoint waypoint : locations) {
+			dev.orbit.cosmetic.client.waypoint.Waypoints.drawDiamond(graphics, 9, y + 4, 2, waypoint.color, 0xFF);
+			double px = player == null ? 0 : player.getX();
+			double py = player == null ? 64 : player.getY();
+			double pz = player == null ? 0 : player.getZ();
+			String distance = Waypoint.distanceText(waypoint.distance(px, py, pz));
+			int dx = w - 18 - font.width(distance);
+			graphics.text(font, Theme.clip(font, Component.literal(waypoint.name), dx - 19), 15, y + 1, text(), false);
+			graphics.text(font, distance, dx, y + 1, Theme.MUTED, false);
+			// Which way, from where the player looks: ahead is up.
+			double turn = Math.toRadians(Mth.wrapDegrees(waypoint.yawFrom(px, pz) - (player == null ? 30 : player.getYRot())));
+			drawArrow(graphics, w - 9, y + 4, turn, accentColor());
+			y += 12;
+		}
+	}
+
+	/** A small arrow turned clockwise from up. */
+	private static void drawArrow(OrbitGraphics graphics, int x, int y, double turn, int color) {
+		double ux = Math.sin(turn);
+		double uy = -Math.cos(turn);
+		for (double along = -4; along <= 4; along += 0.5) {
+			// A triangle: wide at the back.
+			double half = (4 - along) / 8 * 3;
+			for (double across = -half; across <= half; across += 0.5) {
+				int px = (int) Math.round(x + ux * along - uy * across);
+				int py = (int) Math.round(y + uy * along + ux * across);
+				graphics.fill(px, py, px + 1, py + 1, color);
+			}
+		}
+	}
+
+	/** Something near: the creature (null in the example), its name and distance. */
+	private record Near(@Nullable LivingEntity entity, Component name, double distance) {
+	}
+
+	private static final List<Near> SAMPLE_NEAR = List.of(new Near(null, Component.literal("Alex"), 6), new Near(null, Component.literal("Zombie"), 14));
+	private List<Near> near = List.of();
+	private int nearTick = -1;
+
+	private List<Near> nearEntities() {
+		LocalPlayer player = player();
+		Minecraft minecraft = Minecraft.getInstance();
+		if (player == null || minecraft.level == null) {
+			return SAMPLE_NEAR;
+		}
+		// Looked for five times a second.
+		int tick = player.tickCount / 4;
+		if (tick != nearTick) {
+			nearTick = tick;
+			List<Near> found = new java.util.ArrayList<>();
+			for (Entity entity : minecraft.level.entitiesForRendering()) {
+				if (entity instanceof LivingEntity living && living != player && living.isAlive() && !living.isInvisibleTo(player)
+					&& !(living instanceof net.minecraft.world.entity.decoration.ArmorStand) && (!is("players") || living instanceof net.minecraft.world.entity.player.Player)
+					&& living.distanceTo(player) <= entityRadius) {
+					found.add(new Near(living, living.getDisplayName(), living.distanceTo(player)));
+				}
+			}
+			found.sort(java.util.Comparator.comparingDouble(Near::distance));
+			near = found.size() > rowsMost ? List.copyOf(found.subList(0, rowsMost)) : found;
+		}
+		return near;
+	}
+
+	private void drawEntities(OrbitGraphics graphics, Font font, int screenX, int screenY, float scale) {
+		int w = width();
+		drawFrame(graphics, 0, 0, w, height(), 1);
+		List<Near> found = nearEntities();
+		if (found.isEmpty()) {
+			graphics.text(font, Component.translatable("orbit_cosmetic.hud.entities.empty"), 7, 5, Theme.FAINT, false);
+		}
+		int y = 2;
+		for (Near each : found) {
+			graphics.fill(5, y, 20, y + 15, 0x40000000);
+			if (each.entity() instanceof net.minecraft.client.player.AbstractClientPlayer other) {
+				dev.orbit.cosmetic.client.social.SocialPopups.face(graphics, other.getUUID(), other.getGameProfile().name(), 7, y + 2, 11);
+			} else if (each.entity() != null) {
+				graphics.pop();
+				int x0 = screenX + Math.round(5 * scale);
+				int y0 = screenY + Math.round(y * scale);
+				HudDoll.head(graphics, each.entity(), x0, y0, x0 + Math.round(15 * scale), y0 + Math.round(15 * scale));
+				graphics.push();
+				graphics.translate(screenX, screenY);
+				graphics.scale(scale, scale);
+			} else {
+				Theme.icon(graphics, "player", 8, y + 3, Theme.MUTED);
+			}
+			String distance = Math.round(each.distance()) + " m";
+			int dx = w - 5 - font.width(distance);
+			graphics.text(font, Theme.clip(font, each.name(), dx - 27), 24, y + 4, text(), false);
+			graphics.text(font, distance, dx, y + 4, Theme.MUTED, false);
+			y += 17;
+		}
+	}
+
+	private String batteryText() {
+		int percent = sample || Battery.state().percent() < 0 ? 80 : Battery.state().percent();
+		return percent + "%";
+	}
+
+	private void drawBattery(OrbitGraphics graphics, Font font) {
+		drawFrame(graphics, 0, 0, width(), height(), 1);
+		Battery.State state = Battery.state();
+		int percent = sample || state.percent() < 0 ? 80 : state.percent();
+		int color = percent <= 20 && !state.charging() ? 0xFFFF5555 : state.charging() && !sample ? 0xFF55FF55 : accentColor();
+		graphics.outline(6, 3, 15, 8, text());
+		graphics.fill(21, 5, 22, 9, text());
+		graphics.fill(8, 5, 8 + Math.max(1, Math.round(11 * percent / 100F)), 9, color);
+		graphics.text(font, batteryText(), 26, 3, text(), false);
+	}
+
+	/** The marks of the waypoints on a compass {@code perDegree} pixels a degree wide, along {@code y}. */
+	private void drawCompassMarks(OrbitGraphics graphics, float heading, float perDegree, int w, int y) {
+		LocalPlayer player = player();
+		if (player == null) {
+			return;
+		}
+		List<Waypoint> shown = dev.orbit.cosmetic.client.waypoint.Waypoints.shown();
+		for (int i = shown.size() - 1; i >= 0; i--) {
+			Waypoint waypoint = shown.get(i);
+			float delta = Mth.wrapDegrees((float) waypoint.yawFrom(player.getX(), player.getZ()) + 180 - heading);
+			int px = Math.round(w / 2F + delta * perDegree);
+			// Out of what it shows: smaller, at that end.
+			boolean inside = px >= 4 && px <= w - 4;
+			dev.orbit.cosmetic.client.waypoint.Waypoints.drawDiamond(graphics, Clamp.clamp(px, 4, w - 4), y, inside ? 2 : 1, waypoint.color, inside ? 0xFF : 0x90);
+		}
 	}
 
 	// ---------------------------------------------------------------- Discord
@@ -1175,6 +1392,7 @@ public final class HudComponent {
 				graphics.fill(px, h - 7, px + 1, h - 3, 0x80FFFFFF);
 			}
 		}
+		drawCompassMarks(graphics, heading, perDegree, w, h - 5);
 		graphics.fill(w / 2, h - 5, w / 2 + 1, h, accentColor());
 		graphics.fill(w / 2 - 1, 0, w / 2 + 2, 1, accentColor());
 	}
@@ -1212,6 +1430,7 @@ public final class HudComponent {
 			int shown = main ? alpha : alpha * 3 / 5;
 			graphics.centeredText(font, compassLetter(degree), Math.round(px), 2, base & 0xFFFFFF | shown << 24);
 		}
+		drawCompassMarks(graphics, heading, perDegree, w, h - 3);
 		// What the camera sees, across: from the vertical field of view and the window's shape.
 		var window = Minecraft.getInstance().getWindow();
 		double aspect = window.getWidth() / (double) Math.max(1, window.getHeight());
@@ -2082,6 +2301,12 @@ public final class HudComponent {
 		json.addProperty("lookParts", lookParts);
 		json.addProperty("mediaParts", mediaParts);
 		json.addProperty("discordParts", discordParts);
+		json.addProperty("noteText", noteText);
+		json.addProperty("noteW", noteW);
+		json.addProperty("noteH", noteH);
+		json.addProperty("batteryMost", batteryMost);
+		json.addProperty("entityRadius", entityRadius);
+		json.addProperty("rowsMost", rowsMost);
 		json.addProperty("dock", dock);
 		json.addProperty("avoid", avoid);
 		if (chat != null) {
@@ -2137,6 +2362,12 @@ public final class HudComponent {
 			component.vanillaSlots = json.has("vanillaSlots") && json.get("vanillaSlots").getAsBoolean();
 			component.countItem = json.has("countItem") ? json.get("countItem").getAsString() : "minecraft:arrow";
 			component.lookParts = json.has("lookParts") ? json.get("lookParts").getAsInt() & LookDetails.ALL : LookDetails.ALL;
+			component.noteText = json.has("noteText") ? json.get("noteText").getAsString() : "";
+			component.noteW = json.has("noteW") ? Clamp.clamp(json.get("noteW").getAsInt(), 40, 400) : 120;
+			component.noteH = json.has("noteH") ? Clamp.clamp(json.get("noteH").getAsInt(), 20, 300) : 60;
+			component.batteryMost = json.has("batteryMost") ? Clamp.clamp(json.get("batteryMost").getAsInt(), 5, 100) : 100;
+			component.entityRadius = json.has("entityRadius") ? Clamp.clamp(json.get("entityRadius").getAsInt(), 4, 128) : 32;
+			component.rowsMost = json.has("rowsMost") ? Clamp.clamp(json.get("rowsMost").getAsInt(), 1, 12) : 5;
 			component.discordParts = json.has("discordParts") ? json.get("discordParts").getAsInt() & 15 : 0;
 			component.mediaParts = json.has("mediaParts") ? json.get("mediaParts").getAsInt() & MEDIA_ALL : MEDIA_ALL;
 			component.avoid = json.has("avoid") ? json.get("avoid").getAsInt() & 3 : 0;

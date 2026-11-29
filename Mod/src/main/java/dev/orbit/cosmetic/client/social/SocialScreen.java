@@ -624,7 +624,15 @@ public final class SocialScreen extends OrbitScreen {
 				spot.getValue().visible = false;
 			}
 		}
+		if (input != null) {
+			dev.orbit.cosmetic.client.chat.EmojiInput.replace(input);
+		}
 		drawWidgets(graphics, mouseX, mouseY, partialTick);
+		if (input != null && input.isFocused()) {
+			// Emojis for the name being typed.
+			graphics.layer();
+			dev.orbit.cosmetic.client.chat.EmojiInput.draw(graphics, input.getValue(), input.getX() + 2, input.getY() - 4, mouseX, mouseY);
+		}
 		drawMemberMenu(graphics, mouseX, mouseY);
 		videos.drawn();
 	}
@@ -896,6 +904,12 @@ public final class SocialScreen extends OrbitScreen {
 
 	@Override
 	public boolean mouseClicked(OrbitClick event, boolean doubleClick) {
+		var emoji = input == null ? null : dev.orbit.cosmetic.client.chat.EmojiInput.at(event.x(), event.y());
+		if (emoji != null) {
+			String typed = input.getValue();
+			input.setValue(typed.substring(0, typed.lastIndexOf(':')) + emoji.text());
+			return true;
+		}
 		MemberMenu menu = memberMenu;
 		if (menu != null) {
 			// The menu takes the click: a line does its action, anywhere else closes it.
@@ -1032,12 +1046,18 @@ public final class SocialScreen extends OrbitScreen {
 		}
 		String text = content.has("text") ? content.get("text").getAsString() : "";
 		if (!text.isBlank()) {
+			text = dev.orbit.cosmetic.client.chat.EmojiText.display(text);
+			int emojis = dev.orbit.cosmetic.common.emoji.Emojis.onlyEmojis(text);
+			// Only emojis: large, without a bubble.
+			boolean large = emojis > 0 && emojis <= 8 && font.width(text) * 2 <= bubble;
 			List<FormattedCharSequence> lines = font.split(Component.literal(text), bubble - 16);
-			int bw = 16 + lines.stream().mapToInt(font::width).max().orElse(0);
-			int bh = lines.size() * 10 + 11;
+			int bw = large ? font.width(text) * 2 + 2 : 16 + lines.stream().mapToInt(font::width).max().orElse(0);
+			int bh = large ? 20 : lines.size() * 10 + 11;
 			if (draw) {
 				int bx = mine ? x + w - 6 - bw : x + 6;
-				Theme.bubble(graphics, bx, cy, bw, bh, mine ? MINE : THEIRS, 2, mine);
+				if (!large) {
+					Theme.bubble(graphics, bx, cy, bw, bh, mine ? MINE : THEIRS, 2, mine);
+				}
 				secured(graphics, entry, bx, cy, bw, bh);
 				if (entry.edited()) {
 					// Beside the bubble, on the side away from its sender.
@@ -1046,6 +1066,14 @@ public final class SocialScreen extends OrbitScreen {
 				}
 				int ly = cy + 6;
 				for (FormattedCharSequence line : lines) {
+					if (large) {
+						graphics.push();
+						graphics.translate(bx + 1, cy);
+						graphics.scale(2, 2);
+						graphics.text(font, line, 0, 1, 0xFFFFFFFF, false);
+						graphics.pop();
+						break;
+					}
 					graphics.text(font, line, bx + 8, ly, Theme.TEXT, false);
 					ly += 10;
 				}

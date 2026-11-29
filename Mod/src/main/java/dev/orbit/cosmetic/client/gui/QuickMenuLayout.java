@@ -51,6 +51,7 @@ public final class QuickMenuLayout {
 		SCREENSHOTS("image"),
 		HUD_EDITOR("hud"),
 		PLAYERS("player"),
+		WAYPOINTS("pin"),
 		STATS("account"),
 		TOGGLE_COSMETICS("shirt"),
 		TOGGLE_HUD("hud"),
@@ -159,7 +160,7 @@ public final class QuickMenuLayout {
 				case COMMAND -> minecraft.player != null && !command().isEmpty();
 				case RECORD -> Recorder.get().isRecording() || !Recorder.get().isBusy();
 				case REPLAY -> InstantReplay.get().isRunning();
-				case PERSPECTIVE, HIDE_GUI -> minecraft.level != null;
+				case PERSPECTIVE, HIDE_GUI, WAYPOINTS -> minecraft.level != null;
 				default -> true;
 			};
 		}
@@ -196,6 +197,7 @@ public final class QuickMenuLayout {
 					case SCREENSHOTS -> new ScreenshotsScreen(null);
 					case HUD_EDITOR -> new HudEditorScreen(null);
 					case PLAYERS -> new PlayersScreen(null);
+					case WAYPOINTS -> new dev.orbit.cosmetic.client.waypoint.WaypointsScreen(null);
 					default -> new StatsScreen(null);
 				});
 				return;

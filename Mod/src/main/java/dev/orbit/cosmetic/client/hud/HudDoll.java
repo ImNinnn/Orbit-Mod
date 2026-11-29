@@ -13,6 +13,27 @@ public final class HudDoll {
 	private HudDoll() {
 	}
 
+	/** Draws a creature's head in a box: the creature larger than the box, cut off around it. */
+	static void head(OrbitGraphics graphics, LivingEntity entity, int x0, int y0, int x1, int y1) {
+		float height = Math.max(0.3F, entity.getBbHeight());
+		// As many pixels a block as make a head fill the box (large creatures have large ones).
+		float head = Math.max(0.45F, Math.min(1.6F, Math.min(entity.getBbWidth() * 1.05F, height)));
+		int size = Math.max(2, Math.round((x1 - x0) / (head + 0.15F)));
+		float up = entity.getEyeHeight() - height / 2;
+		int cx = (x0 + x1) / 2;
+		int cy = (y0 + y1) / 2 + Math.round(up * size);
+		int halfW = Math.round((entity.getBbWidth() / 2 + 0.5F) * size);
+		int halfH = Math.round((height / 2 + 0.5F) * size);
+		graphics.enableScissor(x0, y0, x1, y1);
+		try {
+			graphics.entity(entity, cx - halfW, cy - halfH, cx + halfW, cy + halfH, size, 205, 0, 0);
+		} catch (RuntimeException e) {
+			// left out
+		} finally {
+			graphics.disableScissor();
+		}
+	}
+
 	/**
 	 * Draws the entity fitted in the box: {@code body} turns it from facing the viewer (degrees), {@code head} turns
 	 * its head from its body, {@code headPitch} tilts it.

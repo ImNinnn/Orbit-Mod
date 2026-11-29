@@ -45,6 +45,11 @@ public final class ClientConfig {
 	public boolean shareModList = true;
 	/** Friends see what the player does (the server they play on, a menu...) and the game they play it in. */
 	public boolean shareActivity = true;
+	/** Emojis: names typed (":sob:") become them, and chats show them. */
+	public boolean emojis = true;
+	/** What players write in the game's chat shows over their heads. */
+	public boolean chatBubbles = true;
+	public boolean waypointsInWorld = true;
 	/** Compared mod lists as one list with who has each mod (or side by side, a column per player). */
 	public boolean modCompareCombined = false;
 	/** Cosmetics on players further away than this many blocks are not rendered. */

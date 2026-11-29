@@ -17,6 +17,7 @@
 		"CapeLayerMixin",
 		"CreateWorldScreenMixin",
 		"ChannelMixin",
+		"ChatComponentAccessor",
 		"ChatComponentMixin",
 		"ConnectScreenMixin",
 		"BrewingDataAccessor",

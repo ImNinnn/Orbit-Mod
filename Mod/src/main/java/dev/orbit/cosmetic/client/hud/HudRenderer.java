@@ -39,15 +39,40 @@ public final class HudRenderer {
 				});
 				// The media component's buttons, clicked while the chat or inventory (or another screen) is open.
 				hooks.onClick(MediaButtons::click);
+				// A note is written on with a click on it while the chat is open.
+				hooks.onClick((x, y) -> {
+					HudComponent note = screen instanceof net.minecraft.client.gui.screens.ChatScreen ? noteAt(x, y) : null;
+					if (note != null) {
+						Compat.setScreen(new NoteScreen(null, note));
+					}
+					return note != null;
+				});
 				// What a container held when opened: the "looking at" component shows it later (servers).
 				LookDetails.screenOpened(screen);
 				hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> LookDetails.screenDrawn(screen));
 			}
 		});
 		OrbitPlatform.onLeave(LookDetails::forget);
+		Battery.start(() -> HudLayout.components().stream().anyMatch(component -> component.type == HudComponent.Type.BATTERY && !component.hidden));
 		// What plays on the computer is read only while there is a media component.
 		dev.orbit.cosmetic.client.media.SystemMedia.start(() -> HudLayout.components().stream().anyMatch(component -> component.type == HudComponent.Type.MEDIA
 			&& !component.hidden));
+	}
+
+	private static @org.jspecify.annotations.Nullable HudComponent noteAt(double x, double y) {
+		Minecraft minecraft = Minecraft.getInstance();
+		int w = minecraft.getWindow().getGuiScaledWidth();
+		int h = minecraft.getWindow().getGuiScaledHeight();
+		if (HudLayout.allHidden()) {
+			return null;
+		}
+		for (HudComponent component : HudLayout.components()) {
+			if (component.type == HudComponent.Type.NOTES && !component.hidden && x >= component.x(w) && x < component.x(w) + component.scaledWidth() && y >= component.y(h)
+				&& y < component.y(h) + component.scaledHeight()) {
+				return component;
+			}
+		}
+		return null;
 	}
 
 	private enum Filter {

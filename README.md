@@ -84,7 +84,7 @@ sends their profile as it is to Orbit's moderators.
 ### Keys
 
 All of Orbit's keys are in Controls, under Orbit: **B** the wardrobe, **R** the emote wheel (hold), **C** zoom
-(hold), **H** Host, **J** Social, **I** Media, **Z** chat peek (hold to see the whole chat without typing).
+(hold), **H** Host, **J** Social, **I** Media, **N** Waypoints, **Z** chat peek (hold to see the whole chat without typing).
 Not bound until you bind them: the quick menu (hold, point at a square and let go; see Quick menu), the HUD components editor, the next HUD profile, showing or hiding every cosmetic, and one key per emote wheel slot (plays that slot's emote).
 
 ### HUD components
@@ -152,6 +152,13 @@ times as you like:
 * **Chat**: a conversation over the game (see Friends and messages).
 * **Media**: what plays on your computer, standard or **Big** (the cover on top). The cover, title, artist, buttons,
   progress bar and time can each be turned off. The buttons are clicked while the chat or a menu is open.
+* **Note**: something you write (click it with the chat open, or **Write** in its settings).
+* **Saved locations**: your nearest waypoints, how far they are and which way.
+* **Near entities**: creatures (or only players) around you, with their heads and how far they are; the radius and the
+  number of rows are yours. Invisible ones are left out.
+* **Battery**: a laptop's battery, from the percentage you choose down.
+* **Chat style**: the game's chat in the look of Orbit's: players' messages in bubbles (yours on the right), everything
+  else in the middle like a separator. It stays where the chat is, with its size, scale and fading.
 * **Discord call**: who is in your call and who is talking, for systems without Discord's own overlay. **Connect** asks
   Discord for permission; it needs the official Discord app. Show only who is talking, names only of who is talking,
   or hide names or profile pictures. Discord only lets an app's testers connect: **Use your own app** asks with a
@@ -168,6 +175,24 @@ Components are drawn with the HUD, under the chat: menus (the inventory too), to
 over them; only those set to show **In menus** are drawn over menus. Components that need a world show only in
 one. F1 hides them with the rest of the HUD. They are kept in
 `config/orbit_hud.json`.
+
+### Waypoints
+
+**N** opens your waypoints for this world or server: add one where you stand, rename, move, recolour, hide or remove
+them. They show in the world with how far they are (their name when you look at them), on both compasses, and in the
+**Saved locations** component. A key for a new waypoint can be bound in Controls. They are kept on your computer, in
+`config/orbit_waypoints.json`.
+
+### Chat: emojis and bubbles
+
+Type `:sob:` in the game's chat or Orbit's chats and it becomes the emoji; while you type a name, the emojis it may be
+are offered (click one). Names and emojis others write show as pictures too. A message of nothing but emojis is large
+and has no bubble. A resource pack with emojis of its own replaces Orbit's for most of them. **Emojis** in the settings
+turns all of it off.
+
+When a player near you writes in the game's chat, their message shows over their head for a few seconds (**Chat
+bubbles** in the settings). Servers write chat in many ways: a line counts as a player's when it starts with the name
+of someone on the server.
 
 ### Quick menu
 
@@ -862,6 +887,12 @@ ignores replaced models entirely. EMF is optional.
 * Other players' emotes reach you through Orbit Cloud, so they start up to about 2 seconds late.
 * Emotes cannot move the whole player (only the six body parts). During an emote, model packs such as Fresh
   Animations are paused for that player.
+
+## Credits
+
+Emoji pictures: [Twemoji](https://github.com/jdecked/twemoji), licensed under
+[CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) (made smaller, on one sheet). Emoji names:
+[gemoji](https://github.com/github/gemoji), MIT. `tools/make_emoji.py` makes Orbit's emoji font from them.
 
 ## Website
 

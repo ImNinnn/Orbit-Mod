@@ -67,7 +67,8 @@ public final class QuickMenuEditScreen extends OrbitScreen {
 		choices.add(new Choice(null, QuickMenuLayout.Action.NONE));
 		heading("orbit_cosmetic.quick.group.menus");
 		for (QuickMenuLayout.Kind kind : new QuickMenuLayout.Kind[] {QuickMenuLayout.Kind.WARDROBE, QuickMenuLayout.Kind.SOCIAL, QuickMenuLayout.Kind.HOST,
-			QuickMenuLayout.Kind.SETTINGS, QuickMenuLayout.Kind.SCREENSHOTS, QuickMenuLayout.Kind.HUD_EDITOR, QuickMenuLayout.Kind.PLAYERS, QuickMenuLayout.Kind.STATS}) {
+			QuickMenuLayout.Kind.SETTINGS, QuickMenuLayout.Kind.SCREENSHOTS, QuickMenuLayout.Kind.HUD_EDITOR, QuickMenuLayout.Kind.PLAYERS, QuickMenuLayout.Kind.WAYPOINTS,
+			QuickMenuLayout.Kind.STATS}) {
 			choices.add(new Choice(null, QuickMenuLayout.Action.of(kind)));
 		}
 		heading("orbit_cosmetic.quick.group.actions");

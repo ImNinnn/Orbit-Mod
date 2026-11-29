@@ -337,12 +337,16 @@ public final class FloatingChats {
 				Part part = parts.get(p);
 				Component text = part.text();
 				boolean grey = part.grey();
+				int emojis = grey ? 0 : dev.orbit.cosmetic.common.emoji.Emojis.onlyEmojis(text.getString());
+				// Only emojis: large, without a bubble.
+				boolean large = emojis > 0 && emojis <= 8 && font.width(text) * 2 <= bubbleMax;
 				List<FormattedCharSequence> lines = font.split(grey ? text.copy().withStyle(ChatFormatting.ITALIC) : text, bubbleMax - 8);
 				int bw = 8;
 				for (FormattedCharSequence line : lines) {
 					bw = Math.max(bw, font.width(line) + 8);
 				}
-				int bh = lines.size() * 9 + 5;
+				int bh = large ? 20 : lines.size() * 9 + 5;
+				bw = large ? font.width(text) * 2 + 2 : bw;
 				int gap = p == parts.size() - 1 ? 4 : 2;
 				cy -= bh + gap;
 				height += bh + gap;
@@ -354,9 +358,17 @@ public final class FloatingChats {
 					// End-to-end encrypted: the dashed outline of the Social screen.
 					Theme.dashed(graphics, bx - 2, cy - 2, bw + 4, bh + 4, 0xFFB0B0BA);
 				}
-				Theme.bubble(graphics, bx, cy, bw, bh, grey ? THEIRS : mine ? accent : THEIRS, 1, mine);
+				if (large) {
+					graphics.push();
+					graphics.translate(bx + 1, cy);
+					graphics.scale(2, 2);
+					graphics.text(font, text, 0, 1, 0xFFFFFFFF, false);
+					graphics.pop();
+				} else {
+					Theme.bubble(graphics, bx, cy, bw, bh, grey ? THEIRS : mine ? accent : THEIRS, 1, mine);
+				}
 				int ly = cy + 3;
-				for (FormattedCharSequence line : lines) {
+				for (FormattedCharSequence line : large ? List.<FormattedCharSequence>of() : lines) {
 					graphics.text(font, line, bx + 4, ly, grey ? Theme.MUTED : textColor, false);
 					ly += 9;
 				}
@@ -470,7 +482,7 @@ public final class FloatingChats {
 		List<Part> parts = new ArrayList<>();
 		String text = content.has("text") ? content.get("text").getAsString().strip() : "";
 		if (!text.isEmpty()) {
-			parts.add(new Part(Component.literal(text), false));
+			parts.add(new Part(Component.literal(dev.orbit.cosmetic.client.chat.EmojiText.display(text)), false));
 		}
 		if (content.has("image")) {
 			parts.add(new Part(Component.translatable("orbit_cosmetic.social.sent.screenshot"), true));

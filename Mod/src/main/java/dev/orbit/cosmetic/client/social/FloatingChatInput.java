@@ -121,6 +121,7 @@ final class FloatingChatInput extends OrbitBaseScreen {
 	@Override
 	protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		// The windows first, then the text field on top of its window's message box (which may have moved).
+		dev.orbit.cosmetic.client.chat.EmojiInput.replace(box);
 		FloatingChats.draw(graphics, mouseX, mouseY);
 		place();
 		graphics.layer();

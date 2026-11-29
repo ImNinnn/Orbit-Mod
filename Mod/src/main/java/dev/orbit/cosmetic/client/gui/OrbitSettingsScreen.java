@@ -361,6 +361,9 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 				}));
 			}
 			case APPEARANCE -> {
+				rows.add(new Toggle("emojis", () -> config.emojis, v -> config.emojis = v));
+				rows.add(new Toggle("chat_bubbles", () -> config.chatBubbles, v -> config.chatBubbles = v));
+				rows.add(new Toggle("waypoints_in_world", () -> config.waypointsInWorld, v -> config.waypointsInWorld = v));
 				rows.add(new Toggle("menu_player", () -> config.menuPlayer, v -> config.menuPlayer = v));
 				rows.add(new Toggle("grid_background", () -> config.gridBackground, v -> config.gridBackground = v));
 				rows.add(new Toggle("vanilla_buttons", () -> config.vanillaButtons, v -> config.vanillaButtons = v));

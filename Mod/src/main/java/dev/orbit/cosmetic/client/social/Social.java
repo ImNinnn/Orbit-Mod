@@ -1402,6 +1402,7 @@ public final class Social {
 	public static String preview(JsonObject content) {
 		String text = content.has("text") ? content.get("text").getAsString().strip() : "";
 		if (!text.isEmpty()) {
+			text = dev.orbit.cosmetic.client.chat.EmojiText.display(text);
 			return text.length() > 80 ? text.substring(0, 80) + "…" : text;
 		}
 		if (content.has("image")) {

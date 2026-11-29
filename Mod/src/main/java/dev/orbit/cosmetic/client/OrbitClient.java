@@ -190,7 +190,11 @@ public final class OrbitClient {
 		dev.orbit.cosmetic.client.gui.servers.ServerTabs.register();
 		dev.orbit.cosmetic.client.screenshot.ScreenshotToasts.register();
 		// The components' HUD layer first: the chat windows' goes right above it.
+		// Under the components.
+		dev.orbit.cosmetic.client.waypoint.Waypoints.register();
+		dev.orbit.cosmetic.client.chat.ChatBubbles.register();
 		dev.orbit.cosmetic.client.hud.HudRenderer.register();
+		dev.orbit.cosmetic.client.chat.EmojiInput.register();
 		dev.orbit.cosmetic.client.social.PartyBanner.register();
 		dev.orbit.cosmetic.client.social.FloatingChats.register();
 		dev.orbit.cosmetic.client.social.SocialPopups.register();

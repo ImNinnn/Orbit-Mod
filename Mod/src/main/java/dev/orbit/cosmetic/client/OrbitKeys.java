@@ -28,6 +28,8 @@ public final class OrbitKeys {
 	private static KeyMapping toggleCosmetics;
 	private static KeyMapping hud;
 	private static KeyMapping hudProfile;
+	private static KeyMapping waypoints;
+	private static KeyMapping newWaypoint;
 	/** The media component's play/pause, next and previous (unset: keyboards' own media keys already work). */
 	private static KeyMapping mediaPlayPause;
 	private static KeyMapping mediaNext;
@@ -46,6 +48,8 @@ public final class OrbitKeys {
 		toggleCosmetics = key("toggle_cosmetics", InputConstants.UNKNOWN.getValue());
 		hud = key("hud", InputConstants.UNKNOWN.getValue());
 		hudProfile = key("hud_profile", InputConstants.UNKNOWN.getValue());
+		waypoints = key("waypoints", InputConstants.KEY_N);
+		newWaypoint = key("new_waypoint", InputConstants.UNKNOWN.getValue());
 		mediaPlayPause = key("media_play_pause", InputConstants.UNKNOWN.getValue());
 		mediaNext = key("media_next", InputConstants.UNKNOWN.getValue());
 		mediaPrevious = key("media_previous", InputConstants.UNKNOWN.getValue());
@@ -105,6 +109,16 @@ public final class OrbitKeys {
 				dev.orbit.cosmetic.client.hud.HudLayout.switchTo(profile);
 				Notifications.info(net.minecraft.network.chat.Component.translatable("orbit_cosmetic.notify.hud_profile", profile.name),
 					net.minecraft.network.chat.Component.empty());
+			}
+		}
+		while (waypoints.consumeClick()) {
+			if (free && minecraft.player != null) {
+				Compat.setScreen(new dev.orbit.cosmetic.client.waypoint.WaypointsScreen(null));
+			}
+		}
+		while (newWaypoint.consumeClick()) {
+			if (free && minecraft.player != null) {
+				Compat.setScreen(new dev.orbit.cosmetic.client.waypoint.WaypointEditScreen(null, dev.orbit.cosmetic.client.waypoint.Waypoints.create(), true));
 			}
 		}
 		while (screenshots.consumeClick()) {

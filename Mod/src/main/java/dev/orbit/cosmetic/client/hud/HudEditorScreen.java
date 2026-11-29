@@ -227,7 +227,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		List<LinkSpot> spots = new ArrayList<>();
 		List<HudComponent> components = new ArrayList<>();
 		for (HudComponent component : HudLayout.components()) {
-			if (visible(component) && component.dock == HudComponent.DOCK_NONE) {
+			if (visible(component) && component.dock == HudComponent.DOCK_NONE && component.type != HudComponent.Type.CHAT_STYLE) {
 				components.add(component);
 			}
 		}
@@ -405,7 +405,14 @@ public final class HudEditorScreen extends OrbitScreen {
 			int x = panel[0] + 8 + i % layout[2] * (layout[0] + 4);
 			int y = panel[1] + 22 + i / layout[2] * (layout[1] + 4);
 			Hotspot spot = addRenderableWidget(new Hotspot(type.label(), h -> {
-				if (type != HudComponent.Type.CHAT) {
+				HudComponent there = type != HudComponent.Type.CHAT_STYLE ? null
+					: HudLayout.components().stream().filter(component -> component.type == HudComponent.Type.CHAT_STYLE).findFirst().orElse(null);
+				if (there != null) {
+					// One is enough.
+					mode = Mode.EDIT;
+					select(List.of(there));
+					rebuildWidgets();
+				} else if (type != HudComponent.Type.CHAT) {
 					HudComponent added = HudLayout.add(type, width, height);
 					mode = Mode.EDIT;
 					select(List.of(added));
@@ -717,6 +724,27 @@ public final class HudEditorScreen extends OrbitScreen {
 					on -> component.lookParts = on ? component.lookParts | bit : component.lookParts & ~bit)));
 			}
 		}
+		if (component.type == HudComponent.Type.NOTES) {
+			cells.add(new Cell(List.of(new FlatButton(0, 0, wide, 18, Component.translatable("orbit_cosmetic.hud.notes.write"), "edit", FlatButton.Style.PRIMARY,
+				b -> Compat.setScreen(new NoteScreen(this, component)))), true));
+			cells.add(stepper(wide, "orbit_cosmetic.hud.chat.width", () -> component.noteW, by -> component.noteW = Clamp.clamp(component.noteW + by, 40, 400)));
+			cells.add(stepper(wide, "orbit_cosmetic.hud.chat.height", () -> component.noteH, by -> component.noteH = Clamp.clamp(component.noteH + by, 20, 300)));
+		}
+		if (component.type == HudComponent.Type.LOCATIONS) {
+			cells.add(new Cell(List.of(new FlatButton(0, 0, wide, 18, Component.translatable("orbit_cosmetic.waypoints.title"), "pin", FlatButton.Style.SECONDARY,
+				b -> Compat.setScreen(new dev.orbit.cosmetic.client.waypoint.WaypointsScreen(this)))), true));
+		}
+		if (component.type == HudComponent.Type.ENTITIES) {
+			cells.add(stepper(wide, "orbit_cosmetic.hud.entities.radius", () -> component.entityRadius,
+				by -> component.entityRadius = Clamp.clamp(component.entityRadius + Integer.signum(by) * 4, 4, 128)));
+		}
+		if (component.type == HudComponent.Type.LOCATIONS || component.type == HudComponent.Type.ENTITIES) {
+			cells.add(stepper(wide, "orbit_cosmetic.hud.rows", () -> component.rowsMost, by -> component.rowsMost = Clamp.clamp(component.rowsMost + Integer.signum(by), 1, 12)));
+		}
+		if (component.type == HudComponent.Type.BATTERY) {
+			cells.add(stepper(wide, "orbit_cosmetic.hud.battery.most", () -> component.batteryMost,
+				by -> component.batteryMost = Clamp.clamp(component.batteryMost + Integer.signum(by) * 5, 5, 100)));
+		}
 		if (component.type == HudComponent.Type.CHAT) {
 			cells.add(new Cell(List.of(toggleButton(wide, "clock", "orbit_cosmetic.hud.auto_hide", () -> component.autoHide, on -> component.autoHide = on)), true));
 			cells.add(stepper(wide, "orbit_cosmetic.hud.chat.width", () -> component.chatW,
@@ -892,19 +920,24 @@ public final class HudEditorScreen extends OrbitScreen {
 
 	private @Nullable HudComponent itemAt(double mouseX, double mouseY) {
 		List<HudComponent> items = items();
+		HudComponent under = null;
 		for (int i = items.size() - 1; i >= 0; i--) {
 			HudComponent item = items.get(i);
 			int[] b = bounds(item);
 			if (visible(item) && Theme.inside(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
-				return item;
+				if (item.type != HudComponent.Type.CHAT_STYLE) {
+					return item;
+				}
+				// The chat's style is large and cannot be moved: what lies over it goes first.
+				under = item;
 			}
 		}
-		return null;
+		return under;
 	}
 
 	/** The corner of what is picked that resizes it. */
 	private boolean onGrip(double mouseX, double mouseY) {
-		if (selection.isEmpty()) {
+		if (selection.isEmpty() || selection.stream().allMatch(HudComponent::isAttached)) {
 			return false;
 		}
 		int[] b = bounds(selection);

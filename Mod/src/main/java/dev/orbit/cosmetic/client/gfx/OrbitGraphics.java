@@ -99,6 +99,22 @@ public final class OrbitGraphics {
 		graphics.text(font, text, x, y, color, shadow);
 	}
 
+	/**
+	 * Text whose links show their hover texts under the mouse ({@code hover}: the chat screen). The colour is white where
+	 * the text has none of its own since 1.21.11 in that case, as the game's chat is.
+	 */
+	public void hoverText(Font font, FormattedCharSequence text, int x, int y, int color, boolean hover) {
+		//? if >=1.21.11 {
+		if (hover) {
+			net.minecraft.client.gui.ActiveTextCollector collector = graphics.textRenderer(GuiGraphicsExtractor.HoveredTextEffects.TOOLTIP_AND_CURSOR);
+			collector.accept(net.minecraft.client.gui.TextAlignment.LEFT, x, y, collector.defaultParameters().withPose(new org.joml.Matrix3x2f(graphics.pose()))
+				.withOpacity((color >>> 24) / 255F), text);
+			return;
+		}
+		//?}
+		graphics.text(font, text, x, y, color, false);
+	}
+
 	/** Text centred on x (with a shadow). */
 	public void centeredText(Font font, String text, int x, int y, int color) {
 		graphics.centeredText(font, text, x, y, color);
