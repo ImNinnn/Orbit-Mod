@@ -2,31 +2,29 @@
 
 **Website: [orbitcosmetics.dev](https://orbitcosmetics.dev)** · [Creator guide](https://orbitcosmetics.dev/guide.html)
 
-Orbit (the Orbit Mod) for Minecraft Java Edition **1.20.1 to 26.3** (Fabric, Forge 1.20.1, NeoForge 1.21.1): wear
-your own Blockbench cosmetics and play emotes that other Orbit players see on any server, chat with your friends,
-play in parties, host your worlds for them, manage your screenshots and zoom.
+**The ultimate QoL and Utility Mod** for Minecraft Java Edition **1.20.1 to 26.3** (Fabric, Forge 1.20.1, NeoForge
+1.21.1): your HUD, recordings, screenshots, mods, accounts and friends in one client-side mod, with cosmetics and
+emotes that other Orbit players see on any server.
 
-* Put cosmetics in `Orbit/Cosmetics/<name>/` and emotes in `Orbit/Emotes/<name>/`, then pick them in the Orbit menu.
-  No resource packs, no restarts, no converting.
-* Attach geometry to the head, body, arms or legs with named groups. Cosmetics follow the player's real
+* HUD components: coordinates, keystrokes, armour, inventory, arrow count, the music you play, your party and more,
+  placed and sized anywhere on the screen. **Looking at** tells what is in front of you.
+* Videos: hold **F2** for three seconds to record the game (picture and game sound), press it once to stop; watch,
+  trim, crop, rotate, rename and favorite them in the game, and send them to friends (20 MB at most).
+* Screenshots: F2 shows a preview to edit, favorite, copy or send the picture; a library to browse them, and an
+  editor to draw on, crop, rotate and rename them.
+* Content: find, install and update mods, resource packs, shaders and datapacks in the game (Modrinth, CurseForge and
+  the Gravity Studios catalogue), and change the settings of any mod.
+* Accounts: switch between Microsoft and offline accounts without restarting the game.
+* Friends: friend requests (or import your Minecraft friends), group chats, and private chats with optional
+  end-to-end encryption, with pictures, videos, cosmetics and world invites.
+* Parties: go to a server or world together and see each other's health and gear; compare your mods first.
+* Hosting: put a singleplayer world online for your friends in two clicks (with the optional e4mc mod).
+* Zoom: hold **C**, scroll to zoom more or less.
+* Cosmetics: wear your own Blockbench models, animated, with physics and particles. They follow the player's real
   animated body, including custom player models from Entity Model Features packs such as Fresh Animations.
-* Animated cosmetics: assign each animation to idle, walk, sprint, jump, fall, sneak, crouch, swim, fly,
-  random or "always", with loop mode, speed, priority and interruption, plus movement physics.
 * Emotes: Blockbench animations of the player's body (or the whole player), played from an emote wheel (hold **R**).
-* Particles: any group can emit particles that live in the world, set up in game; scale it to make fewer.
 * Orbit Cloud: every Orbit player on the same server sees your cosmetics and emotes. Servers need nothing
   installed, and players without the mod join and play normally.
-* Friends: friend requests (or import your Minecraft friends), blocking, and end-to-end encrypted messages with
-  screenshots, cosmetics and world invites.
-* Hosting: put a singleplayer world online for your friends in two clicks (with the optional e4mc mod).
-* Screenshots: F2 shows a preview to edit, favorite, copy or send the picture; a manager to browse them, and an
-  editor to draw on, crop, rotate and rename them.
-* Videos: hold F2 for three seconds to record the game (picture and game sound), press it once to stop; watch, trim,
-  crop, rotate, rename and favorite them in the game, and send them to friends (20 MB at most). Encoding needs
-  ffmpeg: the installed one is used, or Orbit offers to download it.
-* Zoom: hold **C**, scroll to zoom more or less.
-* HUD components: FPS, coordinates, rotation, keystrokes, CPS and mouse, a paperdoll, the inventory, a compass
-  ribbon and chat windows, placed and sized anywhere on the screen.
 
 | Minecraft | Loader | File |
 |---|---|---|
@@ -52,9 +50,414 @@ Orbit is client-only: servers do not need it.
 
 ## For players
 
+### Orbit's buttons
+
+The title and pause screens show your player on one side of Minecraft's buttons, with **Wardrobe** (the Orbit
+menu) and **Players** (pause screen) under its feet, and Orbit's buttons on the other side: **Host**, **Social**,
+**HUD components**, **Content**, **Screenshots**, **Account** and a square **Settings** button beside it. On the pause menu, the player, the
+buttons under it and the stack line up with Save and Quit (one row lower than on the title screen). Social shows how many unread messages and friend requests you have.
+News from the Orbit team ("Summer Cosmetics!") shows in a box under **Wardrobe** while it lasts (in the top left
+corner on small windows); a new one shows at once. In the Featured
+Catalog, the item you pick shows on the player without a selection tint.
+With Essential installed, your player moves to the left edge of the screen and Orbit's buttons to the right edge.
+When their names don't fit, the buttons turn square (their names show when you point at them); on very small
+windows they line up along the top. In the settings, **Grid background** and **Minecraft buttons** switch Orbit's
+screens to Minecraft's own menu background and button texture; small windows (Host, Statistics, dialogs) always
+sit on Minecraft's blurred background.
+
+The first time you start the game with Orbit, it asks you to accept the
+[Terms of Service](https://orbitcosmetics.dev/terms.html) and [Privacy Policy](https://orbitcosmetics.dev/privacy.html).
+Until you do, Orbit does not sign in to Orbit Cloud (it asks again on the next start, or from Social). Opening
+**Content** still uses its catalogue, icons and CurseForge search, without signing in.
+
+**Statistics** shows your page: your pronouns and description, the outfit you chose (on your player, at the
+right; set them with **Edit**, with the page's colour), friends, time played (in worlds and on servers, counted by Orbit), your
+screenshots, cosmetics, emotes and body parts, and since when you use Orbit Cloud, on a background in the colour
+you pick. Your friends can see it (click a friend's name in the Friends tab, the button in a conversation, or
+Statistics in a server's Players menu) unless you turn off **Share statistics** in the settings, which hides it from them. Your page, time
+played and screenshots taken are kept by Orbit Cloud for your account, so they are the same on every computer.
+
+The featured items you claimed and your outfits follow your account too: on another computer, Orbit brings them back
+when it starts (claimed items from the catalog, outfit cosmetics from Orbit Cloud's copies). A cosmetic or skin
+that is on neither that computer nor Orbit Cloud shows as missing on its outfit (a red ✕; point at it to see what). The Players menu also has **Add friend** and **Block**. A friend's page has **Report**, which
+sends their profile as it is to Orbit's moderators.
+
+### Keys
+
+All of Orbit's keys are in Controls, under Orbit: **B** the wardrobe, **R** the emote wheel (hold), **C** zoom
+(hold), **H** Host, **J** Social, **I** Screenshots, **Z** chat peek (hold to see the whole chat without typing).
+Not bound until you bind them: the quick menu (hold, point at a square and let go; see Quick menu), the HUD components editor, the next HUD profile, showing or hiding every cosmetic, and one key per emote wheel slot (plays that slot's emote).
+
+### HUD components
+
+**HUD components** (under Social, in the settings, in the quick menu, or with its key) shows every component and
+chat window on the screen: drag one to move it (it snaps to the screen's edges and middle and lines up with the
+others), drag its bottom right corner to resize it, and click it for its settings. Shift-click adds to what is
+picked, and dragging over empty space picks everything in a rectangle: what is picked moves, resizes and is removed
+together, and its shared settings change for all of it at once. Between two components next to each other, the
+**link** button links them: linked components act as one (moved, resized and removed together) and stay edge to
+edge when one gets longer; a click picks the whole group, a second click one member's own settings, and the link
+button again unlinks them. A component's settings are **Style** (for the components
+that have several), **In menus** (also show it over every menu, not only in game), **Background**, **Shown** (a
+hidden component stays in the layout, dimmed in the editor), **Pinned** (see profiles below), **Make room**
+(it moves down out of the way of the status effect icons and/or the boss bars while they show), the text colour
+and the **accent colour** (the bar on the left, labels, pressed keys and the compass marker: Orbit red, any colour
+or a hex code), **Reset size** and **Remove** (or Delete). The arrow keys move the one picked by a pixel (ten with
+Shift). A component whose text gets longer grows away from the nearest side of the screen (to the left on the
+right side, both ways in the middle). **Add component** shows a card with a live preview of each, to add as many
+times as you like:
+
+* **FPS**.
+* **Coordinates** (X, Y, Z) and **Rotation** (yaw, pitch and the direction you face): stacked, or on one line.
+* **Keystrokes**: *Movement* shows W, A, S, D (with your own keys' names), the space bar, Sneak and Sprint, lit
+  while pressed; *All keys* shows every key and mouse button you hold (side buttons too), in the order you pressed them, fading out
+  when you let go (only while playing: nothing you type in the chat or a text field shows).
+* **CPS & mouse**: clicks a second on each mouse button and a dot that follows the mouse and settles back in the
+  middle, or only one of them. It is as wide as Keystrokes, to go under it.
+* **Paperdoll**: your player, turned to the angle you type (or 15 degrees at a time with the arrows), following your body: it swings a little as
+  you turn, and its head looks where you look.
+* **Inventory**: the 27 slots above the hotbar, or one of their rows.
+* **Compass**: a ribbon of directions with the way you look in the middle, or *Long*: as wide as the screen, only
+  the directions (the main ones in the accent colour) fading out at its ends, over a thin line as wide as what you
+  see (zooming in shortens it).
+* **Armour**: *Full* lists your four pieces with their durability, how much is left in percent, or their names
+  (**Shows**; a piece with a quarter or less left is in the accent colour); *Hotbar* shows them in a small
+  hotbar like Minecraft's, with durability bars. Dragged near the hotbar, it docks opposite the off hand slot or
+  beside it (moving out of the way when the off hand holds something). **Empty slots: hide** shows only the
+  pieces you wear, and **Hide if empty** hides it when you wear none.
+* **Held item**: the item in your main hand or off hand, like full Armour (its count when it has no durability);
+  **Hide if empty** hides it while that hand is empty. **Vanilla slots** (here and on full Armour) puts the items
+  in the game's own hotbar slots, the off hand in its own.
+* **Time**: the world's day and time of day, or the real time.
+* **Looking at**: the block or entity under your crosshair, like the Jade mod, on two lines: its icon, name (an
+  entity's health beside it) and the mod it is from; for a block, the weakest tool that makes it drop (a diamond pickaxe for ancient debris) with a tick when
+  the item in your hand is enough and a cross when it is not, and a bar of how far you are in breaking it.
+* **Last hit**: the last entity you hit, with its model, name and health, for 15 seconds after the hit.
+* **Party**: your party's other members, with their heads, names (as the server shows them in its player list,
+  ranks and colours included), health and hunger bars, and the server they play on when it is not yours (or
+  *Compact*: heads and bars). *Vanilla* draws their hearts and shanks exactly as the game draws yours: poisoned,
+  withered, frozen and hardcore hearts, absorption hearts, more rows closer together with health boost, blinking
+  on loss and gain, shaking when low, the regeneration wave, hungry shanks with the hunger effect and jittering with
+  no saturation left, and their mount's hearts while they ride. The other styles colour the bars by the same states
+  (absorption in gold) and flash them when a member loses health or hunger; creative and spectator players show
+  their game mode. Beside a member on the same network but another of its servers (another lobby or game), the top
+  of their sidebar shows, which often names it. A mark on a head says when a member is dead (red cross), away from the game or in its menus
+  (grey), or on another server (yellow); players of the same network (alpha.hypixel.net and mc.hypixel.net) count
+  as on the same server. With [AppleSkin](https://modrinth.com/mod/appleskin) installed, their saturation shows on
+  their hunger as AppleSkin shows yours, and their exhaustion under it (known in singleplayer, or on servers with
+  AppleSkin when they have it too). Toggles choose what it shows of each member: health, hunger, experience,
+  the armor bar, air, and their armor, held and offhand items (in a row; in the game's hotbar slots in *Vanilla*).
+  With **Durability**, the items go one per row (off hand, main hand, armor) with their durability, as the armor
+  component shows it. Invisible members' names are
+  faded, and spectators' faded and in italics. It shows while you are in a party.
+* **Chat window**: pops a conversation out as a floating chat window (see Friends and messages). Windows are
+  placed, resized and lined up here like the components, with their own settings: **Auto-hide** (hide 30 seconds
+  after the last message while playing, or stay), the accent colour (your messages and the bar on the left) and
+  **Close**. They come back where they were the next time you start the game.
+
+**Profiles** (in the editor's toolbar) are sets of components and chat windows to switch between: **New**,
+**Copy** (of the one in use), **Rename** and **Delete**. Pinned components and chat windows are in every profile.
+A quick menu square or a key (Next HUD profile, not bound until you bind it) switches profiles too.
+
+**Layers** (the grid button in the toolbar) lists the components, the one drawn on top first: click one to pick
+it, the arrows move it up or down a layer.
+
+Components are drawn with the HUD, under the chat: menus (the inventory too), toasts and Orbit's notifications go
+over them; only those set to show **In menus** are drawn over menus. Components that need a world show only in
+one. F1 hides them with the rest of the HUD. They are kept in
+`config/orbit_hud.json`.
+
+### Quick menu
+
+The quick menu (hold its key, point at a square and let go) has nine squares you choose: **Customise** under it, or
+**Quick menu** in the settings. Pick a square, then what it does: open a menu (Wardrobe, Social, Host, Settings,
+Screenshots, HUD components, Players, Statistics), show or hide cosmetics, show or hide every HUD component or one
+of them, switch HUD profile, change the camera, hide the HUD, wear one of your outfits or skins, or play an emote. **Reset** puts back
+Orbit's usual layout. It is kept in `config/orbit_quick_menu.json`.
+
+### Zoom
+
+Hold **C** (change it in Controls) to zoom in 3 times. While zooming, the mouse wheel zooms further in or out
+(from 1.25× to 60×), the camera turns smoothly like Minecraft's cinematic camera, and your hand is hidden.
+Releasing the key goes back to your normal view and camera setting.
+
+### Screenshots
+
+Taking a screenshot (F2) shows a preview in the top right corner instead of the chat message. Hover it for
+**Edit**, **Favorite** (moves the file to `screenshots/favorites`), **Copy** (to the clipboard, as an image) and
+**Send to friends**; click the picture to open it. Turn the previews off with **Screenshot previews** in the
+settings.
+
+The **Screenshots** button opens the manager: all your screenshots (or only the favorites) by day and month, in
+small or large previews, with a search. Clicking one opens it: rename it (the name box), step through them with
+the arrows, favorite, copy, send, show it in its folder or delete it. **Edit** draws on it (brush sizes, any colour
+and opacity, undo and redo with Ctrl+Z and Ctrl+Y or Ctrl+Shift+Z), crops it (drag the handles), rotates it, and saves the result as a copy
+("Copy of ..."), so the original stays as it was.
+
+Copying uses the system clipboard tools (PowerShell on Windows, `osascript` on macOS, `wl-copy` or `xclip` on
+Linux), because Minecraft runs without Java's desktop clipboard.
+
+### Recordings
+
+Hold **F2** for three seconds to start recording, and press it once to stop. The screenshot F2 takes when pressed is
+dropped when the hold becomes a recording. Orbit records the picture and the game's own sound (never other programs),
+without Orbit's popups and private chats. The settings have the frame rate, quality, resolution, length limit, a
+**World only** mode (no HUD, hand or menus), and whether the sound is recorded. Videos are saved in the game folder's
+`recordings` folder; a recording interrupted by a crash is saved the next time the game starts.
+
+Videos are in the library with your screenshots: play them, rename, favorite, or **Edit** them (trim, crop, rotate,
+mute) and save a copy or replace the original. A video of up to 20 MB can be sent in a chat; for a longer one, Orbit
+offers to compress or trim it. Orbit Cloud deletes videos over 8 MB after 7 days, and takes 200 MB a day from each
+player.
+
+Encoding and playing need [ffmpeg](https://ffmpeg.org): the installed one is used, or Orbit offers to download one
+(about 30 MB, from Maven Central, checked against its SHA-256).
+
+### Content
+
+**Content** lists your mods, resource packs, shaders and datapacks: turn them on or off, update or remove them.
+**Browse** searches Modrinth, CurseForge and the Gravity Studios catalogue, filtered to what fits your game. Orbit
+tells what your files are by asking these sources with the files' hashes. CurseForge is reached through Orbit Cloud,
+or directly with your own key in the settings. Datapacks listed there go into every new world.
+
+A mod's **Settings** opens its own settings screen; if it has none, Orbit turns its config file into one, or opens it
+in a text editor.
+
+**Comparing mods.** Before joining a world an Orbit player hosts, or with a party member, Orbit shows whose mods
+differ and downloads what you are missing. Your list is shared through Orbit Cloud with your friends, your party and
+the players joining a world you host; hide single mods with the eye, or turn **Share mod list** off in the settings.
+
+### Accounts
+
+**Account** switches between your accounts without restarting the game (outside a world). The account the game was
+started with is added by itself; add others by signing in with Microsoft (a code to enter on Microsoft's own page, so
+Orbit never sees your password), as offline names, or from other launchers. Orbit only reads a launcher's accounts
+when you choose to import them. Sign-in tokens are kept encrypted on your computer and only sent to Microsoft and
+Minecraft's services.
+
+### Friends and messages
+
+**Social** has two tabs. **Friends** lists your friends (online or when they were last online), friend requests
+you received or sent, and the players you blocked. **Add friend** sends a request by Minecraft name; **Import
+Minecraft friends** sends a request to everyone on your Minecraft friend list who uses Orbit (Minecraft 26.2 and
+26.3). When two players ask each other, they are friends right away.
+
+**Messages** are your conversations: text, screenshots (the picture button), cosmetics, emotes and body parts
+(the send button of a selected item in the Orbit menu, with an **Add** button for your friend, which puts a copy
+in their wardrobe with its settings) and world invites. Server addresses in a message (`play.example.net`,
+`host:25565`, e4mc links) become a card with the server's icon, description, player count and a **Join**
+button. On a multiplayer server, **Host** has **Invite friends to this server**.
+
+The lock in a conversation's header turns end-to-end encryption on or off for your new messages in it (off at
+first). Encrypted messages have a dashed outline: every computer you play on has its own key (in
+`Orbit/.social/<your uuid>/device.json`, never uploaded), and each message is encrypted for the computers of you
+and your friend only (X25519, HKDF-SHA256, AES-256-GCM), so Orbit Cloud stores only what it cannot read, and a
+computer added later cannot read it. Messages without encryption are sent as they are (over HTTPS) and any of
+your computers can read them. Orbit Cloud deletes a message 30 days after your friend saw it; your conversations
+are kept on your computer.
+
+New messages, friend requests and invites pop up in the bottom right corner: a message with your friend's head and
+name over the message, a world invite with the world's icon, name and how many players are on it, a friend request
+with your friend's head. Click one to open the conversation, or **Play** on an invite to join. Orbit tells you when a friend comes online (turn it off with **Friends coming online**). Messages arrive within a
+moment: from launch on, Orbit keeps a request open on Orbit Cloud that answers as soon
+as something new arrives for you (it also keeps you shown as online to your friends).
+
+Everything in Social works from the keyboard: Tab and the arrow keys move between buttons, conversations and
+cards, Enter presses them, and typing writes your message, which Enter sends (Shift+Enter starts a new line; the box grows with it). Alt+Up and Alt+Down open the
+conversation above or below, Page Up and Page Down scroll it, and Ctrl+Tab switches between Messages and Friends.
+In the Orbit menu, Ctrl+F searches, the arrow keys move between tiles (the one you are on is selected), Enter
+equips or takes off a cosmetic (or plays, wears or claims the item), and on the emote wheel Enter puts the selected
+emote in a slot and Delete empties it.
+
+Your own messages can be edited and deleted: point at one and use the pencil or the bin. An edited message shows
+*edited* next to its bubble, and Escape stops editing. A deleted message turns into a grey *this message has been
+deleted* bubble, for your friend as well. Orbit Cloud keeps the edit in place of the old message and forgets a
+deleted one's content, so every computer shows it so, also one you start playing on later.
+
+**Floating chat windows.** In a world, the pop-out button in a conversation's header turns it into a small window
+over the game. While you play, it shows on the screen and hides after 30 seconds without new messages. With the
+chat, the pause menu or the HUD components editor open, you can move it by its title bar, resize it from its bottom right corner, scroll it
+and click its message box to type (Enter sends, Escape goes back to the game). Encrypted messages have the dashed
+outline there too; screenshots, cosmetics and invites show as a grey *sent a screenshot* (and so on): open the
+conversation in Social to see them. **–** hides it until the next
+message or until you click it: over the pause menu, hidden windows show see-through, and a click on one's title bar brings it back.
+**×** closes it. A conversation with a floating window gets no popups.
+
+**Parties.** In a conversation (with a friend, or a group chat), the party button starts a party, or joins the
+one someone started there (it shows green, and you get a notification when one starts). Starting one sends an
+invitation in the chat, with **Join** while the party is on (not again when the last message already is one). You are in one party at a time, and parties have no
+leader: everyone leaves by themselves, and a member whose game has been closed for two minutes leaves too (they
+join again when they come back). Party members have a party icon beside their name (in a group, even for a party
+you are not in), conversations with a party going have the party icon in the list (green for yours) and stars
+rising behind their messages, in the conversation's colour. While you are in a party, a line at the top of every
+menu says who with ("In a party in Builders - Alex, Steve", or in grey "No one in party"); it steps aside while
+the mouse is on it. While in a
+party, your game shares your health, hunger, server and so on with the other members only (the party button's
+tooltip lists them, and the **Party** HUD component shows them).
+
+**Playing together: votes.** In a party, joining a server or opening a singleplayer world asks first: **Join
+alone**, or **With party**. With the party, the other members get a notification ("Ninnn would like to join
+Hypixel - 13s remaining") with **Join - 1/3** and **Opt out**, while you wait. Each Join counts one more; Opt out
+leaves the member out of the count. When everyone still counted has joined, or after 15 seconds, everyone who
+pressed Join goes there at the same time (members who did not answer stay where they are). A singleplayer world
+is opened and put online first (with [e4mc](https://modrinth.com/mod/e4mc); without it, only **Join alone** is
+possible), and the others join once it is online. To join a member who plays elsewhere, use **Join** in their
+menu in the group's member list, or the play button beside the party button in a friend's chat. The quick menu's
+**Warp party** starts a vote to bring the party where you are. **Shift + the social key** (J) presses the newest
+notification's button (Join, Accept...) without freeing the mouse.
+
+**Parties on Hypixel.** Hypixel has its own parties; Orbit drives them for you. Whoever started the vote that
+brought the party leads Hypixel's party: once the others are there, a popup offers them **Invite** (`/p invite`
+for each), and the others' games offer **Accept** (`/p accept`). Leaving the Orbit party leaves Hypixel's
+(`/p leave`; its leader first hands it to another member with `/p promote`, or ends it with `/p disband` when
+alone). **Warp party** is `/p warp` for its leader. Popups are clicked with a screen open (press T for the chat),
+or with Shift + J. Commands go one at a time, a little over a second apart. In Settings → Advanced, **Automatic
+server party commands** (risky, with a warning) sends the invites and accepts without a click; around each
+command Orbit sends by itself, the game ignores your actions (moving, attacking, using...) for 0.1 seconds
+before and after.
+
+**Group members.** The **⋯** beside a member in a group's member list opens what can be done with them: join
+them (a party member playing elsewhere), see their page, make them group leader or remove them from the group
+(when you lead it), add or remove them as a friend, block or unblock them.
+
+**What friends do.** Under an online friend's name, instead of "Online", is what they do, as their Discord
+status says: "Playing on mc.hypixel.net", "On the main menu", "Changing cosmetics"... In their conversation and
+in the friends list it is followed by the game they play: "Playing on mc.hypixel.net · Minecraft Fabric 1.21.10".
+
+**Social notifications** are coloured by what they are about: messages and friend requests in red, the party in
+green, a friend coming online in gold, and invitations to a world in blue; each is as wide as its text needs.
+
+**Messages from Orbit.** The Orbit team can send a message to every player (text, and a picture). It shows as a
+conversation with **Orbit**, with the Orbit icon, and pops up when it is new. You cannot answer it, and it
+disappears if the team takes it back.
+
+An Orbit Cloud ban keeps your friends and messages; it only limits sharing: no cosmetics with a feature ban, no
+cosmetics or screenshots with a complete ban. The game learns of a ban, and of its end, within seconds.
+
+**Group chats.** The **+** at the top of Social makes a group with friends you pick (up to 10 members). Its name is
+its members' names until it gets one, and its picture their heads until it gets a screenshot. In the chat, others'
+messages show their head and name; the header says how many members are online. The members button opens the member
+list on the right. The player who made the group leads it: they add friends, remove members, pass the lead on, and
+set the name, colour and picture (the pencil). Group messages are not end-to-end encrypted.
+
+Each conversation is tinted with a colour: a friend's statistics page colour, or the group's own. Colours can be
+picked from the swatches or typed as a hex code (`#3A9D4A`). The settings' top right corner has buttons for the
+website, GitHub and Discord.
+
+Blocking a player removes them from your friends; they can no longer send you requests or messages, and their
+cosmetics are hidden for you (unblock them in the Friends tab).
+
+### Hosting a world
+
+**Host** opens a world for your friends. From the title screen it lists your worlds; pick one and it opens. In a
+singleplayer world, choose the game mode for players who join and whether they may use commands, then **Start
+hosting**. Orbit uses [e4mc](https://modrinth.com/mod/e4mc), an optional free mod that puts LAN worlds online
+without opening ports: install it next to Orbit. Once the world is online, its address shows (copy it) and
+**Invite friends** sends it to the friends you pick, as a card with a Join button. The host window also lists who
+is in the world and changes the difficulty. Minecraft 26.1 cannot close a world to others again: leave the world to
+stop hosting there.
+
+### Multiplayer tabs
+
+Minecraft's Multiplayer screen gets three tabs: **Favorites** (Minecraft's own server list), **Friends** (the
+worlds your friends host right now, shared through Orbit Cloud while they host) and **Recommended** (popular
+servers Orbit Cloud lists, most players first). Join with **Join Server** or a double click. On Recommended,
+**Add to Favorites** puts the selected server into Minecraft's list (the Favorites tab); a star marks the ones
+already there.
+
+### Players menu and reports
+
+The pause screen's player button lists the Orbit players on the server. **Hide** stops showing a player's
+cosmetics (on your screen only, remembered); **Report** sends the player and what they wear to the Orbit Cloud
+moderators.
+
+### Discord
+
+While Discord runs on your computer, your Discord profile shows "Orbit Mod - 26.3" and what you're doing: playing
+on a server (its address), in singleplayer, hosting a world, in the main menu, chatting to friends, changing
+cosmetics or settings, or looking at screenshots. Under it is the game you play: "Minecraft Fabric 1.21.10". Turn it
+off with **Discord status** in the settings.
+
+### Orbit Cloud
+
+Orbit connects to Orbit Cloud when the game starts and stays connected while it runs (for friends, messages and
+statistics), signing in with your Minecraft account (through Mojang's session check; your access token never
+leaves the game). On every multiplayer server (and worlds opened to LAN), it also uploads the cosmetics and emote
+files you use that Orbit Cloud does not have yet, and publishes what you wear and which emote you play.
+It asks what the other players in the tab list wear every 2 seconds (every 10 seconds while none of them uses
+Orbit, and right away when the tab list changes). Downloaded files are checked against their SHA-256, cached in
+`Orbit/.cache`, and validated like your own.
+
+Leaving a server keeps the Orbit Cloud session for 10 seconds, so moving between the servers of a network
+(BungeeCord, Velocity) does not sign in again. You are told when a cosmetic you equip becomes visible to others,
+not about what you already wear when you join. If Orbit Cloud cannot be reached, you are told once; not again until
+a connection works or the game restarts.
+
+Orbit Cloud moderators can:
+
+* **Block** an item: it is deleted and the same file can never be uploaded or worn again.
+* **Feature ban** a player: they cannot upload, and only Featured Catalog items they wear are shared.
+  Players reported by 6 different players in a week get a feature ban for a week automatically.
+* **Completely ban** a player: nothing they wear is shared.
+
+Uploaded cosmetics and emotes are only a cache that lets other players download them: items nobody wore or
+downloaded for 24 hours are deleted from Orbit Cloud and uploaded again the next time someone wears them. The
+Featured Catalog is kept separately and is not affected.
+
+### Updates
+
+When Minecraft starts, Orbit asks Orbit Cloud whether a newer Orbit exists for your Minecraft version.
+If one does, a small window opens while Minecraft waits: **Update** downloads it, puts it into your mods folder,
+removes the old jar and closes Minecraft (start it again to play with the new version); **Not now**, or no
+answer within 10 seconds, lets Minecraft load as usual. Doing anything in the window (a click, dragging it, a key)
+stops the countdown: Minecraft then waits for your answer. Enter updates, Escape is Not now. The window looks like
+Orbit's menus, in Minecraft's font. Updates are signed: Orbit only installs a jar signed
+with the Orbit release key, whatever the server sends. When Orbit Cloud needs a newer version than yours (its
+data changed), it refuses to share cosmetics until you update, and says so in game. Turn the check off with
+**Check for updates** in Orbit's settings.
+
+When the update is optional (your version still works with Orbit Cloud), Minecraft loads straight away, and the
+update is offered in the game instead: a download arrow next to **Settings** in the Orbit menu, an **Update Orbit**
+row in the settings, and a prompt on the title screen (once per start; tick **Don't show this again** to stop it
+for that version). **Update** runs the same signed download in the background; the new version is used the next
+time Minecraft starts. While the game runs, Orbit Cloud tells the game as soon as a new version is out (through the
+connection that brings messages), and you get a notification. Only a required update (Orbit Cloud needs a newer version) still asks before Minecraft
+loads.
+
+Mod sites (Modrinth, CurseForge) do not allow mods that update themselves, so every Fabric build also makes a
+`-store` jar without the update check: it has no update code at all (the build checks this), and those sites
+update it instead. Without a full Java (some Linux "headless" Java packages lack the
+window libraries) the window cannot open and Minecraft just loads.
+
+### Settings
+
+The gear in the Orbit menu (also the **Configure** button of Orbit in Mod Menu's mod list, or in Forge's): what is drawn (your cosmetics, other players', first-person arms, animations,
+other players' emotes), the player on the title and pause screens, nameplate icons, Orbit Cloud, render and
+animation distances, the download cache, and, at the very bottom of Advanced, something just for fun.
+
+### Orbit's data folder
+
+What is the same for every Minecraft instance of your computer user is kept outside the instances, in a
+`gg.orbit.mod` folder (like Essential's `gg.essential.mod`): `%APPDATA%\gg.orbit.mod` on Windows,
+`~/Library/Application Support/gg.orbit.mod` on macOS, `~/.local/share/gg.orbit.mod` on Linux (a Flatpak launcher
+keeps it in its own data folder, such as `~/.var/app/<launcher>/data/gg.orbit.mod`):
+
+* `settings.json`: update checks, the terms you accepted, Discord, the joke coins.
+* `accounts.json` and `accounts.key`: your accounts, with their sign-in tokens encrypted, and the key they are
+  encrypted with. Don't share them.
+* `ffmpeg/`: ffmpeg, when Orbit downloaded it.
+* `accounts/<uuid>/`: your key for end-to-end encrypted messages (so every instance reads them), and a copy of what
+  Orbit Cloud keeps for the account: your page's colour, description, pronouns and outfit, and the players whose
+  cosmetics you hide. Orbit Cloud has the final say; changes made while it cannot be reached are sent when it can.
+* `logs/`: Orbit's own log, `latest.log` for the game running and the 9 before it compressed (`.log.gz`).
+
+The rest of the settings stay with each instance, in `config/orbit_cosmetic.json`.
+
+## Cosmetics and emotes
+
 ### The Orbit menu
 
-Open it with **B**, or with **Wardrobe** in Orbit's buttons on the title and pause screens (see below).
+Open it with **B**, or with **Wardrobe** in Orbit's buttons on the title and pause screens (see above).
 
 * **User Catalog**: only your own cosmetics and emotes (not the claimed featured ones).
 * **Featured Catalog**: cosmetics, emotes and bundles picked by the Orbit moderators. **Claim** adds them to
@@ -332,367 +735,6 @@ is always *Mobile*. Click **+** in the Emotes section for a new emote from a tem
 * **Stopping**: crouch. *Standard* emotes (the default) also stop when you move or jump; *Mobile* emotes,
   made for walking and running animations, keep playing.
 * **Settings**: select an emote and click **Settings** for its particles and its mode (*Standard* or *Mobile*).
-
-### Orbit's buttons
-
-The title and pause screens show your player on one side of Minecraft's buttons, with **Wardrobe** (the Orbit
-menu) and **Players** (pause screen) under its feet, and Orbit's buttons on the other side: **Host**, **Social**,
-**HUD components**, **Screenshots**, **Statistics** and a square **Settings** button beside it. On the pause menu, the player, the
-buttons under it and the stack line up with Save and Quit (one row lower than on the title screen). Social shows how many unread messages and friend requests you have.
-News from the Orbit team ("Summer Cosmetics!") shows in a box under **Wardrobe** while it lasts (in the top left
-corner on small windows); a new one shows at once. In the Featured
-Catalog, the item you pick shows on the player without a selection tint.
-With Essential installed, your player moves to the left edge of the screen and Orbit's buttons to the right edge.
-When their names don't fit, the buttons turn square (their names show when you point at them); on very small
-windows they line up along the top. In the settings, **Grid background** and **Minecraft buttons** switch Orbit's
-screens to Minecraft's own menu background and button texture; small windows (Host, Statistics, dialogs) always
-sit on Minecraft's blurred background.
-
-The first time you start the game with Orbit, it asks you to accept the
-[Terms of Service](https://orbitcosmetics.dev/terms.html) and [Privacy Policy](https://orbitcosmetics.dev/privacy.html).
-Until you do, Orbit does not connect to Orbit Cloud (it asks again on the next start, or from Social).
-
-**Statistics** shows your page: your pronouns and description, the outfit you chose (on your player, at the
-right; set them with **Edit**, with the page's colour), friends, time played (in worlds and on servers, counted by Orbit), your
-screenshots, cosmetics, emotes and body parts, and since when you use Orbit Cloud, on a background in the colour
-you pick. Your friends can see it (click a friend's name in the Friends tab, the button in a conversation, or
-Statistics in a server's Players menu) unless you turn off **Share statistics** in the settings, which hides it from them. Your page, time
-played and screenshots taken are kept by Orbit Cloud for your account, so they are the same on every computer.
-
-The featured items you claimed and your outfits follow your account too: on another computer, Orbit brings them back
-when it starts (claimed items from the catalog, outfit cosmetics from Orbit Cloud's copies). A cosmetic or skin
-that is on neither that computer nor Orbit Cloud shows as missing on its outfit (a red ✕; point at it to see what). The Players menu also has **Add friend** and **Block**. A friend's page has **Report**, which
-sends their profile as it is to Orbit's moderators.
-
-### Keys
-
-All of Orbit's keys are in Controls, under Orbit: **B** the wardrobe, **R** the emote wheel (hold), **C** zoom
-(hold), **H** Host, **J** Social, **I** Screenshots, **Z** chat peek (hold to see the whole chat without typing).
-Not bound until you bind them: the quick menu (hold, point at a square and let go; see Quick menu), the HUD components editor, the next HUD profile, showing or hiding every cosmetic, and one key per emote wheel slot (plays that slot's emote).
-
-### HUD components
-
-**HUD components** (under Social, in the settings, in the quick menu, or with its key) shows every component and
-chat window on the screen: drag one to move it (it snaps to the screen's edges and middle and lines up with the
-others), drag its bottom right corner to resize it, and click it for its settings. Shift-click adds to what is
-picked, and dragging over empty space picks everything in a rectangle: what is picked moves, resizes and is removed
-together, and its shared settings change for all of it at once. Between two components next to each other, the
-**link** button links them: linked components act as one (moved, resized and removed together) and stay edge to
-edge when one gets longer; a click picks the whole group, a second click one member's own settings, and the link
-button again unlinks them. A component's settings are **Style** (for the components
-that have several), **In menus** (also show it over every menu, not only in game), **Background**, **Shown** (a
-hidden component stays in the layout, dimmed in the editor), **Pinned** (see profiles below), **Make room**
-(it moves down out of the way of the status effect icons and/or the boss bars while they show), the text colour
-and the **accent colour** (the bar on the left, labels, pressed keys and the compass marker: Orbit red, any colour
-or a hex code), **Reset size** and **Remove** (or Delete). The arrow keys move the one picked by a pixel (ten with
-Shift). A component whose text gets longer grows away from the nearest side of the screen (to the left on the
-right side, both ways in the middle). **Add component** shows a card with a live preview of each, to add as many
-times as you like:
-
-* **FPS**.
-* **Coordinates** (X, Y, Z) and **Rotation** (yaw, pitch and the direction you face): stacked, or on one line.
-* **Keystrokes**: *Movement* shows W, A, S, D (with your own keys' names), the space bar, Sneak and Sprint, lit
-  while pressed; *All keys* shows every key and mouse button you hold (side buttons too), in the order you pressed them, fading out
-  when you let go (only while playing: nothing you type in the chat or a text field shows).
-* **CPS & mouse**: clicks a second on each mouse button and a dot that follows the mouse and settles back in the
-  middle, or only one of them. It is as wide as Keystrokes, to go under it.
-* **Paperdoll**: your player, turned to the angle you type (or 15 degrees at a time with the arrows), following your body: it swings a little as
-  you turn, and its head looks where you look.
-* **Inventory**: the 27 slots above the hotbar, or one of their rows.
-* **Compass**: a ribbon of directions with the way you look in the middle, or *Long*: as wide as the screen, only
-  the directions (the main ones in the accent colour) fading out at its ends, over a thin line as wide as what you
-  see (zooming in shortens it).
-* **Armour**: *Full* lists your four pieces with their durability, how much is left in percent, or their names
-  (**Shows**; a piece with a quarter or less left is in the accent colour); *Hotbar* shows them in a small
-  hotbar like Minecraft's, with durability bars. Dragged near the hotbar, it docks opposite the off hand slot or
-  beside it (moving out of the way when the off hand holds something). **Empty slots: hide** shows only the
-  pieces you wear, and **Hide if empty** hides it when you wear none.
-* **Held item**: the item in your main hand or off hand, like full Armour (its count when it has no durability);
-  **Hide if empty** hides it while that hand is empty. **Vanilla slots** (here and on full Armour) puts the items
-  in the game's own hotbar slots, the off hand in its own.
-* **Time**: the world's day and time of day, or the real time.
-* **Looking at**: the block or entity under your crosshair, like the Jade mod, on two lines: its icon, name (an
-  entity's health beside it) and the mod it is from; for a block, the weakest tool that makes it drop (a diamond pickaxe for ancient debris) with a tick when
-  the item in your hand is enough and a cross when it is not, and a bar of how far you are in breaking it.
-* **Last hit**: the last entity you hit, with its model, name and health, for 15 seconds after the hit.
-* **Party**: your party's other members, with their heads, names (as the server shows them in its player list,
-  ranks and colours included), health and hunger bars, and the server they play on when it is not yours (or
-  *Compact*: heads and bars). *Vanilla* draws their hearts and shanks exactly as the game draws yours: poisoned,
-  withered, frozen and hardcore hearts, absorption hearts, more rows closer together with health boost, blinking
-  on loss and gain, shaking when low, the regeneration wave, hungry shanks with the hunger effect and jittering with
-  no saturation left, and their mount's hearts while they ride. The other styles colour the bars by the same states
-  (absorption in gold) and flash them when a member loses health or hunger; creative and spectator players show
-  their game mode. Beside a member on the same network but another of its servers (another lobby or game), the top
-  of their sidebar shows, which often names it. A mark on a head says when a member is dead (red cross), away from the game or in its menus
-  (grey), or on another server (yellow); players of the same network (alpha.hypixel.net and mc.hypixel.net) count
-  as on the same server. With [AppleSkin](https://modrinth.com/mod/appleskin) installed, their saturation shows on
-  their hunger as AppleSkin shows yours, and their exhaustion under it (known in singleplayer, or on servers with
-  AppleSkin when they have it too). Toggles choose what it shows of each member: health, hunger, experience,
-  the armor bar, air, and their armor, held and offhand items (in a row; in the game's hotbar slots in *Vanilla*).
-  With **Durability**, the items go one per row (off hand, main hand, armor) with their durability, as the armor
-  component shows it. Invisible members' names are
-  faded, and spectators' faded and in italics. It shows while you are in a party.
-* **Chat window**: pops a conversation out as a floating chat window (see Friends and messages). Windows are
-  placed, resized and lined up here like the components, with their own settings: **Auto-hide** (hide 30 seconds
-  after the last message while playing, or stay), the accent colour (your messages and the bar on the left) and
-  **Close**. They come back where they were the next time you start the game.
-
-**Profiles** (in the editor's toolbar) are sets of components and chat windows to switch between: **New**,
-**Copy** (of the one in use), **Rename** and **Delete**. Pinned components and chat windows are in every profile.
-A quick menu square or a key (Next HUD profile, not bound until you bind it) switches profiles too.
-
-**Layers** (the grid button in the toolbar) lists the components, the one drawn on top first: click one to pick
-it, the arrows move it up or down a layer.
-
-Components are drawn with the HUD, under the chat: menus (the inventory too), toasts and Orbit's notifications go
-over them; only those set to show **In menus** are drawn over menus. Components that need a world show only in
-one. F1 hides them with the rest of the HUD. They are kept in
-`config/orbit_hud.json`.
-
-### Quick menu
-
-The quick menu (hold its key, point at a square and let go) has nine squares you choose: **Customise** under it, or
-**Quick menu** in the settings. Pick a square, then what it does: open a menu (Wardrobe, Social, Host, Settings,
-Screenshots, HUD components, Players, Statistics), show or hide cosmetics, show or hide every HUD component or one
-of them, switch HUD profile, change the camera, hide the HUD, wear one of your outfits or skins, or play an emote. **Reset** puts back
-Orbit's usual layout. It is kept in `config/orbit_quick_menu.json`.
-
-### Multiplayer tabs
-
-Minecraft's Multiplayer screen gets three tabs: **Favorites** (Minecraft's own server list), **Friends** (the
-worlds your friends host right now, shared through Orbit Cloud while they host) and **Recommended** (popular
-servers Orbit Cloud lists, most players first). Join with **Join Server** or a double click. On Recommended,
-**Add to Favorites** puts the selected server into Minecraft's list (the Favorites tab); a star marks the ones
-already there.
-
-### Discord
-
-While Discord runs on your computer, your Discord profile shows "Orbit Mod - 26.3" and what you're doing: playing
-on a server (its address), in singleplayer, hosting a world, in the main menu, chatting to friends, changing
-cosmetics or settings, or looking at screenshots. Under it is the game you play: "Minecraft Fabric 1.21.10". Turn it
-off with **Discord status** in the settings.
-
-### Zoom
-
-Hold **C** (change it in Controls) to zoom in 3 times. While zooming, the mouse wheel zooms further in or out
-(from 1.25× to 60×), the camera turns smoothly like Minecraft's cinematic camera, and your hand is hidden.
-Releasing the key goes back to your normal view and camera setting.
-
-### Screenshots
-
-Taking a screenshot (F2) shows a preview in the top right corner instead of the chat message. Hover it for
-**Edit**, **Favorite** (moves the file to `screenshots/favorites`), **Copy** (to the clipboard, as an image) and
-**Send to friends**; click the picture to open it. Turn the previews off with **Screenshot previews** in the
-settings.
-
-The **Screenshots** button opens the manager: all your screenshots (or only the favorites) by day and month, in
-small or large previews, with a search. Clicking one opens it: rename it (the name box), step through them with
-the arrows, favorite, copy, send, show it in its folder or delete it. **Edit** draws on it (brush sizes, any colour
-and opacity, undo and redo with Ctrl+Z and Ctrl+Y or Ctrl+Shift+Z), crops it (drag the handles), rotates it, and saves the result as a copy
-("Copy of ..."), so the original stays as it was.
-
-Copying uses the system clipboard tools (PowerShell on Windows, `osascript` on macOS, `wl-copy` or `xclip` on
-Linux), because Minecraft runs without Java's desktop clipboard.
-
-### Friends and messages
-
-**Social** has two tabs. **Friends** lists your friends (online or when they were last online), friend requests
-you received or sent, and the players you blocked. **Add friend** sends a request by Minecraft name; **Import
-Minecraft friends** sends a request to everyone on your Minecraft friend list who uses Orbit (Minecraft 26.2 and
-26.3). When two players ask each other, they are friends right away.
-
-**Messages** are your conversations: text, screenshots (the picture button), cosmetics, emotes and body parts
-(the send button of a selected item in the Orbit menu, with an **Add** button for your friend, which puts a copy
-in their wardrobe with its settings) and world invites. Server addresses in a message (`play.example.net`,
-`host:25565`, e4mc links) become a card with the server's icon, description, player count and a **Join**
-button. On a multiplayer server, **Host** has **Invite friends to this server**.
-
-The lock in a conversation's header turns end-to-end encryption on or off for your new messages in it (off at
-first). Encrypted messages have a dashed outline: every computer you play on has its own key (in
-`Orbit/.social/<your uuid>/device.json`, never uploaded), and each message is encrypted for the computers of you
-and your friend only (X25519, HKDF-SHA256, AES-256-GCM), so Orbit Cloud stores only what it cannot read, and a
-computer added later cannot read it. Messages without encryption are sent as they are (over HTTPS) and any of
-your computers can read them. Orbit Cloud deletes a message 30 days after your friend saw it; your conversations
-are kept on your computer.
-
-New messages, friend requests and invites pop up in the bottom right corner: a message with your friend's head and
-name over the message, a world invite with the world's icon, name and how many players are on it, a friend request
-with your friend's head. Click one to open the conversation, or **Play** on an invite to join. Orbit tells you when a friend comes online (turn it off with **Friends coming online**). Messages arrive within a
-moment: from launch on, Orbit keeps a request open on Orbit Cloud that answers as soon
-as something new arrives for you (it also keeps you shown as online to your friends).
-
-Everything in Social works from the keyboard: Tab and the arrow keys move between buttons, conversations and
-cards, Enter presses them, and typing writes your message, which Enter sends (Shift+Enter starts a new line; the box grows with it). Alt+Up and Alt+Down open the
-conversation above or below, Page Up and Page Down scroll it, and Ctrl+Tab switches between Messages and Friends.
-In the Orbit menu, Ctrl+F searches, the arrow keys move between tiles (the one you are on is selected), Enter
-equips or takes off a cosmetic (or plays, wears or claims the item), and on the emote wheel Enter puts the selected
-emote in a slot and Delete empties it.
-
-Your own messages can be edited and deleted: point at one and use the pencil or the bin. An edited message shows
-*edited* next to its bubble, and Escape stops editing. A deleted message turns into a grey *this message has been
-deleted* bubble, for your friend as well. Orbit Cloud keeps the edit in place of the old message and forgets a
-deleted one's content, so every computer shows it so, also one you start playing on later.
-
-**Floating chat windows.** In a world, the pop-out button in a conversation's header turns it into a small window
-over the game. While you play, it shows on the screen and hides after 30 seconds without new messages. With the
-chat, the pause menu or the HUD components editor open, you can move it by its title bar, resize it from its bottom right corner, scroll it
-and click its message box to type (Enter sends, Escape goes back to the game). Encrypted messages have the dashed
-outline there too; screenshots, cosmetics and invites show as a grey *sent a screenshot* (and so on): open the
-conversation in Social to see them. **–** hides it until the next
-message or until you click it: over the pause menu, hidden windows show see-through, and a click on one's title bar brings it back.
-**×** closes it. A conversation with a floating window gets no popups.
-
-**Parties.** In a conversation (with a friend, or a group chat), the party button starts a party, or joins the
-one someone started there (it shows green, and you get a notification when one starts). Starting one sends an
-invitation in the chat, with **Join** while the party is on (not again when the last message already is one). You are in one party at a time, and parties have no
-leader: everyone leaves by themselves, and a member whose game has been closed for two minutes leaves too (they
-join again when they come back). Party members have a party icon beside their name (in a group, even for a party
-you are not in), conversations with a party going have the party icon in the list (green for yours) and stars
-rising behind their messages, in the conversation's colour. While you are in a party, a line at the top of every
-menu says who with ("In a party in Builders - Alex, Steve", or in grey "No one in party"); it steps aside while
-the mouse is on it. While in a
-party, your game shares your health, hunger, server and so on with the other members only (the party button's
-tooltip lists them, and the **Party** HUD component shows them).
-
-**Playing together: votes.** In a party, joining a server or opening a singleplayer world asks first: **Join
-alone**, or **With party**. With the party, the other members get a notification ("Ninnn would like to join
-Hypixel - 13s remaining") with **Join - 1/3** and **Opt out**, while you wait. Each Join counts one more; Opt out
-leaves the member out of the count. When everyone still counted has joined, or after 15 seconds, everyone who
-pressed Join goes there at the same time (members who did not answer stay where they are). A singleplayer world
-is opened and put online first (with [e4mc](https://modrinth.com/mod/e4mc); without it, only **Join alone** is
-possible), and the others join once it is online. To join a member who plays elsewhere, use **Join** in their
-menu in the group's member list, or the play button beside the party button in a friend's chat. The quick menu's
-**Warp party** starts a vote to bring the party where you are. **Shift + the social key** (J) presses the newest
-notification's button (Join, Accept...) without freeing the mouse.
-
-**Parties on Hypixel.** Hypixel has its own parties; Orbit drives them for you. Whoever started the vote that
-brought the party leads Hypixel's party: once the others are there, a popup offers them **Invite** (`/p invite`
-for each), and the others' games offer **Accept** (`/p accept`). Leaving the Orbit party leaves Hypixel's
-(`/p leave`; its leader first hands it to another member with `/p promote`, or ends it with `/p disband` when
-alone). **Warp party** is `/p warp` for its leader. Popups are clicked with a screen open (press T for the chat),
-or with Shift + J. Commands go one at a time, a little over a second apart. In Settings → Advanced, **Automatic
-server party commands** (risky, with a warning) sends the invites and accepts without a click; around each
-command Orbit sends by itself, the game ignores your actions (moving, attacking, using...) for 0.1 seconds
-before and after.
-
-**Group members.** The **⋯** beside a member in a group's member list opens what can be done with them: join
-them (a party member playing elsewhere), see their page, make them group leader or remove them from the group
-(when you lead it), add or remove them as a friend, block or unblock them.
-
-**What friends do.** Under an online friend's name, instead of "Online", is what they do, as their Discord
-status says: "Playing on mc.hypixel.net", "On the main menu", "Changing cosmetics"... In their conversation and
-in the friends list it is followed by the game they play: "Playing on mc.hypixel.net · Minecraft Fabric 1.21.10".
-
-**Social notifications** are coloured by what they are about: messages and friend requests in red, the party in
-green, a friend coming online in gold, and invitations to a world in blue; each is as wide as its text needs.
-
-**Messages from Orbit.** The Orbit team can send a message to every player (text, and a picture). It shows as a
-conversation with **Orbit**, with the Orbit icon, and pops up when it is new. You cannot answer it, and it
-disappears if the team takes it back.
-
-An Orbit Cloud ban keeps your friends and messages; it only limits sharing: no cosmetics with a feature ban, no
-cosmetics or screenshots with a complete ban. The game learns of a ban, and of its end, within seconds.
-
-**Group chats.** The **+** at the top of Social makes a group with friends you pick (up to 10 members). Its name is
-its members' names until it gets one, and its picture their heads until it gets a screenshot. In the chat, others'
-messages show their head and name; the header says how many members are online. The members button opens the member
-list on the right. The player who made the group leads it: they add friends, remove members, pass the lead on, and
-set the name, colour and picture (the pencil). Group messages are not end-to-end encrypted.
-
-Each conversation is tinted with a colour: a friend's statistics page colour, or the group's own. Colours can be
-picked from the swatches or typed as a hex code (`#3A9D4A`). The settings' top right corner has buttons for the
-website, GitHub and Discord.
-
-Blocking a player removes them from your friends; they can no longer send you requests or messages, and their
-cosmetics are hidden for you (unblock them in the Friends tab).
-
-### Hosting a world
-
-**Host** opens a world for your friends. From the title screen it lists your worlds; pick one and it opens. In a
-singleplayer world, choose the game mode for players who join and whether they may use commands, then **Start
-hosting**. Orbit uses [e4mc](https://modrinth.com/mod/e4mc), an optional free mod that puts LAN worlds online
-without opening ports: install it next to Orbit. Once the world is online, its address shows (copy it) and
-**Invite friends** sends it to the friends you pick, as a card with a Join button. The host window also lists who
-is in the world and changes the difficulty. Minecraft 26.1 cannot close a world to others again: leave the world to
-stop hosting there.
-
-### Orbit Cloud
-
-Orbit connects to Orbit Cloud when the game starts and stays connected while it runs (for friends, messages and
-statistics), signing in with your Minecraft account (through Mojang's session check; your access token never
-leaves the game). On every multiplayer server (and worlds opened to LAN), it also uploads the cosmetics and emote
-files you use that Orbit Cloud does not have yet, and publishes what you wear and which emote you play.
-It asks what the other players in the tab list wear every 2 seconds (every 10 seconds while none of them uses
-Orbit, and right away when the tab list changes). Downloaded files are checked against their SHA-256, cached in
-`Orbit/.cache`, and validated like your own.
-
-Leaving a server keeps the Orbit Cloud session for 10 seconds, so moving between the servers of a network
-(BungeeCord, Velocity) does not sign in again. You are told when a cosmetic you equip becomes visible to others,
-not about what you already wear when you join. If Orbit Cloud cannot be reached, you are told once; not again until
-a connection works or the game restarts.
-
-Orbit Cloud moderators can:
-
-* **Block** an item: it is deleted and the same file can never be uploaded or worn again.
-* **Feature ban** a player: they cannot upload, and only Featured Catalog items they wear are shared.
-  Players reported by 6 different players in a week get a feature ban for a week automatically.
-* **Completely ban** a player: nothing they wear is shared.
-
-Uploaded cosmetics and emotes are only a cache that lets other players download them: items nobody wore or
-downloaded for 24 hours are deleted from Orbit Cloud and uploaded again the next time someone wears them. The
-Featured Catalog is kept separately and is not affected.
-
-### Players menu and reports
-
-The pause screen's player button lists the Orbit players on the server. **Hide** stops showing a player's
-cosmetics (on your screen only, remembered); **Report** sends the player and what they wear to the Orbit Cloud
-moderators.
-
-### Updates
-
-When Minecraft starts, Orbit asks Orbit Cloud whether a newer Orbit exists for your Minecraft version.
-If one does, a small window opens while Minecraft waits: **Update** downloads it, puts it into your mods folder,
-removes the old jar and closes Minecraft (start it again to play with the new version); **Not now**, or no
-answer within 10 seconds, lets Minecraft load as usual. Doing anything in the window (a click, dragging it, a key)
-stops the countdown: Minecraft then waits for your answer. Enter updates, Escape is Not now. The window looks like
-Orbit's menus, in Minecraft's font. Updates are signed: Orbit only installs a jar signed
-with the Orbit release key, whatever the server sends. When Orbit Cloud needs a newer version than yours (its
-data changed), it refuses to share cosmetics until you update, and says so in game. Turn the check off with
-**Check for updates** in Orbit's settings.
-
-When the update is optional (your version still works with Orbit Cloud), Minecraft loads straight away, and the
-update is offered in the game instead: a download arrow next to **Settings** in the Orbit menu, an **Update Orbit**
-row in the settings, and a prompt on the title screen (once per start; tick **Don't show this again** to stop it
-for that version). **Update** runs the same signed download in the background; the new version is used the next
-time Minecraft starts. While the game runs, Orbit Cloud tells the game as soon as a new version is out (through the
-connection that brings messages), and you get a notification. Only a required update (Orbit Cloud needs a newer version) still asks before Minecraft
-loads.
-
-Mod sites (Modrinth, CurseForge) do not allow mods that update themselves, so every Fabric build also makes a
-`-store` jar without the update check: it has no update code at all (the build checks this), and those sites
-update it instead. Without a full Java (some Linux "headless" Java packages lack the
-window libraries) the window cannot open and Minecraft just loads.
-
-### Settings
-
-The gear in the Orbit menu (also the **Configure** button of Orbit in Mod Menu's mod list, or in Forge's): what is drawn (your cosmetics, other players', first-person arms, animations,
-other players' emotes), the player on the title and pause screens, nameplate icons, Orbit Cloud, render and
-animation distances, the download cache, and, at the very bottom of Advanced, something just for fun.
-
-### Orbit's data folder
-
-What is the same for every Minecraft instance of your computer user is kept outside the instances, in a
-`gg.orbit.mod` folder (like Essential's `gg.essential.mod`): `%APPDATA%\gg.orbit.mod` on Windows,
-`~/Library/Application Support/gg.orbit.mod` on macOS, `~/.local/share/gg.orbit.mod` on Linux (a Flatpak launcher
-keeps it in its own data folder, such as `~/.var/app/<launcher>/data/gg.orbit.mod`):
-
-* `settings.json`: update checks, the terms you accepted, Discord, the joke coins.
-* `accounts/<uuid>/`: your key for end-to-end encrypted messages (so every instance reads them), and a copy of what
-  Orbit Cloud keeps for the account: your page's colour, description, pronouns and outfit, and the players whose
-  cosmetics you hide. Orbit Cloud has the final say; changes made while it cannot be reached are sent when it can.
-* `logs/`: Orbit's own log, `latest.log` for the game running and the 9 before it compressed (`.log.gz`).
-
-The rest of the settings stay with each instance, in `config/orbit_cosmetic.json`.
 
 ## Security
 

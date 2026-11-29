@@ -3,7 +3,7 @@
 	"id": "orbit_cosmetic",
 	"version": "${version}",
 	"name": "Orbit",
-	"description": "Wear your own Blockbench cosmetics, emotes and body parts that every Orbit player sees on any server, chat with friends (end-to-end encrypted), host your worlds for them, manage and edit your screenshots, and zoom (default key: C).",
+	"description": "The ultimate QoL and Utility Mod: HUD components, game recording, a screenshot editor, installing and updating mods and packs in game, an account switcher, friends, group chats and parties, world hosting, zoom, and cosmetics and emotes that every Orbit player sees on any server.",
 	"icon": "assets/orbit_cosmetic/icon.png",
 	"environment": "client",
 	"entrypoints": {
