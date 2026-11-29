@@ -1303,6 +1303,7 @@
 	"orbit_cosmetic.discord_call.unsupported": "This Discord app doesn't share calls (Vesktop...)",
 	"orbit_cosmetic.discord_call.asking": "Answer in Discord",
 	"orbit_cosmetic.discord_call.denied": "Discord said no: %s",
+	"orbit_cosmetic.discord_call.not_tester": "Discord doesn't let Orbit read calls with this account yet (testers only)",
 	"orbit_cosmetic.discord_call.failed": "Failed: %s",
 	"orbit_cosmetic.discord_call.connected": "Connected",
 	"orbit_cosmetic.hud.type.recording": "Recording",

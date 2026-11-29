@@ -31,6 +31,8 @@ public final class DiscordCall {
 		ASKING,
 		/** The player (or Discord) said no. */
 		DENIED,
+		/** Discord does not let Orbit ask this account (it is not among the application's testers). */
+		NOT_TESTER,
 		/** The permission could not be completed (Orbit Cloud, or the connection). */
 		FAILED,
 		CONNECTED
@@ -58,6 +60,12 @@ public final class DiscordCall {
 
 	private static final String[] CALL_EVENTS = {"VOICE_STATE_CREATE", "VOICE_STATE_UPDATE", "VOICE_STATE_DELETE", "SPEAKING_START", "SPEAKING_STOP"};
 	private static final long RETRY_MS = 15_000;
+	private static final long POLL_MS = 3_000;
+	/**
+	 * What is asked for, the least first: Discord refuses (before asking the player) what the application may not have.
+	 * "rpc" is for the application's testers only.
+	 */
+	private static final String[][] SCOPES = {{"rpc.voice.read"}, {"rpc"}, {"rpc", "rpc.voice.read"}};
 
 	private final String application;
 	private final Host host;
@@ -144,7 +152,7 @@ public final class DiscordCall {
 				return;
 			}
 			forget();
-			if (state == State.DENIED || state == State.FAILED) {
+			if (state == State.DENIED || state == State.FAILED || state == State.NOT_TESTER) {
 				// Asked again only when the player says so.
 				return;
 			}
@@ -183,6 +191,9 @@ public final class DiscordCall {
 				return;
 			} catch (Denied e) {
 				say(State.DENIED, e.getMessage());
+				return;
+			} catch (NotTester e) {
+				say(State.NOT_TESTER, e.getMessage());
 				return;
 			} catch (Failed e) {
 				say(State.FAILED, e.getMessage());
@@ -223,6 +234,12 @@ public final class DiscordCall {
 		}
 	}
 
+	private static final class NotTester extends IOException {
+		NotTester(String message) {
+			super(message);
+		}
+	}
+
 	private static final class Failed extends IOException {
 		Failed(String message) {
 			super(message);
@@ -245,13 +262,23 @@ public final class DiscordCall {
 			return;
 		}
 		say(State.ASKING, "");
-		JsonObject args = new JsonObject();
-		args.addProperty("client_id", application);
-		JsonArray scopes = new JsonArray();
-		scopes.add("rpc");
-		scopes.add("rpc.voice.read");
-		args.add("scopes", scopes);
-		JsonObject answer = ask(open, "AUTHORIZE", args);
+		JsonObject answer = null;
+		for (String[] asked : SCOPES) {
+			JsonObject args = new JsonObject();
+			args.addProperty("client_id", application);
+			JsonArray scopes = new JsonArray();
+			for (String scope : asked) {
+				scopes.add(scope);
+			}
+			args.add("scopes", scopes);
+			answer = ask(open, "AUTHORIZE", args);
+			if (!refusesScope(answer)) {
+				break;
+			}
+		}
+		if (refusesScope(answer)) {
+			throw new NotTester(message(answer));
+		}
 		if (failed(answer)) {
 			throw new Denied(message(answer));
 		}
@@ -274,6 +301,11 @@ public final class DiscordCall {
 			return false;
 		}
 		return true;
+	}
+
+	/** Not this player's no: Discord does not let the application ask. */
+	static boolean refusesScope(JsonObject answer) {
+		return failed(answer) && message(answer).contains("invalid_scope");
 	}
 
 	private static boolean failed(JsonObject answer) {
@@ -330,11 +362,30 @@ public final class DiscordCall {
 		say(State.CONNECTED, "");
 		send(open, "SUBSCRIBE", "VOICE_CHANNEL_SELECT", new JsonObject());
 		send(open, "GET_SELECTED_VOICE_CHANNEL", null, new JsonObject());
+		// Only the "rpc" permission hears of changing channels: the channel is also asked for now and then.
+		Thread poll = new Thread(() -> poll(open), "Orbit Discord call");
+		poll.setDaemon(true);
+		poll.start();
 		while (current()) {
 			JsonObject json = next(open);
 			for (Object[] command : handle(json)) {
 				send(open, (String) command[0], (String) command[1], (JsonObject) command[2]);
 			}
+		}
+	}
+
+	private void poll(DiscordPipe open) {
+		try {
+			while (wanted && pipe == open) {
+				Thread.sleep(POLL_MS);
+				if (wanted && pipe == open) {
+					send(open, "GET_SELECTED_VOICE_CHANNEL", null, new JsonObject());
+				}
+			}
+		} catch (IOException e) {
+			// the reading thread notices
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
 		}
 	}
 
@@ -388,9 +439,11 @@ public final class DiscordCall {
 				out.add(new Object[] {"SUBSCRIBE", event, channelArgs(now)});
 			}
 		}
+		if (now == null || !now.equals(channel)) {
+			talking.clear();
+		}
 		channel = now;
 		people.clear();
-		talking.clear();
 		if (data != null && data.get("voice_states") instanceof JsonArray states) {
 			for (JsonElement each : states) {
 				if (each instanceof JsonObject person) {
@@ -398,6 +451,7 @@ public final class DiscordCall {
 				}
 			}
 		}
+		talking.retainAll(people.keySet());
 		publish();
 	}
 

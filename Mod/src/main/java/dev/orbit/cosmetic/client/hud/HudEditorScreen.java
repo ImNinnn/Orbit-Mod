@@ -791,7 +791,8 @@ public final class HudEditorScreen extends OrbitScreen {
 	/** Asks Discord for the call (or lets go of it); its tooltip says how that stands. */
 	private FlatButton discordButton(int width) {
 		boolean allowed = DiscordVoice.allowed();
-		boolean again = DiscordVoice.state() == DiscordCall.State.DENIED || DiscordVoice.state() == DiscordCall.State.FAILED;
+		boolean again = DiscordVoice.state() == DiscordCall.State.DENIED || DiscordVoice.state() == DiscordCall.State.FAILED
+			|| DiscordVoice.state() == DiscordCall.State.NOT_TESTER;
 		FlatButton button = new FlatButton(0, 0, width, 18, Component.translatable(!allowed ? "orbit_cosmetic.discord_call.connect"
 			: again ? "orbit_cosmetic.discord_call.again" : "orbit_cosmetic.discord_call.disconnect"), "discord", FlatButton.Style.SECONDARY, b -> {
 				DiscordVoice.allow(!allowed || again);
