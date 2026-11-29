@@ -6,6 +6,7 @@ import dev.orbit.cosmetic.client.gfx.OrbitImage;
 import dev.orbit.cosmetic.client.gfx.OrbitTextures;
 import dev.orbit.cosmetic.client.hud.HudComponent;
 import dev.orbit.cosmetic.client.hud.HudLayout;
+import dev.orbit.cosmetic.common.discord.DiscordApp;
 import dev.orbit.cosmetic.common.discord.DiscordCall;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -38,7 +39,19 @@ import java.util.concurrent.TimeoutException;
  * application's secret.
  */
 public final class DiscordVoice {
-	private static final DiscordCall CALL = new DiscordCall(DiscordPresence.APP_ID, new DiscordCall.Host() {
+	private static final DiscordCall CALL = new DiscordCall(new DiscordCall.Host() {
+		@Override
+		public String application() {
+			DiscordApp app = ownApp();
+			return app != null ? app.id() : DiscordPresence.APP_ID;
+		}
+
+		@Override
+		public boolean publicClient() {
+			DiscordApp app = ownApp();
+			return app != null && app.publicClient();
+		}
+
 		@Override
 		public DiscordCall.@Nullable Token token() {
 			return read();
@@ -50,8 +63,9 @@ public final class DiscordVoice {
 		}
 
 		@Override
-		public DiscordCall.Token exchange(@Nullable String code, @Nullable String refresh) throws IOException {
-			return DiscordVoice.exchange(code, refresh);
+		public DiscordCall.Token exchange(@Nullable String code, @Nullable String refresh, @Nullable String verifier) throws IOException {
+			DiscordApp app = ownApp();
+			return app != null ? app.exchange(tokenUrl(), code, refresh, verifier, now()) : DiscordVoice.exchange(code, refresh);
 		}
 
 		@Override
@@ -107,6 +121,76 @@ public final class DiscordVoice {
 		CALL.want(allowed() && HudLayout.components().stream().anyMatch(component -> component.type == HudComponent.Type.DISCORD && !component.hidden));
 	}
 
+	// ---------------------------------------------------------------- the player's own application
+
+	private static @Nullable DiscordApp app;
+	private static boolean appRead;
+
+	private static Path appFile() {
+		return OrbitData.folder().resolve("discord_app.json");
+	}
+
+	/** The player's own Discord application, or null to ask with Orbit's. */
+	public static synchronized @Nullable DiscordApp ownApp() {
+		if (!appRead) {
+			appRead = true;
+			try {
+				JsonObject json = JsonParser.parseString(Files.readString(appFile(), StandardCharsets.UTF_8)).getAsJsonObject();
+				DiscordApp read = new DiscordApp(json.get("id").getAsString(), json.get("secret").getAsString());
+				app = DiscordApp.validId(read.id()) && DiscordApp.validSecret(read.secret()) ? read : null;
+			} catch (IOException | RuntimeException e) {
+				app = null;
+			}
+		}
+		return app;
+	}
+
+	/** Asks with this application from now on (null: Orbit's). The permission of the one before is forgotten. */
+	public static void useApp(@Nullable DiscordApp value) {
+		CALL.want(false);
+		synchronized (DiscordVoice.class) {
+			write(null);
+			app = value;
+			appRead = true;
+			if (value == null) {
+				try {
+					Files.deleteIfExists(appFile());
+				} catch (IOException e) {
+					OrbitClient.LOGGER.warn("Discord call: could not forget the application: {}", e.toString());
+				}
+			} else {
+				JsonObject json = new JsonObject();
+				json.addProperty("id", value.id());
+				json.addProperty("secret", value.secret());
+				writePrivate(appFile(), json);
+			}
+		}
+		// The next tick connects again.
+		OrbitData.settings().discordCall = true;
+		OrbitData.settings().save();
+	}
+
+	private static String tokenUrl() {
+		// Development runs may use a stand-in.
+		String other = dev.orbit.cosmetic.common.util.Development.property("orbit.discordTokenUrl");
+		return other != null ? other : DiscordApp.TOKEN_URL;
+	}
+
+	/** Writes a file only this computer user can read. */
+	private static void writePrivate(Path file, JsonObject json) {
+		try {
+			Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+			Files.deleteIfExists(temp);
+			if (java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+				Files.createFile(temp, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+			}
+			Files.writeString(temp, json.toString(), StandardCharsets.UTF_8);
+			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+		} catch (IOException e) {
+			OrbitClient.LOGGER.warn("Discord call: could not keep {}: {}", file.getFileName(), e.toString());
+		}
+	}
+
 	// ---------------------------------------------------------------- permission
 
 	private static Path file() {
@@ -116,6 +200,12 @@ public final class DiscordVoice {
 	private static synchronized DiscordCall.@Nullable Token read() {
 		try {
 			JsonObject json = JsonParser.parseString(Files.readString(file(), StandardCharsets.UTF_8)).getAsJsonObject();
+			DiscordApp own = ownApp();
+			String application = json.has("app") ? json.get("app").getAsString() : DiscordPresence.APP_ID;
+			if (!application.equals(own != null ? own.id() : DiscordPresence.APP_ID)) {
+				// Another application's.
+				return null;
+			}
 			return new DiscordCall.Token(json.get("access").getAsString(), json.get("refresh").getAsString(), json.get("expires").getAsLong());
 		} catch (IOException | RuntimeException e) {
 			return null;
@@ -132,15 +222,11 @@ public final class DiscordVoice {
 			json.addProperty("access", token.access());
 			json.addProperty("refresh", token.refresh());
 			json.addProperty("expires", token.expiresAt());
-			Path temp = file().resolveSibling("discord.json.tmp");
-			Files.deleteIfExists(temp);
-			if (java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-				Files.createFile(temp, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-			}
-			Files.writeString(temp, json.toString(), StandardCharsets.UTF_8);
-			Files.move(temp, file(), StandardCopyOption.REPLACE_EXISTING);
+			DiscordApp own = ownApp();
+			json.addProperty("app", own != null ? own.id() : DiscordPresence.APP_ID);
+			writePrivate(file(), json);
 		} catch (IOException e) {
-			OrbitClient.LOGGER.warn("Discord call: could not keep the permission: {}", e.toString());
+			OrbitClient.LOGGER.warn("Discord call: could not forget the permission: {}", e.toString());
 		}
 	}
 

@@ -154,7 +154,8 @@ times as you like:
   progress bar and time can each be turned off. The buttons are clicked while the chat or a menu is open.
 * **Discord call**: who is in your call and who is talking, for systems without Discord's own overlay. **Connect** asks
   Discord for permission; it needs the official Discord app. Show only who is talking, names only of who is talking,
-  or hide names or profile pictures.
+  or hide names or profile pictures. Discord only lets an app's testers connect: **Use your own app** asks with a
+  Discord app you made yourself (the screen says how); its secret is only sent to Discord.
 
 **Profiles** (in the editor's toolbar) are sets of components to switch between: **New**,
 **Copy** (of the one in use), **Rename** and **Delete**. Pinned components are in every profile.

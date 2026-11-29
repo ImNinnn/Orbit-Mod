@@ -733,6 +733,10 @@ public final class HudEditorScreen extends OrbitScreen {
 					on -> component.discordParts = on ? component.discordParts | bit : component.discordParts & ~bit)), true));
 			}
 			cells.add(new Cell(List.of(discordButton(wide)), true));
+			FlatButton own = new FlatButton(0, 0, wide, 18, Component.translatable(DiscordVoice.ownApp() != null ? "orbit_cosmetic.discord_app.change" : "orbit_cosmetic.discord_app.use"),
+				"settings", FlatButton.Style.SECONDARY, b -> Compat.setScreen(new dev.orbit.cosmetic.client.gui.DiscordAppScreen(this)));
+			own.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.discord_app.explain")));
+			cells.add(new Cell(List.of(own), true));
 		}
 		if (component.type == HudComponent.Type.MEDIA) {
 			Object[][] parts = {{"image", "art", HudComponent.MEDIA_ART}, {"text", "title", HudComponent.MEDIA_TITLE}, {"player", "artist", HudComponent.MEDIA_ARTIST},

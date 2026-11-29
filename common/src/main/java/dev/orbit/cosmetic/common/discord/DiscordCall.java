@@ -48,12 +48,18 @@ public final class DiscordCall {
 
 	/** What needs the rest of Orbit. Called on this class's thread; may block. */
 	public interface Host {
+		/** The application asked with. */
+		String application();
+
+		/** The application has no secret: the permission is asked for with a one-time proof. */
+		boolean publicClient();
+
 		@Nullable Token token();
 
 		void save(@Nullable Token token);
 
-		/** The token for a code Discord gave, or a new one for a refresh token. */
-		Token exchange(@Nullable String code, @Nullable String refresh) throws IOException;
+		/** The token for a code Discord gave (with its proof, if there was one), or a new one for a refresh token. */
+		Token exchange(@Nullable String code, @Nullable String refresh, @Nullable String verifier) throws IOException;
 
 		long now();
 	}
@@ -67,7 +73,6 @@ public final class DiscordCall {
 	 */
 	private static final String[][] SCOPES = {{"rpc.voice.read"}, {"rpc"}, {"rpc", "rpc.voice.read"}};
 
-	private final String application;
 	private final Host host;
 	private volatile boolean wanted;
 	private volatile State state = State.OFF;
@@ -82,8 +87,7 @@ public final class DiscordCall {
 	private final Set<String> talking = new LinkedHashSet<>();
 	private @Nullable String channel;
 
-	public DiscordCall(String application, Host host) {
-		this.application = application;
+	public DiscordCall(Host host) {
 		this.host = host;
 	}
 
@@ -181,7 +185,7 @@ public final class DiscordCall {
 			}
 			pipe = open;
 			try {
-				DiscordPipe.Message ready = open.handshake(application);
+				DiscordPipe.Message ready = open.handshake(host.application());
 				if (ready.op() != DiscordPipe.FRAME || standIn(ready.json())) {
 					unsupported = true;
 					continue;
@@ -252,7 +256,7 @@ public final class DiscordCall {
 		Token token = host.token();
 		if (token != null && token.expiresAt() - host.now() < 60_000) {
 			try {
-				token = host.exchange(null, token.refresh());
+				token = host.exchange(null, token.refresh(), null);
 				host.save(token);
 			} catch (IOException e) {
 				token = null;
@@ -263,9 +267,14 @@ public final class DiscordCall {
 		}
 		say(State.ASKING, "");
 		JsonObject answer = null;
+		String verifier = host.publicClient() ? DiscordApp.verifier() : null;
 		for (String[] asked : SCOPES) {
 			JsonObject args = new JsonObject();
-			args.addProperty("client_id", application);
+			args.addProperty("client_id", host.application());
+			if (verifier != null) {
+				args.addProperty("code_challenge", DiscordApp.challenge(verifier));
+				args.addProperty("code_challenge_method", "S256");
+			}
 			JsonArray scopes = new JsonArray();
 			for (String scope : asked) {
 				scopes.add(scope);
@@ -283,7 +292,7 @@ public final class DiscordCall {
 			throw new Denied(message(answer));
 		}
 		try {
-			token = host.exchange(text(answer.getAsJsonObject("data"), "code"), null);
+			token = host.exchange(text(answer.getAsJsonObject("data"), "code"), null, verifier);
 		} catch (IOException e) {
 			throw new Failed(e.getMessage());
 		}
