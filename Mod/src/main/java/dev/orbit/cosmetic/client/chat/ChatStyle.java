@@ -116,7 +116,7 @@ public final class ChatStyle {
 		}
 		Laid laid = new Laid();
 		Component content = message.content();
-		String plain = content.getString();
+		String plain = EmojiText.plain(content);
 		ChatLine line = ChatLine.parse(plain, ChatBubbles::online);
 		laid.line = line;
 		if (line == null) {
@@ -126,8 +126,14 @@ public final class ChatStyle {
 			laid.mine = line.name().equals(Minecraft.getInstance().getUser().getName());
 			laid.emojis = Emojis.onlyEmojis(plain.substring(line.textStart()));
 			// What comes before the message, with its looks: titles and the name.
-			int at = plain.indexOf(line.heading());
-			laid.heading = at < 0 ? Component.literal(line.heading()) : EmojiText.part(content, at, at + line.heading().length());
+			// Without a head in front of it: one is drawn there already.
+			String heading = line.heading();
+			int skip = 0;
+			while (skip < heading.length() && (heading.charAt(skip) == '\uFFFC' || heading.charAt(skip) == ' ')) {
+				skip++;
+			}
+			int at = plain.indexOf(heading);
+			laid.heading = at < 0 ? Component.literal(line.name()) : EmojiText.part(content, at + skip, at + heading.length());
 			laid.text = font.split(body, Math.max(40, (width - 24) * 4 / 5));
 		}
 		laid.width = laid.text.stream().mapToInt(font::width).max().orElse(0);
@@ -239,7 +245,7 @@ public final class ChatStyle {
 				SocialPopups.face(graphics, info.getProfile().id(), laid.line.name(), 6, top + 1, 8);
 			}
 			if (laid.heading != null) {
-				graphics.text(font, Theme.clip(font, laid.heading, width - 20), info == null ? 7 : 17, top + 1, 0xA3A3AD | alpha << 24, false);
+				graphics.text(font, Theme.clip(font, laid.heading, width - 20), info == null ? 7 : 17, top + 1, 0xA3A3AD | alpha << 24, true);
 			}
 			top += 11;
 		}

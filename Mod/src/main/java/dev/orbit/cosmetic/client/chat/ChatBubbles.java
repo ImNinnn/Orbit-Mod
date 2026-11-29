@@ -68,7 +68,7 @@ public final class ChatBubbles {
 		if (!OrbitClient.get().config().chatBubbles || Minecraft.getInstance().level == null) {
 			return;
 		}
-		String line = message.getString();
+		String line = EmojiText.plain(message);
 		ChatLine read = ChatLine.parse(line, ChatBubbles::online);
 		if (read == null) {
 			return;
@@ -101,7 +101,7 @@ public final class ChatBubbles {
 				continue;
 			}
 			// Over the nameplate.
-			WorldView.Spot spot = WorldView.project(player.getPosition(partialTick).add(0, player.getBbHeight() + (player == minecraft.player ? 0.35 : 0.75), 0));
+			WorldView.Spot spot = WorldView.project(player.getPosition(partialTick).add(0, player.getBbHeight() + (player == minecraft.player && !OrbitClient.get().config().showOwnNameplate ? 0.35 : 0.8), 0));
 			if (spot != null) {
 				placed.add(new Placed(spot, bubbles, distance));
 			}

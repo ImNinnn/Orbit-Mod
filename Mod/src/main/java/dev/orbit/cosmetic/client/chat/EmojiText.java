@@ -73,6 +73,16 @@ public final class EmojiText {
 		return out;
 	}
 
+	/**
+	 * A component's text as {@link #part} counts it. (Not {@code getString()}: a picture in a text, such as a player's
+	 * head, is one character where it is drawn and a whole description there.)
+	 */
+	public static String plain(Component component) {
+		StringBuilder out = new StringBuilder();
+		runs(component).forEach(run -> out.append(run.text()));
+		return out.toString();
+	}
+
 	/** The part of a component from a character on, or up to one, with its looks. */
 	public static MutableComponent part(Component component, int from, int to) {
 		MutableComponent out = Component.empty();
