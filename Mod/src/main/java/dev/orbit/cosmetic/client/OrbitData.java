@@ -57,6 +57,8 @@ public final class OrbitData {
 		/** The version of the terms of Orbit Cloud accepted, "" for none (Orbit Cloud is not used before). */
 		public String termsAccepted = "";
 		public boolean discordPresence = true;
+		/** The Discord component may ask Discord who is in the call. */
+		public boolean discordCall = false;
 		public boolean jokeCoins = false;
 		public long jokeCoinBalance = 375;
 		/** Risky: party commands on servers with their own parties (Hypixel) sent on their own, not on a click. */

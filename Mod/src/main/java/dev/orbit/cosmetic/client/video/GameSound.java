@@ -194,6 +194,9 @@ public final class GameSound {
 		playing.forEach(Mirror::join);
 	}
 
+	/** Samples kept for sounds that play again; more (instant replay runs for hours) are read again instead. */
+	private static final int MOST_SAMPLES = 400;
+
 	static void stop() {
 		active = false;
 		SAMPLES.clear();
@@ -233,6 +236,9 @@ public final class GameSound {
 	}
 
 	private static CompletableFuture<SoundMixer.Pcm> samples(SoundBuffer buffer) {
+		if (SAMPLES.size() > MOST_SAMPLES) {
+			SAMPLES.clear();
+		}
 		return SAMPLES.computeIfAbsent(buffer, key -> {
 			SoundBufferAccessor access = (SoundBufferAccessor) key;
 			ByteBuffer data = access.orbit$data();

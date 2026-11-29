@@ -387,8 +387,20 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 				rows.add(new Choice<>("record_quality", ClientConfig.RecordQuality.values(), () -> config.recordQuality, v -> config.recordQuality = v));
 				rows.add(new Choice<>("record_resolution", ClientConfig.RecordResolution.values(), () -> config.recordResolution, v -> config.recordResolution = v));
 				rows.add(new Toggle("record_sound", () -> config.recordSound, v -> config.recordSound = v));
+				rows.add(new Action("record_sources", () -> Component.translatable("orbit_cosmetic.settings.record_sources.open", config.recordSources.size()),
+					() -> Compat.setScreen(new SoundSourcesScreen(this))));
 				rows.add(new Toggle("record_hide_hud", () -> config.recordHideHud, v -> config.recordHideHud = v));
 				rows.add(new Toggle("record_indicator", () -> config.recordIndicator, v -> config.recordIndicator = v));
+				rows.add(new Heading(Component.translatable("orbit_cosmetic.settings.replay.how", net.minecraft.client.Minecraft.getInstance().options.keyScreenshot.getTranslatedKeyMessage())));
+				rows.add(new Toggle("instant_replay", () -> config.instantReplay, v -> {
+					if (v) {
+						// Asks for ffmpeg first when there is none.
+						dev.orbit.cosmetic.client.video.VideoTools.need(() -> {
+						});
+					}
+					config.instantReplay = v;
+				}));
+				rows.add(new Slider("replay_seconds", 10, 120, 5, () -> config.replaySeconds, v -> config.replaySeconds = (int) v, v -> dev.orbit.cosmetic.common.video.VideoInfo.clock((long) v * 1000)));
 				rows.add(new Slider("record_minutes", 0, 60, 1, () -> config.recordMinutes, v -> config.recordMinutes = (int) v,
 					v -> v < 1 ? Component.translatable("orbit_cosmetic.settings.record_minutes.none").getString() : (int) v + " min"));
 				rows.add(new Toggle("record_graphics_card", () -> config.recordGraphicsCard, v -> config.recordGraphicsCard = v));
@@ -406,7 +418,7 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 					if (ffmpeg == null) {
 						dev.orbit.cosmetic.client.video.VideoTools.need(() -> {
 						});
-					} else if (ffmpeg.isOwn() && !dev.orbit.cosmetic.client.video.Recorder.get().isBusy()) {
+					} else if (ffmpeg.isOwn() && !dev.orbit.cosmetic.client.video.Recorder.get().usesFfmpeg()) {
 						dev.orbit.cosmetic.client.video.VideoTools.removeOwn();
 					}
 				}));

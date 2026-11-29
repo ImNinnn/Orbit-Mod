@@ -65,6 +65,13 @@ public final class ClientConfig {
 	public RecordResolution recordResolution = RecordResolution.NATIVE;
 	/** The game's sound is recorded. */
 	public boolean recordSound = true;
+	/** How loud the game is in recordings, 0 to 2. */
+	public float recordGameVolume = 1;
+	/** Microphones and programs recorded too. */
+	public java.util.List<dev.orbit.cosmetic.common.audio.AudioSource> recordSources = new java.util.ArrayList<>();
+	/** The game is always encoded in a world, and the last seconds of it can be saved. */
+	public boolean instantReplay = false;
+	public int replaySeconds = 60;
 	/** Only the world is recorded: no HUD, hand or menus. */
 	public boolean recordHideHud = false;
 	/** A recording stops by itself after this many minutes (0: never). */
@@ -141,6 +148,11 @@ public final class ClientConfig {
 		maxCacheMegabytes = clamp(maxCacheMegabytes, 8, 4096);
 		recordFps = clamp(recordFps, 10, 144);
 		recordMinutes = clamp(recordMinutes, 0, 120);
+		replaySeconds = clamp(replaySeconds, 10, 120);
+		recordGameVolume = Math.max(0, Math.min(2, recordGameVolume));
+		recordSources = recordSources == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(recordSources);
+		recordSources.removeIf(source -> source == null || source.kind == null || source.id == null || source.name == null);
+		recordSources.forEach(source -> source.volume = Math.max(0, Math.min(2, source.volume)));
 		videoVolume = Math.max(0, Math.min(1, videoVolume));
 		if (recordQuality == null) {
 			recordQuality = RecordQuality.HIGH;

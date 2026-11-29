@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import dev.orbit.cosmetic.client.gui.ui.Theme;
 import dev.orbit.cosmetic.client.mixin.MultiPlayerGameModeAccessor;
 import dev.orbit.cosmetic.client.zoom.Zoom;
+import dev.orbit.cosmetic.common.discord.DiscordCall;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -60,8 +61,12 @@ public final class HudComponent {
 		PARTY(false, "full", "compact", "vanilla"),
 		PLAYER_NAME(true),
 		ITEM_COUNT(true, "box", "hotbar"),
-		MEDIA(false),
-		RECORDING(false);
+		MEDIA(false, "standard", "big"),
+		RECORDING(false),
+		/** A conversation with a friend or a group (see FloatingChats). */
+		CHAT(true),
+		/** Who is in the player's Discord call, and who is talking (see DiscordVoice). */
+		DISCORD(false);
 
 		/** Needs a world (shown only in one). */
 		final boolean world;
@@ -106,6 +111,21 @@ public final class HudComponent {
 	public static final int SIDE_LEFT = 1;
 	public static final int SIDE_BELOW = 2;
 	public static final int SIDE_ABOVE = 3;
+	/** The Discord component: only who is talking; names only of who is talking; no names; no pictures. */
+	public static final int DISCORD_TALKING = 1;
+	public static final int DISCORD_TALKING_NAMES = 2;
+	public static final int DISCORD_NO_NAMES = 4;
+	public static final int DISCORD_NO_FACES = 8;
+	public static final int CHAT_W = 190;
+	public static final int CHAT_H = 150;
+	/** What the media component can show. */
+	public static final int MEDIA_ART = 1;
+	public static final int MEDIA_TITLE = 2;
+	public static final int MEDIA_ARTIST = 4;
+	public static final int MEDIA_BUTTONS = 8;
+	public static final int MEDIA_BAR = 16;
+	public static final int MEDIA_TIME = 32;
+	public static final int MEDIA_ALL = 63;
 	public static final int AVOID_EFFECTS = 1;
 	public static final int AVOID_BOSS_BARS = 2;
 	public static final int DOCK_NONE = 0;
@@ -161,14 +181,47 @@ public final class HudComponent {
 	public int dock = DOCK_NONE;
 	/** What the "looking at" component shows beyond the name (see LookDetails: armour, contents, progress, stats). */
 	public int lookParts = LookDetails.ALL;
+	/** What the Discord component leaves out. */
+	public int discordParts;
+	/** What the media component shows. */
+	public int mediaParts = MEDIA_ALL;
 	/** The item amount component's item (its ID). */
 	public String countItem = "minecraft:arrow";
 	/** Whether it is a sample (the add menu's cards): sample values even in a world. */
 	private boolean sample;
+	/** The chat component's conversation, size (before its scale), and whether it hides 30 seconds after the last news. */
+	public dev.orbit.cosmetic.client.social.FloatingChats.@Nullable Window chat;
+	public int chatW = CHAT_W;
+	public int chatH = CHAT_H;
+	public boolean autoHide = true;
+	/** Where Orbit 2.3 and older had a chat window on the screen (pixels): kept until the screen's size is known. */
+	private int @Nullable [] legacyAt;
 
 	public HudComponent(UUID id, Type type) {
 		this.id = id;
 		this.type = type;
+		if (type == Type.CHAT) {
+			accent = dev.orbit.cosmetic.client.social.FloatingChats.DEFAULT_ACCENT;
+		}
+	}
+
+	/** A chat window saved by Orbit 2.3 and older, as a component. */
+	static @Nullable HudComponent fromChatWindow(JsonObject json) {
+		try {
+			HudComponent component = new HudComponent(UUID.randomUUID(), Type.CHAT);
+			component.chatW = Clamp.clamp(json.get("w").getAsInt(), dev.orbit.cosmetic.client.social.FloatingChats.MIN_W, 800);
+			component.chatH = Clamp.clamp(json.get("h").getAsInt(), dev.orbit.cosmetic.client.social.FloatingChats.MIN_H, 600);
+			component.legacyAt = new int[] {json.get("x").getAsInt(), json.get("y").getAsInt()};
+			component.autoHide = !json.has("autoHide") || json.get("autoHide").getAsBoolean();
+			if (json.has("accent")) {
+				component.accent = json.get("accent").getAsInt() & 0xFFFFFF;
+			}
+			component.chat = new dev.orbit.cosmetic.client.social.FloatingChats.Window(component, UUID.fromString(json.get("friend").getAsString()), json.get("name").getAsString(),
+				json.has("last") ? json.get("last").getAsString() : null);
+			return component;
+		} catch (RuntimeException e) {
+			return null;
+		}
 	}
 
 	/** A component to show as an example (the add menu's cards). */
@@ -176,6 +229,18 @@ public final class HudComponent {
 		HudComponent component = new HudComponent(new UUID(0, type.ordinal()), type);
 		component.sample = true;
 		return component;
+	}
+
+	/** Its size as when it was added. */
+	public void resetSize() {
+		scale = 1;
+		chatW = CHAT_W;
+		chatH = CHAT_H;
+	}
+
+	/** Its name in lists: what it shows, and whose conversation. */
+	public Component name() {
+		return chat != null ? Component.translatable("orbit_cosmetic.hud.chat.title", chat.name()) : type.label();
 	}
 
 	public String variantId() {
@@ -271,8 +336,10 @@ public final class HudComponent {
 			}
 			case PLAYER_NAME -> Math.max(40, steady(font.width(playerName()) + 12));
 			case ITEM_COUNT -> is("hotbar") ? 182 : Math.max(40, steady(font.width(countText()) + 30));
-			case MEDIA -> 170;
+			case MEDIA -> mediaWidth();
 			case RECORDING -> dev.orbit.cosmetic.client.video.RecordKey.indicatorWidth(font, recordingTime());
+			case CHAT -> chatW;
+			case DISCORD -> discordWidth(font);
 		};
 	}
 
@@ -296,8 +363,10 @@ public final class HudComponent {
 			case PARTY -> partyHeight();
 			case PLAYER_NAME -> 14;
 			case ITEM_COUNT -> is("hotbar") ? 22 : 20;
-			case MEDIA -> 44;
+			case MEDIA -> mediaHeight();
 			case RECORDING -> dev.orbit.cosmetic.client.video.RecordKey.INDICATOR_HEIGHT;
+			case CHAT -> chatH;
+			case DISCORD -> Math.max(1, discordMembers().size()) * 16 + 2;
 		};
 	}
 
@@ -321,6 +390,10 @@ public final class HudComponent {
 
 	/** Where it was put across, on its own. */
 	int ownX(int screenWidth) {
+		if (legacyAt != null && screenWidth > 0) {
+			int[] at = legacyAt;
+			place(at[0], at[1], screenWidth, Minecraft.getInstance().getWindow().getGuiScaledHeight());
+		}
 		int w = scaledWidth();
 		if (legacyX >= 0) {
 			// A position from before anchors: as it was, then held the new way.
@@ -341,12 +414,16 @@ public final class HudComponent {
 
 	/** Where it was put down, on its own. */
 	int ownY(int screenHeight) {
+		if (legacyAt != null) {
+			ownX(Minecraft.getInstance().getWindow().getGuiScaledWidth());
+		}
 		return Math.round(fy * Math.max(0, screenHeight - scaledHeight()));
 	}
 
 	/** Puts its top left corner at this place on a screen of this size (undocking it). */
 	public void place(int x, int y, int screenWidth, int screenHeight) {
 		legacyX = -1;
+		legacyAt = null;
 		dock = DOCK_NONE;
 		placeX(x, screenWidth);
 		int roomY = screenHeight - scaledHeight();
@@ -396,6 +473,8 @@ public final class HudComponent {
 			case ITEM_COUNT -> is("hotbar") || countItemsCarried() != 0;
 			case MEDIA -> dev.orbit.cosmetic.client.media.SystemMedia.track() != null;
 			case RECORDING -> dev.orbit.cosmetic.client.video.Recorder.get().isRecording();
+			case DISCORD -> dev.orbit.cosmetic.client.DiscordVoice.inCall() && !discordMembers().isEmpty();
+			case CHAT -> chat != null && dev.orbit.cosmetic.client.social.FloatingChats.shows(chat);
 			case ARMOR -> !(hideEmpty || hideEmptySlots) || !armorSlots().isEmpty() && armorSlots().stream().anyMatch(slot -> {
 				ItemStack stack = armor()[slot];
 				return stack == null || !stack.isEmpty();
@@ -422,6 +501,12 @@ public final class HudComponent {
 				HudDoll.draw(graphics, player, x + 2, y + 2, x + w - 2, y + h - 2, rotation + HudInput.sway(), head, player.getXRot());
 			} else if (preview) {
 				drawDollPlaceholder(graphics, x, y, w, h);
+			}
+			return;
+		}
+		if (type == Type.CHAT) {
+			if (chat != null) {
+				dev.orbit.cosmetic.client.social.FloatingChats.drawComponent(graphics, chat, x, y, scale);
 			}
 			return;
 		}
@@ -582,6 +667,7 @@ public final class HudComponent {
 					graphics.text(font, countText(), 25, 6, carried == 0 ? 0xFFFF5555 : text(), false);
 				}
 			}
+			case DISCORD -> drawDiscord(graphics, font);
 			case MEDIA -> drawMedia(graphics, font, screenX, screenY, scale);
 			case RECORDING -> {
 				drawFrame(graphics, 0, 0, w, h, 1);
@@ -661,10 +747,117 @@ public final class HudComponent {
 		return dev.orbit.cosmetic.client.video.Recorder.get().isRecording() ? dev.orbit.cosmetic.client.video.RecordKey.time() : "0:00";
 	}
 
-	/** The media playing: cover, title, artist, how far along, and the buttons (clicked with a screen open). */
+	// ---------------------------------------------------------------- Discord
+
+	private static final List<DiscordCall.Member> SAMPLE_CALL = List.of(new DiscordCall.Member("a", "Alex", null, false, false, true),
+		new DiscordCall.Member("b", "Steve", null, true, false, false), new DiscordCall.Member("c", "Efe", null, true, true, false));
+
+	private boolean discord(int part) {
+		return (discordParts & part) != 0;
+	}
+
+	/** Who is shown: everyone in the call, or who is talking; an example where there is no call. */
+	private List<DiscordCall.Member> discordMembers() {
+		boolean example = sample || !dev.orbit.cosmetic.client.DiscordVoice.inCall();
+		List<DiscordCall.Member> all = example ? SAMPLE_CALL : dev.orbit.cosmetic.client.DiscordVoice.members();
+		return discord(DISCORD_TALKING) ? all.stream().filter(DiscordCall.Member::talking).limit(24).toList() : all.stream().limit(24).toList();
+	}
+
+	private boolean showsName(DiscordCall.Member member) {
+		return !discord(DISCORD_NO_NAMES) && (!discord(DISCORD_TALKING_NAMES) || member.talking());
+	}
+
+	private int discordWidth(Font font) {
+		int widest = 0;
+		for (DiscordCall.Member member : discordMembers()) {
+			// Space for every name that can show, so the component does not change its width as people talk.
+			int name = discord(DISCORD_NO_NAMES) ? 0 : Math.min(120, font.width(member.name())) + 5;
+			widest = Math.max(widest, name + (member.muted() || member.deafened() ? 12 : 0));
+		}
+		return Math.max(22, 6 + (discord(DISCORD_NO_FACES) ? discord(DISCORD_NO_NAMES) ? 12 : 0 : 17) + widest);
+	}
+
+	private void drawDiscord(OrbitGraphics graphics, Font font) {
+		drawFrame(graphics, 0, 0, width(), height(), 1);
+		int y = 2;
+		for (DiscordCall.Member member : discordMembers()) {
+			int x = 6;
+			int talking = 0xFF3BA55D;
+			if (!discord(DISCORD_NO_FACES)) {
+				Identifier picture = sample ? null : dev.orbit.cosmetic.client.DiscordVoice.picture(member);
+				if (member.talking()) {
+					graphics.fill(x - 1, y, x + 13, y + 14, talking);
+				}
+				if (picture != null) {
+					graphics.image(picture, x, y + 1, x + 12, y + 13, 0, 1, 0, 1);
+				} else {
+					graphics.fill(x, y + 1, x + 12, y + 13, 0xFF4E5058);
+					Theme.icon(graphics, "player", x + 1, y + 2, Theme.TEXT);
+				}
+				x += 17;
+			} else if (discord(DISCORD_NO_NAMES)) {
+				// Neither: a dot that lights up.
+				graphics.fill(x + 2, y + 4, x + 8, y + 10, member.talking() ? talking : 0xFF4E5058);
+				x += 12;
+			}
+			if (showsName(member)) {
+				String name = font.plainSubstrByWidth(member.name(), 120);
+				graphics.text(font, name, x, y + 3, member.talking() && discord(DISCORD_NO_FACES) ? talking : member.talking() ? text() : fadedText(), false);
+				x += font.width(name) + 5;
+			}
+			if (member.deafened() || member.muted()) {
+				Theme.icon(graphics, member.deafened() ? "deaf" : "mic_off", x - 1, y + 2, 0xFFED4245);
+			}
+			y += 16;
+		}
+	}
+
+	private int fadedText() {
+		return 0xB0000000 | color;
+	}
+
+	private boolean media(int part) {
+		return (mediaParts & part) != 0;
+	}
+
+	/** The big style's cover: as wide as the component, or nothing. */
+	private int bigArt() {
+		return media(MEDIA_ART) ? 110 : 0;
+	}
+
+	private int mediaWidth() {
+		if (is("big")) {
+			return 120;
+		}
+		if ((mediaParts & (MEDIA_TITLE | MEDIA_ARTIST | MEDIA_BAR | MEDIA_TIME)) == 0) {
+			// Only the cover and the buttons.
+			return Math.max(24, (media(MEDIA_ART) ? 46 : 8) + (media(MEDIA_BUTTONS) ? 42 : 0));
+		}
+		return media(MEDIA_ART) ? 170 : 129;
+	}
+
+	private int mediaHeight() {
+		if (is("big")) {
+			return Math.max(14, (media(MEDIA_ART) ? bigArt() + 9 : 5) + mediaTextHeight() + (media(MEDIA_BAR) ? 7 : 0)
+				+ (media(MEDIA_TIME) ? 10 : 0) + (media(MEDIA_BUTTONS) ? 14 : 0) + 2);
+		}
+		boolean bottomRow = media(MEDIA_BAR) || media(MEDIA_TIME);
+		int text = 4 + mediaTextHeight() + (bottomRow ? (media(MEDIA_BAR) ? 5 : 0) + (media(MEDIA_TIME) ? 10 : 2) : media(MEDIA_BUTTONS) ? 14 : 1);
+		return Math.max(media(MEDIA_ART) ? 44 : 16, text);
+	}
+
+	private int mediaTextHeight() {
+		return (media(MEDIA_TITLE) ? 10 : 0) + (media(MEDIA_ARTIST) ? 10 : 0);
+	}
+
+	/**
+	 * The media playing: cover, title, artist, how far along, and the buttons (clicked with a screen open), each shown
+	 * or not. The big style has the cover on top and the rest under it.
+	 */
 	private void drawMedia(OrbitGraphics graphics, Font font, int screenX, int screenY, float scale) {
 		int w = width();
 		int h = height();
+		boolean big = is("big");
 		drawFrame(graphics, 0, 0, w, h, 1);
 		var track = sample ? null : dev.orbit.cosmetic.client.media.SystemMedia.track();
 		boolean supported = dev.orbit.cosmetic.client.media.SystemMedia.supported();
@@ -672,41 +865,73 @@ public final class HudComponent {
 			: Component.translatable("orbit_cosmetic.hud.media.unsupported").getString();
 		String artist = track != null ? track.artist() : supported ? "Orbit" : "";
 		boolean playing = track == null || track.playing();
-		// The cover (a note while it loads, or for a player that has none).
-		Identifier cover = track == null ? null : dev.orbit.cosmetic.client.media.SystemMedia.cover(track);
-		if (cover != null) {
-			graphics.image(cover, 5, 4, 41, 40, 0, 1, 0, 1);
-		} else {
-			graphics.fill(5, 4, 41, 40, 0xFF26262C);
-			Theme.icon(graphics, "play", 18, 18, Theme.FAINT);
+		if (media(MEDIA_ART)) {
+			// The cover (a note while it loads, or for a player that has none).
+			int size = big ? bigArt() : 36;
+			int top = big ? 5 : Math.max(4, (h - size) / 2);
+			Identifier cover = track == null ? null : dev.orbit.cosmetic.client.media.SystemMedia.cover(track);
+			if (cover != null) {
+				graphics.image(cover, 5, top, 5 + size, top + size, 0, 1, 0, 1);
+			} else {
+				graphics.fill(5, top, 5 + size, top + size, 0xFF26262C);
+				Theme.icon(graphics, "play", 5 + (size - 9) / 2, top + (size - 9) / 2, Theme.FAINT);
+			}
 		}
-		int x = 46;
+		int x = !big && media(MEDIA_ART) ? 46 : 6;
 		int textWidth = w - x - 5;
+		int y = big ? media(MEDIA_ART) ? bigArt() + 9 : 5 : media(MEDIA_ART) && h == 44 ? Math.max(5, (h - mediaContentHeight()) / 2) : 4;
 		long now = System.currentTimeMillis();
-		graphics.text(font, scrolled(font, title, textWidth, now), x, 5, text(), false);
-		graphics.text(font, scrolled(font, artist, textWidth, now), x, 15, Theme.MUTED, false);
-		// How far along, and the times.
+		if (media(MEDIA_TITLE)) {
+			mediaText(graphics, font, title, x, y, textWidth, big, text(), now);
+			y += 10;
+		}
+		if (media(MEDIA_ARTIST)) {
+			mediaText(graphics, font, artist, x, y, textWidth, big, Theme.MUTED, now);
+			y += 10;
+		}
 		long length = track != null ? track.lengthMs() : 214_000;
 		long position = track != null ? track.positionNow(now) : 61_000;
-		int barW = w - x - 44;
-		graphics.fill(x, 28, x + barW, 30, 0x60FFFFFF);
-		if (length > 0) {
-			graphics.fill(x, 28, x + Math.round(barW * Math.min(1F, position / (float) length)), 30, accentColor());
+		// Beside the bar and the time, or under them in the big style.
+		boolean buttonsBeside = !big && media(MEDIA_BUTTONS);
+		int barTop = y + 2;
+		if (media(MEDIA_BAR)) {
+			int barW = textWidth - (buttonsBeside ? 41 : 0);
+			graphics.fill(x, barTop, x + barW, barTop + 2, 0x60FFFFFF);
+			if (length > 0) {
+				graphics.fill(x, barTop, x + Math.round(barW * Math.min(1F, position / (float) length)), barTop + 2, accentColor());
+			}
+			y += big ? 7 : 6;
 		}
-		graphics.text(font, clock(position) + (length > 0 ? " / " + clock(length) : ""), x, 33, Theme.FAINT, false);
-		// The buttons: previous, play or pause, next.
-		int bx = w - 40;
-		Theme.icon(graphics, "back", bx, 25, text());
-		if (playing) {
-			graphics.fill(bx + 15, 25, bx + 17, 34, text());
-			graphics.fill(bx + 19, 25, bx + 21, 34, text());
-		} else {
-			Theme.icon(graphics, "play", bx + 13, 25, text());
+		if (media(MEDIA_TIME)) {
+			String times = clock(position) + (length > 0 ? " / " + clock(length) : "");
+			graphics.text(font, times, big ? x + Math.max(0, (textWidth - font.width(times)) / 2) : x, y + 1, Theme.FAINT, false);
+			y += 10;
 		}
-		Theme.icon(graphics, "forward", bx + 26, 25, text());
-		if (track != null) {
-			MediaButtons.place(this, screenX, screenY, scale, bx, 25);
+		if (media(MEDIA_BUTTONS)) {
+			boolean alone = !big && (mediaParts & (MEDIA_TITLE | MEDIA_ARTIST | MEDIA_BAR | MEDIA_TIME)) == 0;
+			int bx = big ? (w - 35) / 2 : alone ? x + 2 : w - 40;
+			int by = big ? y + 3 : alone ? (h - 9) / 2 : Math.max(barTop - 3, h - 19);
+			Theme.icon(graphics, "back", bx, by, text());
+			if (playing) {
+				graphics.fill(bx + 15, by, bx + 17, by + 9, text());
+				graphics.fill(bx + 19, by, bx + 21, by + 9, text());
+			} else {
+				Theme.icon(graphics, "play", bx + 13, by, text());
+			}
+			Theme.icon(graphics, "forward", bx + 26, by, text());
+			if (track != null) {
+				MediaButtons.place(this, screenX, screenY, scale, bx, by);
+			}
 		}
+	}
+
+	private int mediaContentHeight() {
+		return mediaTextHeight() + (media(MEDIA_BAR) ? 6 : 0) + (media(MEDIA_TIME) ? 10 : 0);
+	}
+
+	private static void mediaText(OrbitGraphics graphics, Font font, String text, int x, int y, int width, boolean centred, int color, long now) {
+		String shown = scrolled(font, text, width, now);
+		graphics.text(font, shown, centred ? x + Math.max(0, (width - font.width(shown)) / 2) : x, y, color, false);
 	}
 
 	/**
@@ -1855,8 +2080,24 @@ public final class HudComponent {
 		json.addProperty("vanillaSlots", vanillaSlots);
 		json.addProperty("countItem", countItem);
 		json.addProperty("lookParts", lookParts);
+		json.addProperty("mediaParts", mediaParts);
+		json.addProperty("discordParts", discordParts);
 		json.addProperty("dock", dock);
 		json.addProperty("avoid", avoid);
+		if (chat != null) {
+			json.addProperty("friend", chat.friend().toString());
+			json.addProperty("name", chat.name());
+			json.addProperty("w", chatW);
+			json.addProperty("h", chatH);
+			json.addProperty("autoHide", autoHide);
+			if (chat.lastId() != null) {
+				json.addProperty("last", chat.lastId());
+			}
+			if (legacyAt != null) {
+				json.addProperty("atX", legacyAt[0]);
+				json.addProperty("atY", legacyAt[1]);
+			}
+		}
 		if (parent != null) {
 			json.addProperty("parent", parent.toString());
 			json.addProperty("side", side);
@@ -1896,8 +2137,20 @@ public final class HudComponent {
 			component.vanillaSlots = json.has("vanillaSlots") && json.get("vanillaSlots").getAsBoolean();
 			component.countItem = json.has("countItem") ? json.get("countItem").getAsString() : "minecraft:arrow";
 			component.lookParts = json.has("lookParts") ? json.get("lookParts").getAsInt() & LookDetails.ALL : LookDetails.ALL;
+			component.discordParts = json.has("discordParts") ? json.get("discordParts").getAsInt() & 15 : 0;
+			component.mediaParts = json.has("mediaParts") ? json.get("mediaParts").getAsInt() & MEDIA_ALL : MEDIA_ALL;
 			component.avoid = json.has("avoid") ? json.get("avoid").getAsInt() & 3 : 0;
 			component.dock = json.has("dock") ? Mth.clamp(json.get("dock").getAsInt(), DOCK_NONE, DOCK_BESIDE) : DOCK_NONE;
+			if (component.type == Type.CHAT) {
+				component.chatW = Clamp.clamp(json.get("w").getAsInt(), dev.orbit.cosmetic.client.social.FloatingChats.MIN_W, 800);
+				component.chatH = Clamp.clamp(json.get("h").getAsInt(), dev.orbit.cosmetic.client.social.FloatingChats.MIN_H, 600);
+				component.autoHide = json.get("autoHide").getAsBoolean();
+				component.chat = new dev.orbit.cosmetic.client.social.FloatingChats.Window(component, UUID.fromString(json.get("friend").getAsString()), json.get("name").getAsString(),
+					json.has("last") ? json.get("last").getAsString() : null);
+				if (json.has("atX")) {
+					component.legacyAt = new int[] {json.get("atX").getAsInt(), json.get("atY").getAsInt()};
+				}
+			}
 			if (json.has("parent")) {
 				component.parent = UUID.fromString(json.get("parent").getAsString());
 				component.side = Mth.clamp(json.get("side").getAsInt(), SIDE_RIGHT, SIDE_ABOVE);

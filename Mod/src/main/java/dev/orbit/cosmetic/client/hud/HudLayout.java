@@ -9,7 +9,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.orbit.cosmetic.client.OrbitClient;
-import dev.orbit.cosmetic.client.social.FloatingChats;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.HumanoidArm;
 import org.jspecify.annotations.Nullable;
@@ -29,9 +28,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The HUD components and chat windows, by profile, kept in {@code config/orbit_hud.json}.
+ * The HUD components, by profile, kept in {@code config/orbit_hud.json}.
  * <p>
- * Each profile has its own components and chat windows; pinned ones are in every profile. The list
+ * Each profile has its own components; pinned ones are in every profile. The list
  * {@link #components()} is what shows: the pinned components and the active profile's.
  * <p>
  * Linked components form a group that acts as one: each member but one (the group's root) is attached to a side of
@@ -39,11 +38,10 @@ import java.util.UUID;
  * side of the screen the group holds on to, so the group grows away from that side.
  */
 public final class HudLayout {
-	/** A set of components and chat windows to switch to. */
+	/** A set of components to switch to. */
 	public static final class Profile {
 		public String name;
 		final List<HudComponent> components = new ArrayList<>();
-		JsonArray chats = new JsonArray();
 
 		Profile(String name) {
 			this.name = name;
@@ -116,6 +114,25 @@ public final class HudLayout {
 		save();
 	}
 
+	/** Removes one component; what it is linked to stays. */
+	public static void removeAlone(HudComponent component, int screenWidth, int screenHeight) {
+		for (HudComponent other : group(component)) {
+			if (other != component && linkedTogether(component, other)) {
+				unlink(component, other, screenWidth, screenHeight);
+			}
+		}
+		COMPONENTS.remove(component);
+		save();
+	}
+
+	/** Moves a component (and what it is linked to) by this many pixels. */
+	public static void move(HudComponent component, int dx, int dy, int screenWidth, int screenHeight) {
+		HudComponent root = root(component);
+		int[] at = position(root, screenWidth, screenHeight);
+		root.place(Clamp.clamp(at[0] + dx, 0, Math.max(0, screenWidth - root.scaledWidth())), Clamp.clamp(at[1] + dy, 0, Math.max(0, screenHeight - root.scaledHeight())),
+			screenWidth, screenHeight);
+	}
+
 	// ---------------------------------------------------------------- profiles
 
 	public static List<Profile> profiles() {
@@ -128,7 +145,7 @@ public final class HudLayout {
 		return PROFILES.get(active);
 	}
 
-	/** Switches to a profile: its components and chat windows replace the active one's (pinned ones stay). */
+	/** Switches to a profile: its components replace the active one's (pinned ones stay). */
 	public static void switchTo(Profile profile) {
 		components();
 		int index = PROFILES.indexOf(profile);
@@ -139,7 +156,6 @@ public final class HudLayout {
 		active = index;
 		COMPONENTS.removeIf(component -> !component.pinned);
 		COMPONENTS.addAll(profile.components);
-		FloatingChats.replaceUnpinned(profile.chats);
 		save();
 	}
 
@@ -165,7 +181,6 @@ public final class HudLayout {
 					profile.components.add(clone);
 				}
 			}
-			profile.chats = current.chats.deepCopy();
 		}
 		PROFILES.add(profile);
 		switchTo(profile);
@@ -211,12 +226,11 @@ public final class HudLayout {
 		}
 	}
 
-	/** Keeps the active profile's own components and chat windows in it (the pinned ones are kept apart). */
+	/** Keeps the active profile's own components in it (the pinned ones are kept apart). */
 	private static void stash() {
 		Profile profile = PROFILES.get(active);
 		profile.components.clear();
 		COMPONENTS.stream().filter(component -> !component.pinned).forEach(profile.components::add);
-		profile.chats = FloatingChats.toJson(false);
 	}
 
 	// ---------------------------------------------------------------- groups and positions
@@ -592,7 +606,6 @@ public final class HudLayout {
 			JsonArray components = new JsonArray();
 			profile.components.forEach(component -> components.add(component.toJson()));
 			json.add("components", components);
-			json.add("chats", profile.chats);
 			profiles.add(json);
 		}
 		root.add("profiles", profiles);
@@ -600,7 +613,6 @@ public final class HudLayout {
 		JsonArray pinned = new JsonArray();
 		COMPONENTS.stream().filter(component -> component.pinned).forEach(component -> pinned.add(component.toJson()));
 		root.add("pinned", pinned);
-		root.add("pinnedChats", FloatingChats.toJson(true));
 		root.addProperty("hidden", allHidden);
 		try {
 			Path temp = file().resolveSibling("orbit_hud.json.tmp");
@@ -625,6 +637,19 @@ public final class HudLayout {
 		}
 	}
 
+	/** Chat windows of Orbit 2.3 and older: components now. */
+	private static void readChats(@Nullable JsonElement element, List<HudComponent> into, boolean pinned) {
+		if (element instanceof JsonArray array) {
+			for (JsonElement each : array) {
+				HudComponent component = each instanceof JsonObject json && into.size() < MAX_COMPONENTS ? HudComponent.fromChatWindow(json) : null;
+				if (component != null) {
+					component.pinned = pinned;
+					into.add(component);
+				}
+			}
+		}
+	}
+
 	private static void load() {
 		try {
 			if (Files.isRegularFile(file())) {
@@ -636,21 +661,19 @@ public final class HudLayout {
 							if (element instanceof JsonObject json && PROFILES.size() < MAX_PROFILES) {
 								Profile profile = new Profile(json.has("name") ? json.get("name").getAsString() : "Profile");
 								readComponents(json.get("components"), profile.components, false);
-								profile.chats = json.get("chats") instanceof JsonArray chats ? chats : new JsonArray();
+								readChats(json.get("chats"), profile.components, false);
 								PROFILES.add(profile);
 							}
 						}
 					} else {
-						// Orbit 1.0.6 and older: one set of components and chat windows, now the first profile.
+						// Orbit 1.0.6 and older: one set of components, now the first profile.
 						Profile profile = new Profile("Default");
 						readComponents(root.get("components"), profile.components, false);
-						profile.chats = root.get("chats") instanceof JsonArray chats ? chats : new JsonArray();
+						readChats(root.get("chats"), profile.components, false);
 						PROFILES.add(profile);
 					}
 					readComponents(root.get("pinned"), COMPONENTS, true);
-					if (root.get("pinnedChats") instanceof JsonArray chats) {
-						FloatingChats.restore(chats, true);
-					}
+					readChats(root.get("pinnedChats"), COMPONENTS, true);
 					active = root.has("active") ? root.get("active").getAsInt() : 0;
 				}
 			}
@@ -663,6 +686,5 @@ public final class HudLayout {
 		active = Clamp.clamp(active, 0, PROFILES.size() - 1);
 		Profile profile = PROFILES.get(active);
 		COMPONENTS.addAll(profile.components);
-		FloatingChats.restore(profile.chats, false);
 	}
 }

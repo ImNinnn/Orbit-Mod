@@ -47,14 +47,26 @@ final class FloatingChatInput extends OrbitBaseScreen {
 	@Override
 	protected void init() {
 		String typed = box == null ? "" : box.getValue();
-		box = new EditBox(font, window.inputX() + 4, window.inputY() + 3, window.inputW() - 8, FloatingChats.INPUT - 4, Component.translatable("orbit_cosmetic.social.message"));
+		box = new EditBox(font, 0, 0, window.inputW() - 8, FloatingChats.INPUT - 4, Component.translatable("orbit_cosmetic.social.message"));
 		box.setBordered(false);
 		box.setMaxLength(1000);
 		box.setTextColor(Theme.TEXT);
 		box.setValue(typed);
+		place();
 		addRenderableWidget(box);
 		setInitialFocus(box);
 		OrbitClient.get().social().view(window.friend);
+	}
+
+	private boolean scaled() {
+		return window.scale() != 1;
+	}
+
+	/** Over the message box: on the screen, or in the window's own pixels when it is scaled (drawn scaled then). */
+	private void place() {
+		box.setX((scaled() ? 0 : window.x()) + window.inputX() + 4);
+		box.setY((scaled() ? 0 : window.y()) + window.inputY() + 3);
+		box.setWidth(window.inputW() - 8);
 	}
 
 	@Override
@@ -89,7 +101,12 @@ final class FloatingChatInput extends OrbitBaseScreen {
 
 	@Override
 	public boolean mouseClicked(OrbitClick event, boolean doubleClick) {
-		if (super.mouseClicked(event, doubleClick)) {
+		if (scaled()) {
+			if (Theme.inside(window.localX(event.x()), window.localY(event.y()), window.inputX(), window.inputY(), window.inputW(), FloatingChats.INPUT)) {
+				setFocused(box);
+				return true;
+			}
+		} else if (super.mouseClicked(event, doubleClick)) {
 			return true;
 		}
 		// Outside the windows (a click on one is used by the windows first): back to the game.
@@ -104,12 +121,18 @@ final class FloatingChatInput extends OrbitBaseScreen {
 	@Override
 	protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		// The windows first, then the text field on top of its window's message box (which may have moved).
-		FloatingChats.draw(graphics, mouseX, mouseY, true);
-		box.setX(window.inputX() + 4);
-		box.setY(window.inputY() + 3);
-		box.setWidth(window.inputW() - 8);
+		FloatingChats.draw(graphics, mouseX, mouseY);
+		place();
 		graphics.layer();
-		drawWidgets(graphics, mouseX, mouseY, partialTick);
+		if (scaled()) {
+			graphics.push();
+			graphics.translate(window.x(), window.y());
+			graphics.scale(window.scale(), window.scale());
+			drawWidgets(graphics, -1, -1, partialTick);
+			graphics.pop();
+		} else {
+			drawWidgets(graphics, mouseX, mouseY, partialTick);
+		}
 	}
 
 	@Override

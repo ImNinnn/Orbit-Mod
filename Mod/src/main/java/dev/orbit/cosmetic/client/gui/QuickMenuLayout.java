@@ -17,6 +17,9 @@ import dev.orbit.cosmetic.client.library.EmoteLibrary;
 import dev.orbit.cosmetic.common.library.OrbitState;
 import dev.orbit.cosmetic.client.skin.SkinLibrary;
 import dev.orbit.cosmetic.client.social.SocialScreen;
+import dev.orbit.cosmetic.client.video.InstantReplay;
+import dev.orbit.cosmetic.client.video.RecordKey;
+import dev.orbit.cosmetic.client.video.Recorder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
@@ -37,7 +40,8 @@ public final class QuickMenuLayout {
 	public static final int CELLS = 9;
 	public static final int CENTER = 4;
 
-	/** What a square can do. Some take an argument: the outfit's name, the skin's or emote's key, the component's ID. */
+	/** What a square can do. Some take an argument: the outfit's name, the skin's or emote's key, the
+	 * component's ID, the command (and its name before it, on a line of its own). */
 	public enum Kind {
 		EMPTY(""),
 		WARDROBE("orbit"),
@@ -57,7 +61,10 @@ public final class QuickMenuLayout {
 		EMOTE("emote"),
 		TOGGLE_COMPONENT("hud"),
 		HUD_PROFILE("folder"),
-		PARTY_WARP("party");
+		TAKE_SCREENSHOT("image"),
+		RECORD("record"),
+		REPLAY("replay"),
+		COMMAND("command");
 
 		public final String icon;
 
@@ -94,11 +101,13 @@ public final class QuickMenuLayout {
 				}
 				case TOGGLE_COMPONENT -> {
 					HudComponent component = component();
-					yield component != null ? Component.translatable("orbit_cosmetic.quick.action.toggle_component.named", component.type.label())
+					yield component != null ? Component.translatable("orbit_cosmetic.quick.action.toggle_component.named", component.name())
 						: Component.translatable("orbit_cosmetic.quick.missing");
 				}
 				case SOCIAL -> Component.translatable("orbit_cosmetic.quick.message");
 				case HUD_PROFILE -> profile() != null ? Component.literal(arg) : Component.translatable("orbit_cosmetic.quick.missing");
+				case COMMAND -> Component.literal(commandName().isEmpty() ? "/" + command() : commandName());
+				case RECORD -> Component.translatable(Recorder.get().isRecording() ? "orbit_cosmetic.quick.action.record.stop" : "orbit_cosmetic.quick.action.record");
 				default -> Component.translatable("orbit_cosmetic.quick.action." + kind.name().toLowerCase(Locale.ROOT));
 			};
 		}
@@ -106,6 +115,25 @@ public final class QuickMenuLayout {
 		/** What kind of action it is, under its name in the editor ("Outfit", "Emote"...). */
 		public Component kindLabel() {
 			return Component.translatable("orbit_cosmetic.quick.kind." + kind.name().toLowerCase(Locale.ROOT));
+		}
+
+		/** A quick command's square: {@code name} may be empty, {@code command} may start with a slash. */
+		public static Action command(String name, String command) {
+			String plain = command.strip();
+			while (plain.startsWith("/")) {
+				plain = plain.substring(1).strip();
+			}
+			return new Action(Kind.COMMAND, name.strip().replace("\n", " ") + "\n" + plain.replace("\n", " "));
+		}
+
+		/** The command sent, without its slash. */
+		public String command() {
+			return arg.substring(arg.indexOf('\n') + 1);
+		}
+
+		public String commandName() {
+			int line = arg.indexOf('\n');
+			return line < 0 ? "" : arg.substring(0, line);
 		}
 
 		private @Nullable HudComponent component() {
@@ -128,10 +156,9 @@ public final class QuickMenuLayout {
 				case EMOTE -> minecraft.player != null && orbit.emotes().find(arg) != null;
 				case TOGGLE_COMPONENT -> component() != null;
 				case HUD_PROFILE -> profile() != null;
-				case PARTY_WARP -> {
-					var party = orbit.social().party();
-					yield party != null && party.members().size() > 1 && minecraft.level != null;
-				}
+				case COMMAND -> minecraft.player != null && !command().isEmpty();
+				case RECORD -> Recorder.get().isRecording() || !Recorder.get().isBusy();
+				case REPLAY -> InstantReplay.get().isRunning();
 				case PERSPECTIVE, HIDE_GUI -> minecraft.level != null;
 				default -> true;
 			};
@@ -197,7 +224,21 @@ public final class QuickMenuLayout {
 				case PERSPECTIVE -> minecraft.options.setCameraType(minecraft.options.getCameraType().cycle());
 				case HIDE_GUI -> Compat.toggleHud();
 				case OUTFIT -> wear(outfit());
-				case PARTY_WARP -> dev.orbit.cosmetic.client.social.ServerParty.warp();
+				case COMMAND -> {
+					if (minecraft.player != null) {
+						minecraft.player.connection.sendCommand(command());
+					}
+				}
+				// Once this menu is off the screen.
+				case TAKE_SCREENSHOT -> RecordKey.screenshotSoon();
+				case RECORD -> {
+					if (Recorder.get().isRecording()) {
+						Recorder.get().stop();
+					} else {
+						Recorder.get().start();
+					}
+				}
+				case REPLAY -> InstantReplay.get().save();
 				case HUD_PROFILE -> {
 					HudLayout.Profile profile = profile();
 					if (profile != null) {

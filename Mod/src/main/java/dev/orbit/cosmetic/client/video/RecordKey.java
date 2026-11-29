@@ -30,6 +30,9 @@ public final class RecordKey {
 
 	private static long pressedAt;
 	private static boolean held;
+	/** Ticks until the quick menu's screenshot, and whether it is being taken (it is no key press). */
+	private static int screenshotIn;
+	private static boolean fromMenu;
 	private static boolean becameRecording;
 	/** The press's screenshot has not been saved yet. */
 	private static boolean awaited;
@@ -46,7 +49,14 @@ public final class RecordKey {
 
 	/** The key was pressed, a screenshot is about to be taken. Returns false when the press only stops a recording. */
 	public static boolean pressed() {
+		if (fromMenu) {
+			return true;
+		}
 		Recorder recorder = Recorder.get();
+		if (OrbitClient.get().config().instantReplay && down.getAsBoolean() && shift()) {
+			InstantReplay.get().save();
+			return false;
+		}
 		if (recorder.isRecording()) {
 			recorder.stop();
 			return false;
@@ -77,6 +87,28 @@ public final class RecordKey {
 		}
 	}
 
+	/** Takes a screenshot once the quick menu is off the screen. */
+	public static void screenshotSoon() {
+		screenshotIn = 3;
+	}
+
+	private static void screenshot() {
+		Minecraft minecraft = Minecraft.getInstance();
+		fromMenu = true;
+		try {
+			net.minecraft.client.Screenshot.grab(minecraft.gameDirectory, null, Compat.mainRenderTarget(),
+				//? if >=1.21.2
+				1,
+				message -> minecraft.execute(() -> dev.orbit.cosmetic.client.Notifications.info(message, Component.empty())));
+		} finally {
+			fromMenu = false;
+		}
+	}
+
+	private static boolean shift() {
+		return Compat.keyDown(InputConstants.KEY_LSHIFT) || Compat.keyDown(InputConstants.KEY_RSHIFT);
+	}
+
 	private static void delete(Path file) {
 		try {
 			Files.deleteIfExists(file);
@@ -97,6 +129,9 @@ public final class RecordKey {
 	/** Every tick. */
 	public static void tick() {
 		Recorder.get().tick();
+		if (screenshotIn > 0 && --screenshotIn == 0) {
+			screenshot();
+		}
 		if (!held) {
 			return;
 		}

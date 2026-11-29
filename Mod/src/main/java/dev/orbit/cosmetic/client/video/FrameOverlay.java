@@ -17,7 +17,7 @@ public final class FrameOverlay {
 
 	//? if >=1.21.6 {
 	public static void draw(GuiRenderState state, Runnable render) {
-		if (!Recorder.get().isRecording()) {
+		if (!Recorder.get().isCapturing()) {
 			return;
 		}
 		List<Consumer<OrbitGraphics>> overlays = Recorder.get().frameDrawn();
@@ -30,7 +30,7 @@ public final class FrameOverlay {
 	}
 	//?} else {
 	/*public static void draw() {
-		if (!Recorder.get().isRecording()) {
+		if (!Recorder.get().isCapturing()) {
 			return;
 		}
 		List<Consumer<OrbitGraphics>> overlays = Recorder.get().frameDrawn();

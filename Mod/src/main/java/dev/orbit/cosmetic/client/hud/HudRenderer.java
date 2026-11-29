@@ -4,6 +4,8 @@ import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
+import dev.orbit.cosmetic.client.social.FloatingChats;
+import dev.orbit.cosmetic.client.video.PrivateOverlay;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
@@ -12,7 +14,7 @@ import net.minecraft.resources.Identifier;
  * screen too. The editor draws them itself.
  */
 public final class HudRenderer {
-	/** The components' HUD layer (the chat windows go just above it). */
+	/** The components' HUD layer. */
 	public static final Identifier ID = Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "hud_components");
 
 	private HudRenderer() {
@@ -67,7 +69,12 @@ public final class HudRenderer {
 				case NOT_IN_MENUS -> !component.inMenus;
 			};
 			// The recording indicator is drawn once the frame is taken (RecordingIndicator).
-			if (pass && component.type != HudComponent.Type.RECORDING && component.available() && !component.hidden) {
+			if (component.chat != null) {
+				// Friends' messages: never in a video. Where the chats can be used, they are drawn over the screen instead.
+				if (pass && component.available() && !component.hidden && !FloatingChats.interactive(Compat.screen())) {
+					PrivateOverlay.draw(graphics, later -> component.draw(later, w, h, false, partialTick));
+				}
+			} else if (pass && component.type != HudComponent.Type.RECORDING && component.available() && !component.hidden) {
 				component.draw(graphics, w, h, false, partialTick);
 			}
 		}

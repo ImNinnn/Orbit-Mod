@@ -208,19 +208,4 @@ public final class ServerParty {
 			send(commands.leave());
 		}
 	}
-
-	/**
-	 * Brings the party here (the quick menu's Warp party): the server's own warp for its party's leader, else a vote
-	 * to come here.
-	 */
-	public static void warp() {
-		Commands commands = commands();
-		UUID me = OrbitClient.get().social().me();
-		if (commands != null && me != null && me.equals(leader)) {
-			send(commands.warp());
-			OrbitClient.LOGGER.info("Party: warping the server's party");
-		} else {
-			PartyVote.warp();
-		}
-	}
 }

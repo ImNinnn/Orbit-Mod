@@ -158,23 +158,6 @@ public final class PartyVote {
 		}
 	}
 
-	/** The quick menu's Warp party off servers with a party of their own: a vote to bring the party where this player is. */
-	public static boolean warp() {
-		Minecraft minecraft = Minecraft.getInstance();
-		ServerData server = minecraft.getCurrentServer();
-		if (server != null && !minecraft.isLocalServer() && minecraft.player != null) {
-			start(null, server.ip, server.name == null || server.name.isBlank() ? server.ip : server.name, false, null);
-			return true;
-		}
-		String hosted = Hosting.address();
-		var integrated = minecraft.getSingleplayerServer();
-		if (hosted != null && integrated != null) {
-			start(null, hosted, integrated.getWorldData().getLevelName(), false, null);
-			return true;
-		}
-		return false;
-	}
-
 	/** The vote this player is waiting on, for its screen. */
 	static @Nullable Vote mine() {
 		return mine;

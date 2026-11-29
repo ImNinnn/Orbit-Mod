@@ -54,7 +54,7 @@ Orbit is client-only: servers do not need it.
 
 The title and pause screens show your player on one side of Minecraft's buttons, with **Wardrobe** (the Orbit
 menu) and **Players** (pause screen) under its feet, and Orbit's buttons on the other side: **Host**, **Social**,
-**HUD components**, **Content**, **Screenshots**, **Account** and a square **Settings** button beside it. On the pause menu, the player, the
+**HUD components**, **Content**, **Media**, **Account** and a square **Settings** button beside it. On the pause menu, the player, the
 buttons under it and the stack line up with Save and Quit (one row lower than on the title screen). Social shows how many unread messages and friend requests you have.
 News from the Orbit team ("Summer Cosmetics!") shows in a box under **Wardrobe** while it lasts (in the top left
 corner on small windows); a new one shows at once. In the Featured
@@ -84,13 +84,13 @@ sends their profile as it is to Orbit's moderators.
 ### Keys
 
 All of Orbit's keys are in Controls, under Orbit: **B** the wardrobe, **R** the emote wheel (hold), **C** zoom
-(hold), **H** Host, **J** Social, **I** Screenshots, **Z** chat peek (hold to see the whole chat without typing).
+(hold), **H** Host, **J** Social, **I** Media, **Z** chat peek (hold to see the whole chat without typing).
 Not bound until you bind them: the quick menu (hold, point at a square and let go; see Quick menu), the HUD components editor, the next HUD profile, showing or hiding every cosmetic, and one key per emote wheel slot (plays that slot's emote).
 
 ### HUD components
 
-**HUD components** (under Social, in the settings, in the quick menu, or with its key) shows every component and
-chat window on the screen: drag one to move it (it snaps to the screen's edges and middle and lines up with the
+**HUD components** (under Social, in the settings, in the quick menu, or with its key) shows every component
+on the screen: drag one to move it (it snaps to the screen's edges and middle and lines up with the
 others), drag its bottom right corner to resize it, and click it for its settings. Shift-click adds to what is
 picked, and dragging over empty space picks everything in a rectangle: what is picked moves, resizes and is removed
 together, and its shared settings change for all of it at once. Between two components next to each other, the
@@ -149,13 +149,15 @@ times as you like:
   With **Durability**, the items go one per row (off hand, main hand, armor) with their durability, as the armor
   component shows it. Invisible members' names are
   faded, and spectators' faded and in italics. It shows while you are in a party.
-* **Chat window**: pops a conversation out as a floating chat window (see Friends and messages). Windows are
-  placed, resized and lined up here like the components, with their own settings: **Auto-hide** (hide 30 seconds
-  after the last message while playing, or stay), the accent colour (your messages and the bar on the left) and
-  **Close**. They come back where they were the next time you start the game.
+* **Chat**: a conversation over the game (see Friends and messages).
+* **Media**: what plays on your computer, standard or **Big** (the cover on top). The cover, title, artist, buttons,
+  progress bar and time can each be turned off. The buttons are clicked while the chat or a menu is open.
+* **Discord call**: who is in your call and who is talking, for systems without Discord's own overlay. **Connect** asks
+  Discord for permission; it needs the official Discord app. Show only who is talking, names only of who is talking,
+  or hide names or profile pictures.
 
-**Profiles** (in the editor's toolbar) are sets of components and chat windows to switch between: **New**,
-**Copy** (of the one in use), **Rename** and **Delete**. Pinned components and chat windows are in every profile.
+**Profiles** (in the editor's toolbar) are sets of components to switch between: **New**,
+**Copy** (of the one in use), **Rename** and **Delete**. Pinned components are in every profile.
 A quick menu square or a key (Next HUD profile, not bound until you bind it) switches profiles too.
 
 **Layers** (the grid button in the toolbar) lists the components, the one drawn on top first: click one to pick
@@ -170,7 +172,8 @@ one. F1 hides them with the rest of the HUD. They are kept in
 
 The quick menu (hold its key, point at a square and let go) has nine squares you choose: **Customise** under it, or
 **Quick menu** in the settings. Pick a square, then what it does: open a menu (Wardrobe, Social, Host, Settings,
-Screenshots, HUD components, Players, Statistics), show or hide cosmetics, show or hide every HUD component or one
+Media, HUD components, Players, Statistics), take a screenshot, record, save an instant replay, send a command you set up
+(a quick command), show or hide cosmetics, show or hide every HUD component or one
 of them, switch HUD profile, change the camera, hide the HUD, wear one of your outfits or skins, or play an emote. **Reset** puts back
 Orbit's usual layout. It is kept in `config/orbit_quick_menu.json`.
 
@@ -187,7 +190,7 @@ Taking a screenshot (F2) shows a preview in the top right corner instead of the 
 **Send to friends**; click the picture to open it. Turn the previews off with **Screenshot previews** in the
 settings.
 
-The **Screenshots** button opens the manager: all your screenshots (or only the favorites) by day and month, in
+The **Media** button opens the library: all your screenshots (or only the favorites) by day and month, in
 small or large previews, with a search. Clicking one opens it: rename it (the name box), step through them with
 the arrows, favorite, copy, send, show it in its folder or delete it. **Edit** draws on it (brush sizes, any colour
 and opacity, undo and redo with Ctrl+Z and Ctrl+Y or Ctrl+Shift+Z), crops it (drag the handles), rotates it, and saves the result as a copy
@@ -199,10 +202,18 @@ Linux), because Minecraft runs without Java's desktop clipboard.
 ### Recordings
 
 Hold **F2** for three seconds to start recording, and press it once to stop. The screenshot F2 takes when pressed is
-dropped when the hold becomes a recording. Orbit records the picture and the game's own sound (never other programs),
+dropped when the hold becomes a recording. Orbit records the picture and the game's own sound,
 without Orbit's popups and private chats. The settings have the frame rate, quality, resolution, length limit, a
 **World only** mode (no HUD, hand or menus), and whether the sound is recorded. Videos are saved in the game folder's
 `recordings` folder; a recording interrupted by a crash is saved the next time the game starts.
+
+**Sound sources** (in the recording settings) adds microphones and programs (Discord, for example) to what is recorded,
+mixed into the video, each with its own volume. Programs are listed while they play sound; they need PulseAudio's or
+PipeWire's tools on Linux, or Windows 10 2004 or later. On macOS only microphones can be added.
+
+**Instant replay** (off by default): in a world, the last 10 seconds to 2 minutes of your game are always kept in
+memory, and **Shift + F2** (or a quick menu square) saves them as a video. It uses the recording settings, works while
+recording too, and starts over when those settings or the window's size change.
 
 Videos are in the library with your screenshots: play them, rename, favorite, or **Edit** them (trim, crop, rotate,
 mute) and save a copy or replace the original. A video of up to 20 MB can be sent in a chat; for a longer one, Orbit
@@ -274,14 +285,15 @@ Your own messages can be edited and deleted: point at one and use the pencil or 
 deleted* bubble, for your friend as well. Orbit Cloud keeps the edit in place of the old message and forgets a
 deleted one's content, so every computer shows it so, also one you start playing on later.
 
-**Floating chat windows.** In a world, the pop-out button in a conversation's header turns it into a small window
-over the game. While you play, it shows on the screen and hides after 30 seconds without new messages. With the
-chat, the pause menu or the HUD components editor open, you can move it by its title bar, resize it from its bottom right corner, scroll it
-and click its message box to type (Enter sends, Escape goes back to the game). Encrypted messages have the dashed
-outline there too; screenshots, cosmetics and invites show as a grey *sent a screenshot* (and so on): open the
-conversation in Social to see them. **–** hides it until the next
-message or until you click it: over the pause menu, hidden windows show see-through, and a click on one's title bar brings it back.
-**×** closes it. A conversation with a floating window gets no popups.
+**Chat components.** In a world, the pop-out button in a conversation's header adds the conversation to the HUD as a
+**Chat** component: placed, scaled, linked, layered and kept in HUD profiles like any other (its width and height are
+in its settings). While you play, it shows on the screen and, with **Auto-hide**, goes away 30 seconds after the last
+message. With the chat or the pause menu open, you can move it by its title bar, scale it from its bottom right
+corner, scroll it and click its message box to type (Enter sends, Escape goes back to the game). Encrypted messages
+have the dashed outline there too; screenshots, cosmetics and invites show as a grey *sent a screenshot* (and so on):
+open the conversation in Social to see them. **–** hides it until the next message or until you click it: over the
+pause menu, hidden ones show see-through, and a click on the title bar brings one back. **×** removes it. A
+conversation with a chat component gets no popups.
 
 **Parties.** In a conversation (with a friend, or a group chat), the party button starts a party, or joins the
 one someone started there (it shows green, and you get a notification when one starts). Starting one sends an
@@ -302,15 +314,14 @@ leaves the member out of the count. When everyone still counted has joined, or a
 pressed Join goes there at the same time (members who did not answer stay where they are). A singleplayer world
 is opened and put online first (with [e4mc](https://modrinth.com/mod/e4mc); without it, only **Join alone** is
 possible), and the others join once it is online. To join a member who plays elsewhere, use **Join** in their
-menu in the group's member list, or the play button beside the party button in a friend's chat. The quick menu's
-**Warp party** starts a vote to bring the party where you are. **Shift + the social key** (J) presses the newest
+menu in the group's member list, or the play button beside the party button in a friend's chat. **Shift + the social key** (J) presses the newest
 notification's button (Join, Accept...) without freeing the mouse.
 
 **Parties on Hypixel.** Hypixel has its own parties; Orbit drives them for you. Whoever started the vote that
 brought the party leads Hypixel's party: once the others are there, a popup offers them **Invite** (`/p invite`
 for each), and the others' games offer **Accept** (`/p accept`). Leaving the Orbit party leaves Hypixel's
 (`/p leave`; its leader first hands it to another member with `/p promote`, or ends it with `/p disband` when
-alone). **Warp party** is `/p warp` for its leader. Popups are clicked with a screen open (press T for the chat),
+alone). Popups are clicked with a screen open (press T for the chat),
 or with Shift + J. Commands go one at a time, a little over a second apart. In Settings → Advanced, **Automatic
 server party commands** (risky, with a warning) sends the invites and accepts without a click; around each
 command Orbit sends by itself, the game ignores your actions (moving, attacking, using...) for 0.1 seconds

@@ -377,8 +377,10 @@ public final class OrbitClient {
 			state.save();
 		}
 		dev.orbit.cosmetic.client.video.RecordKey.tick();
+		dev.orbit.cosmetic.client.social.FloatingChats.tick();
 		OrbitKeys.tick(minecraft);
 		DiscordPresence.tick(minecraft);
+		DiscordVoice.tick(minecraft);
 		while (openMenu.consumeClick()) {
 			if (Compat.screen() == null) {
 				Compat.setScreen(new OrbitMenuScreen(null));

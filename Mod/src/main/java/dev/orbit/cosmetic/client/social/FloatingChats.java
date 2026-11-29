@@ -4,12 +4,12 @@ import dev.orbit.cosmetic.common.util.Lists;
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.video.PrivateOverlay;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.cosmetic.client.hud.HudComponent;
 import dev.orbit.cosmetic.client.hud.HudLayout;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -18,7 +18,6 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import org.jspecify.annotations.Nullable;
 
@@ -27,10 +26,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Conversations popped out of the Social screen into small windows over the game (only in a world). In gameplay
- * they are drawn on the HUD and hide after 30 seconds without news; with the chat or the pause menu open they can
- * be moved (title bar), resized (bottom right corner), scrolled and typed in (the message box). "–" hides a window
- * until the next message or until it is clicked (the pause menu shows hidden windows see-through; a click on the title bar shows one again), "×" closes it.
+ * Conversations over the game (only in a world), each a chat component of the HUD: placed, scaled, linked and layered
+ * like any other. In gameplay they are drawn with the components and hide after 30 seconds without news; with the chat
+ * or the pause menu open they can be moved (title bar), scaled (bottom right corner), scrolled and typed in (the
+ * message box). "–" hides one until the next message or until it is clicked (the pause menu shows hidden ones
+ * see-through; a click on the title bar shows one again), "×" removes it.
  */
 public final class FloatingChats {
 	static final int TITLE = 16;
@@ -43,29 +43,23 @@ public final class FloatingChats {
 	public static final int DEFAULT_ACCENT = 0xB81B1B;
 	private static final int THEIRS = 0xFF34343C;
 
-	/** One floating conversation (placed in the HUD components editor like the components). */
+	/** What a chat component has beside its place and looks: how far it is scrolled, when it last had news. */
 	public static final class Window {
+		final HudComponent component;
 		final UUID friend;
 		final String name;
-		public int x;
-		public int y;
-		public int w = 190;
-		public int h = 150;
-		/** Hides 30 seconds after the last news while playing (else it stays). */
-		public boolean autoHide = true;
-		public int accent = DEFAULT_ACCENT;
-		/** In every HUD profile (else only in the profile it was opened in). */
-		public boolean pinned;
 		/** Hidden with "–" until a new message. */
 		boolean hidden;
-		long active = System.currentTimeMillis();
+		long active;
 		int scroll;
 		int maxScroll;
 		@Nullable String lastId;
 
-		Window(UUID friend, String name) {
+		public Window(HudComponent component, UUID friend, String name, @Nullable String lastId) {
+			this.component = component;
 			this.friend = friend;
 			this.name = name;
+			this.lastId = lastId;
 		}
 
 		public UUID friend() {
@@ -76,24 +70,60 @@ public final class FloatingChats {
 			return name;
 		}
 
+		public @Nullable String lastId() {
+			return lastId;
+		}
+
 		boolean canWrite() {
 			return !Social.isOrbit(friend);
 		}
 
+		// In its own pixels, from its top left corner.
+
+		int w() {
+			return component.width();
+		}
+
+		int h() {
+			return component.height();
+		}
+
 		int inputX() {
-			return x + 4;
+			return 4;
 		}
 
 		int inputY() {
-			return y + h - INPUT - 4;
+			return h() - INPUT - 4;
 		}
 
 		int inputW() {
-			return w - 8 - GRIP;
+			return w() - 8 - GRIP;
+		}
+
+		// On the screen.
+
+		int x() {
+			return component.x(Minecraft.getInstance().getWindow().getGuiScaledWidth());
+		}
+
+		int y() {
+			return component.y(Minecraft.getInstance().getWindow().getGuiScaledHeight());
+		}
+
+		float scale() {
+			return component.scale;
+		}
+
+		/** The mouse in the window's own pixels. */
+		int localX(double mouseX) {
+			return (int) Math.floor((mouseX - x()) / scale());
+		}
+
+		int localY(double mouseY) {
+			return (int) Math.floor((mouseY - y()) / scale());
 		}
 	}
 
-	private static final List<Window> WINDOWS = new ArrayList<>();
 	private static @Nullable Window dragging;
 	private static boolean resizing;
 	private static int dragX;
@@ -107,145 +137,68 @@ public final class FloatingChats {
 		return Minecraft.getInstance().level != null;
 	}
 
-	/** Pops a conversation out (or shows its window again). */
-	public static void open(UUID friend, String name) {
+	/** Adds a conversation's component (or shows the one there is again). */
+	public static @Nullable HudComponent open(UUID friend, String name) {
 		Window window = find(friend);
 		if (window == null) {
-			window = new Window(friend, name);
 			Minecraft minecraft = Minecraft.getInstance();
-			int offset = WINDOWS.size() % 5 * 14;
-			window.x = Math.max(0, minecraft.getWindow().getGuiScaledWidth() - window.w - 8 - offset);
-			window.y = 30 + offset;
+			int screenW = minecraft.getWindow().getGuiScaledWidth();
+			int screenH = minecraft.getWindow().getGuiScaledHeight();
+			int offset = windows().size() % 5 * 14;
+			HudComponent component = HudLayout.add(HudComponent.Type.CHAT, screenW, screenH);
+			if (!HudLayout.components().contains(component)) {
+				// No room for more components.
+				return null;
+			}
 			List<Social.Entry> chat = OrbitClient.get().social().chat(friend);
-			window.lastId = chat.isEmpty() ? null : Lists.last(chat).id();
-		} else {
-			WINDOWS.remove(window);
+			component.chat = window = new Window(component, friend, name, chat.isEmpty() ? null : Lists.last(chat).id());
+			component.place(Math.max(0, screenW - component.scaledWidth() - 8 - offset), 30 + offset, screenW, screenH);
 		}
+		window.component.hidden = false;
 		window.hidden = false;
 		window.active = System.currentTimeMillis();
-		WINDOWS.add(window);
 		HudLayout.save();
+		return window.component;
 	}
 
-	/** The windows, last drawn on top (the HUD components editor moves and resizes them). */
-	public static List<Window> windows() {
-		HudLayout.components();
-		return WINDOWS;
-	}
-
-	public static void close(Window window) {
-		WINDOWS.remove(window);
-		HudLayout.save();
-	}
-
-	/** Brings a window to the front. */
-	public static void raise(Window window) {
-		if (WINDOWS.remove(window)) {
-			WINDOWS.add(window);
-		}
-	}
-
-	/** The open windows, pinned or not, for the HUD components file. */
-	public static JsonArray toJson(boolean pinned) {
-		JsonArray array = new JsonArray();
-		for (Window window : WINDOWS) {
-			if (window.pinned != pinned) {
-				continue;
-			}
-			JsonObject json = new JsonObject();
-			json.addProperty("friend", window.friend.toString());
-			json.addProperty("name", window.name);
-			json.addProperty("x", window.x);
-			json.addProperty("y", window.y);
-			json.addProperty("w", window.w);
-			json.addProperty("h", window.h);
-			json.addProperty("autoHide", window.autoHide);
-			json.addProperty("accent", window.accent);
-			if (window.lastId != null) {
-				json.addProperty("last", window.lastId);
-			}
-			array.add(json);
-		}
-		return array;
-	}
-
-	/** Another HUD profile's windows in place of the ones not pinned. */
-	public static void replaceUnpinned(JsonArray array) {
-		WINDOWS.removeIf(window -> !window.pinned);
-		restore(array, false);
-	}
-
-	/** The windows open when the game was last closed: back where they were, hidden until news (if they auto-hide). */
-	public static void restore(JsonArray array, boolean pinned) {
-		for (var element : array) {
-			try {
-				JsonObject json = element.getAsJsonObject();
-				UUID friend = UUID.fromString(json.get("friend").getAsString());
-				if (find(friend) != null || WINDOWS.size() >= 16) {
-					continue;
-				}
-				Window window = new Window(friend, json.get("name").getAsString());
-				window.x = json.get("x").getAsInt();
-				window.y = json.get("y").getAsInt();
-				window.w = Math.max(MIN_W, json.get("w").getAsInt());
-				window.h = Math.max(MIN_H, json.get("h").getAsInt());
-				window.autoHide = !json.has("autoHide") || json.get("autoHide").getAsBoolean();
-				window.accent = json.has("accent") ? json.get("accent").getAsInt() & 0xFFFFFF : DEFAULT_ACCENT;
-				window.lastId = json.has("last") ? json.get("last").getAsString() : null;
-				window.active = 0;
-				window.pinned = pinned;
-				WINDOWS.add(window);
-			} catch (RuntimeException e) {
-				OrbitClient.LOGGER.warn("Skipped a saved chat window: {}", e.toString());
+	/** The chat components' windows, the last drawn on top. */
+	static List<Window> windows() {
+		List<Window> windows = new ArrayList<>();
+		for (HudComponent component : HudLayout.components()) {
+			if (component.chat != null) {
+				windows.add(component.chat);
 			}
 		}
+		return windows;
 	}
 
-	/** Draws every window as it is placed (hidden ones too), for the HUD components editor. */
-	public static void drawPlaced(OrbitGraphics graphics) {
-		Social social = OrbitClient.get().social();
-		Minecraft minecraft = Minecraft.getInstance();
-		int screenW = minecraft.getWindow().getGuiScaledWidth();
-		int screenH = minecraft.getWindow().getGuiScaledHeight();
-		for (Window window : WINDOWS) {
-			clampTo(window, screenW, screenH);
-			graphics.layer();
-			drawWindow(graphics, window, social.chat(window.friend), -1, -1, true);
-		}
+	/** The ones that can show now: not hidden as a component. */
+	private static List<Window> usable() {
+		List<Window> windows = windows();
+		windows.removeIf(window -> window.component.hidden || HudLayout.allHidden());
+		return windows;
 	}
 
-	private static void clampTo(Window window, int screenW, int screenH) {
-		window.w = Math.min(window.w, screenW);
-		window.h = Math.min(window.h, screenH);
-		window.x = Clamp.clamp(window.x, 0, Math.max(0, screenW - window.w));
-		window.y = Clamp.clamp(window.y, 0, Math.max(0, screenH - window.h));
-	}
-
-	/** True when this conversation has a floating window (it shows new messages, so no popup is needed). */
+	/** True when this conversation's component shows its new messages (so no popup is needed). */
 	public static boolean has(UUID friend) {
-		return available() && find(friend) != null;
+		Window window = available() ? find(friend) : null;
+		return window != null && !window.component.hidden && !HudLayout.allHidden();
 	}
 
 	static @Nullable Window find(UUID friend) {
-		return WINDOWS.stream().filter(window -> window.friend.equals(friend)).findFirst().orElse(null);
+		return windows().stream().filter(window -> window.friend.equals(friend)).findFirst().orElse(null);
 	}
 
 	static boolean exists(Window window) {
-		return WINDOWS.contains(window);
+		return windows().contains(window);
 	}
 
 	/** The screens the windows can be used over: the chat, the pause menu and the message box. */
-	static boolean interactive(@Nullable Screen screen) {
+	public static boolean interactive(@Nullable Screen screen) {
 		return available() && (screen instanceof ChatScreen || screen instanceof PauseScreen || screen instanceof FloatingChatInput);
 	}
 
 	public static void register() {
-		// With the HUD components, under the chat (screens and notifications go over them).
-		OrbitPlatform.hudAfter(dev.orbit.cosmetic.client.hud.HudRenderer.ID, Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "floating_chats"), (graphics, partialTick) -> {
-			if (Compat.screen() == null && !Compat.hudHidden() && available()) {
-				PrivateOverlay.draw(graphics, later -> draw(later, -1, -1, false));
-			}
-		});
 		OrbitPlatform.onScreenOpened((screen, hooks) -> {
 			// A new screen ends any drag (its button release goes to the new screen).
 			dragging = null;
@@ -254,13 +207,13 @@ public final class FloatingChats {
 			}
 			if (screen instanceof PauseScreen) {
 				long now = System.currentTimeMillis();
-				for (Window window : WINDOWS) {
+				for (Window window : windows()) {
 					window.active = now;
 				}
 			}
 			if (!(screen instanceof FloatingChatInput)) {
 				// The message box draws the windows itself, under its text field.
-				hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> PrivateOverlay.draw(graphics, later -> draw(later, mouseX, mouseY, true)));
+				hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> PrivateOverlay.draw(graphics, later -> draw(later, mouseX, mouseY)));
 			}
 			hooks.onClick((x, y) -> click(screen, x, y));
 			hooks.onRelease((x, y) -> {
@@ -276,7 +229,30 @@ public final class FloatingChats {
 	}
 
 	private static boolean shown(Window window, boolean interactive, long now) {
-		return !window.hidden && (interactive || !window.autoHide || now - window.active < AUTO_HIDE_MS);
+		return !window.hidden && (interactive || !window.component.autoHide || now - window.active < AUTO_HIDE_MS);
+	}
+
+	/** Whether a chat component shows while playing. */
+	public static boolean shows(Window window) {
+		return available() && shown(window, false, System.currentTimeMillis());
+	}
+
+	/** Every tick: a window with news shows again. */
+	public static void tick() {
+		if (!available()) {
+			return;
+		}
+		Social social = OrbitClient.get().social();
+		for (Window window : windows()) {
+			List<Social.Entry> chat = social.chat(window.friend);
+			String last = chat.isEmpty() ? null : Lists.last(chat).id();
+			if (last != null && !last.equals(window.lastId)) {
+				window.lastId = last;
+				window.hidden = false;
+				window.active = System.currentTimeMillis();
+				window.scroll = 0;
+			}
+		}
 	}
 
 	/** Hidden windows show see-through over the pause menu, where a click brings them back. */
@@ -284,53 +260,49 @@ public final class FloatingChats {
 		return Compat.screen() instanceof PauseScreen;
 	}
 
-	/** Draws the windows; with {@code interactive}, hovers, drags and resizes follow the mouse. */
-	static void draw(OrbitGraphics graphics, int mouseX, int mouseY, boolean interactive) {
-		if (WINDOWS.isEmpty()) {
-			return;
-		}
-		Minecraft minecraft = Minecraft.getInstance();
-		int screenW = minecraft.getWindow().getGuiScaledWidth();
-		int screenH = minecraft.getWindow().getGuiScaledHeight();
+	/** Draws the windows over a screen they can be used in: hovers, drags and scaling follow the mouse. */
+	static void draw(OrbitGraphics graphics, int mouseX, int mouseY) {
 		long now = System.currentTimeMillis();
-		Social social = OrbitClient.get().social();
-		if (!interactive) {
-			dragging = null;
-		}
-		follow(mouseX, mouseY, screenW, screenH);
-		for (Window window : List.copyOf(WINDOWS)) {
-			// News: the window shows again.
-			List<Social.Entry> chat = social.chat(window.friend);
-			String last = chat.isEmpty() ? null : Lists.last(chat).id();
-			if (last != null && !last.equals(window.lastId)) {
-				window.lastId = last;
-				window.hidden = false;
-				window.active = now;
-				window.scroll = 0;
-			}
-			clampTo(window, screenW, screenH);
-			if (shown(window, interactive, now)) {
+		follow(mouseX, mouseY, Minecraft.getInstance().getWindow().getGuiScaledWidth(), Minecraft.getInstance().getWindow().getGuiScaledHeight());
+		for (Window window : usable()) {
+			if (shown(window, true, now)) {
 				graphics.layer();
-				drawWindow(graphics, window, chat, interactive ? mouseX : -1, interactive ? mouseY : -1, interactive);
-			} else if (window.hidden && interactive && ghosts()) {
+				drawWindow(graphics, window, window.x(), window.y(), window.scale(), mouseX, mouseY, true);
+			} else if (window.hidden && ghosts()) {
 				graphics.layer();
-				drawGhost(graphics, window, Theme.inside(mouseX, mouseY, window.x, window.y, window.w, TITLE));
+				drawGhost(graphics, window, Theme.inside(mouseX, mouseY, window.x(), window.y(), window.component.scaledWidth(), Math.round(TITLE * window.scale())));
 			}
 		}
 	}
 
-	private static void drawWindow(OrbitGraphics graphics, Window window, List<Social.Entry> chat, int mouseX, int mouseY, boolean interactive) {
+	/** Draws a chat component at a place and scale, not used with the mouse (the HUD, the editor). */
+	public static void drawComponent(OrbitGraphics graphics, Window window, int x, int y, float scale) {
+		drawWindow(graphics, window, x, y, scale, -10_000, -10_000, false);
+	}
+
+	private static void drawWindow(OrbitGraphics graphics, Window window, int screenX, int screenY, float scale, int screenMouseX, int screenMouseY, boolean interactive) {
 		Font font = Minecraft.getInstance().font;
-		int x = window.x;
-		int y = window.y;
-		int w = window.w;
-		int h = window.h;
-		Theme.panel(graphics, x, y, w, h, interactive ? Theme.PANEL : 0xE81C1C20);
-		graphics.fill(x, y, x + 2, y + h, 0xFF000000 | window.accent);
+		HudComponent component = window.component;
+		List<Social.Entry> chat = OrbitClient.get().social().chat(window.friend);
+		int mouseX = (int) Math.floor((screenMouseX - screenX) / scale);
+		int mouseY = (int) Math.floor((screenMouseY - screenY) / scale);
+		int x = 0;
+		int y = 0;
+		int w = window.w();
+		int h = window.h();
+		int accent = 0xFF000000 | component.accent;
+		int textColor = 0xFF000000 | component.color;
+		graphics.push();
+		graphics.translate(screenX, screenY);
+		graphics.scale(scale, scale);
+		if (component.background || interactive) {
+			Theme.panel(graphics, x, y, w, h, interactive ? Theme.PANEL : 0xE81C1C20);
+			graphics.fill(x, y, x + 2, y + h, accent);
+		}
 		// Title bar, like the update window's: face and name, then minimize and close.
 		graphics.fill(x + 1, y + TITLE - 1, x + w - 1, y + TITLE, Theme.BORDER);
 		SocialPopups.face(graphics, window.friend, window.name, x + 4, y + 3, 10);
-		graphics.text(font, Theme.clip(font, Component.literal(window.name), w - 56), x + 18, y + 4, Theme.TEXT, false);
+		graphics.text(font, Theme.clip(font, Component.literal(window.name), w - 56), x + 18, y + 4, textColor, false);
 		int minimizeX = x + w - 34;
 		int closeX = x + w - 17;
 		boolean minimizeHot = Theme.inside(mouseX, mouseY, minimizeX, y + 1, 16, TITLE - 2);
@@ -344,12 +316,17 @@ public final class FloatingChats {
 		}
 		Theme.icon(graphics, "close", closeX + 4, y + 3, closeHot ? Theme.TEXT : Theme.MUTED);
 
-		// The messages, newest at the bottom.
+		graphics.pop();
+
+		// The messages, newest at the bottom. What is cut off is in screen pixels.
 		int top = y + TITLE + 2;
 		int bottom = window.canWrite() ? window.inputY() - 3 : y + h - 4;
 		int bubbleMax = Math.max(40, (w - 12) * 4 / 5);
 		UUID me = OrbitClient.get().social().me();
-		graphics.enableScissor(x + 1, top, x + w - 1, bottom);
+		graphics.enableScissor(screenX + Math.round(scale), screenY + Math.round(top * scale), screenX + Math.round((w - 1) * scale), screenY + Math.round(bottom * scale));
+		graphics.push();
+		graphics.translate(screenX, screenY);
+		graphics.scale(scale, scale);
 		int cy = bottom - 2 + window.scroll;
 		int height = 0;
 		for (int i = chat.size() - 1; i >= 0; i--) {
@@ -377,10 +354,10 @@ public final class FloatingChats {
 					// End-to-end encrypted: the dashed outline of the Social screen.
 					Theme.dashed(graphics, bx - 2, cy - 2, bw + 4, bh + 4, 0xFFB0B0BA);
 				}
-				Theme.bubble(graphics, bx, cy, bw, bh, grey ? THEIRS : mine ? 0xFF000000 | window.accent : THEIRS, 1, mine);
+				Theme.bubble(graphics, bx, cy, bw, bh, grey ? THEIRS : mine ? accent : THEIRS, 1, mine);
 				int ly = cy + 3;
 				for (FormattedCharSequence line : lines) {
-					graphics.text(font, line, bx + 4, ly, grey ? Theme.MUTED : Theme.TEXT, false);
+					graphics.text(font, line, bx + 4, ly, grey ? Theme.MUTED : textColor, false);
 					ly += 9;
 				}
 				if (entry.edited() && !entry.deleted() && p == 0) {
@@ -390,14 +367,23 @@ public final class FloatingChats {
 				}
 			}
 		}
+		graphics.pop();
 		graphics.disableScissor();
+		graphics.push();
+		graphics.translate(screenX, screenY);
+		graphics.scale(scale, scale);
 		window.maxScroll = Math.max(0, height - (bottom - top) + 4);
 		window.scroll = Clamp.clamp(window.scroll, 0, window.maxScroll);
 		if (chat.isEmpty()) {
 			graphics.centeredText(font, Component.translatable("orbit_cosmetic.social.say_hi").withStyle(ChatFormatting.GRAY), x + w / 2, (top + bottom) / 2 - 4, Theme.TEXT);
 		}
 
-		// The message box (typed in on its own small screen) and the resize corner.
+		if (!component.background && !interactive) {
+			// Only the messages float over the game.
+			graphics.pop();
+			return;
+		}
+		// The message box (typed in on its own small screen) and the corner that scales.
 		if (window.canWrite()) {
 			boolean typing = Compat.screen() instanceof FloatingChatInput input && input.window() == window;
 			boolean hot = Theme.inside(mouseX, mouseY, window.inputX(), window.inputY(), window.inputW(), INPUT);
@@ -420,20 +406,27 @@ public final class FloatingChats {
 			}
 		}
 		graphics.fill(gx + 2, gy + 2, gx + 3, gy + 3, grip);
+		graphics.pop();
 	}
 
-	/** Moves or resizes the window being dragged to the mouse (until the button is released). */
+	/** Moves or scales the window being dragged to the mouse (until the button is released). */
 	static void follow(int mouseX, int mouseY, int screenW, int screenH) {
 		Window window = dragging;
-		if (window == null) {
+		if (window == null || !exists(window)) {
+			dragging = null;
 			return;
 		}
+		HudComponent component = window.component;
 		if (resizing) {
-			window.w = Clamp.clamp(mouseX - window.x + dragX, MIN_W, Math.max(MIN_W, screenW - window.x));
-			window.h = Clamp.clamp(mouseY - window.y + dragY, MIN_H, Math.max(MIN_H, screenH - window.y));
+			float factor = Math.max((mouseX - window.x() + dragX) / (float) window.w(), (mouseY - window.y() + dragY) / (float) window.h());
+			float scale = Math.round(factor * 20) / 20F;
+			int[] at = {window.x(), window.y()};
+			component.scale = Clamp.clamp(scale, HudComponent.MIN_SCALE, HudComponent.MAX_SCALE);
+			if (!HudLayout.linked(component)) {
+				component.place(at[0], at[1], screenW, screenH);
+			}
 		} else {
-			window.x = mouseX - dragX;
-			window.y = mouseY - dragY;
+			HudLayout.move(component, mouseX - dragX - window.x(), mouseY - dragY - window.y(), screenW, screenH);
 		}
 		window.active = System.currentTimeMillis();
 	}
@@ -441,17 +434,21 @@ public final class FloatingChats {
 	/** A hidden window over the pause menu: see-through, its outline and name only. */
 	private static void drawGhost(OrbitGraphics graphics, Window window, boolean hovered) {
 		Font font = Minecraft.getInstance().font;
-		int x = window.x;
-		int y = window.y;
-		graphics.fill(x, y, x + window.w, y + window.h, hovered ? 0x501C1C20 : 0x281C1C20);
-		graphics.fill(x, y, x + window.w, y + TITLE, hovered ? 0x701C1C20 : 0x401C1C20);
-		Theme.dashed(graphics, x, y, window.w, window.h, hovered ? 0xA0ECECEF : 0x50ECECEF);
+		int w = window.w();
+		int h = window.h();
+		graphics.push();
+		graphics.translate(window.x(), window.y());
+		graphics.scale(window.scale(), window.scale());
+		graphics.fill(0, 0, w, h, hovered ? 0x501C1C20 : 0x281C1C20);
+		graphics.fill(0, 0, w, TITLE, hovered ? 0x701C1C20 : 0x401C1C20);
+		Theme.dashed(graphics, 0, 0, w, h, hovered ? 0xA0ECECEF : 0x50ECECEF);
 		Component show = Component.translatable("orbit_cosmetic.social.floating.show");
 		int showW = hovered ? font.width(show) + 8 : 0;
-		graphics.text(font, Theme.clip(font, Component.literal(window.name), window.w - 12 - showW), x + 6, y + 4, hovered ? 0xC0ECECEF : 0x70ECECEF, false);
+		graphics.text(font, Theme.clip(font, Component.literal(window.name), w - 12 - showW), 6, 4, hovered ? 0xC0ECECEF : 0x70ECECEF, false);
 		if (hovered) {
-			graphics.text(font, show, x + window.w - showW, y + 4, 0xC0A3A3AD, false);
+			graphics.text(font, show, w - showW, 4, 0xC0A3A3AD, false);
 		}
+		graphics.pop();
 	}
 
 	/** One bubble of a message: its text, or a grey line for what cannot show here. */
@@ -500,11 +497,14 @@ public final class FloatingChats {
 	private static @Nullable Window windowAt(double mouseX, double mouseY) {
 		long now = System.currentTimeMillis();
 		boolean ghosts = ghosts();
-		for (int i = WINDOWS.size() - 1; i >= 0; i--) {
-			Window window = WINDOWS.get(i);
+		List<Window> windows = usable();
+		for (int i = windows.size() - 1; i >= 0; i--) {
+			Window window = windows.get(i);
+			int x = window.localX(mouseX);
+			int y = window.localY(mouseY);
 			// A see-through hidden window only takes clicks on its title bar: the menu under it stays usable.
-			boolean ghost = window.hidden && ghosts && Theme.inside(mouseX, mouseY, window.x, window.y, window.w, TITLE);
-			if (ghost || shown(window, true, now) && Theme.inside(mouseX, mouseY, window.x, window.y, window.w, window.h)) {
+			boolean ghost = window.hidden && ghosts && Theme.inside(x, y, 0, 0, window.w(), TITLE);
+			if (ghost || shown(window, true, now) && Theme.inside(x, y, 0, 0, window.w(), window.h())) {
 				return window;
 			}
 		}
@@ -517,33 +517,31 @@ public final class FloatingChats {
 		if (window == null) {
 			return false;
 		}
-		WINDOWS.remove(window);
-		WINDOWS.add(window);
 		window.active = System.currentTimeMillis();
 		if (window.hidden) {
 			// A see-through hidden window: a click brings it back.
 			window.hidden = false;
 			return true;
 		}
-		int x = window.x;
-		int y = window.y;
-		if (Theme.inside(mouseX, mouseY, x + window.w - 17, y + 1, 16, TITLE - 2)) {
-			close(window);
+		int x = window.localX(mouseX);
+		int y = window.localY(mouseY);
+		if (Theme.inside(x, y, window.w() - 17, 1, 16, TITLE - 2)) {
+			HudLayout.removeAlone(window.component, Minecraft.getInstance().getWindow().getGuiScaledWidth(), Minecraft.getInstance().getWindow().getGuiScaledHeight());
 			closeInput(screen, window);
-		} else if (Theme.inside(mouseX, mouseY, x + window.w - 34, y + 1, 16, TITLE - 2)) {
+		} else if (Theme.inside(x, y, window.w() - 34, 1, 16, TITLE - 2)) {
 			window.hidden = true;
 			closeInput(screen, window);
-		} else if (mouseY < y + TITLE) {
+		} else if (y < TITLE) {
 			dragging = window;
 			resizing = false;
-			dragX = (int) mouseX - x;
-			dragY = (int) mouseY - y;
-		} else if (mouseX >= x + window.w - GRIP - 1 && mouseY >= y + window.h - GRIP - 1) {
+			dragX = (int) mouseX - window.x();
+			dragY = (int) mouseY - window.y();
+		} else if (x >= window.w() - GRIP - 1 && y >= window.h() - GRIP - 1) {
 			dragging = window;
 			resizing = true;
-			dragX = x + window.w - (int) mouseX;
-			dragY = y + window.h - (int) mouseY;
-		} else if (window.canWrite() && Theme.inside(mouseX, mouseY, window.inputX(), window.inputY(), window.inputW(), INPUT)) {
+			dragX = window.x() + window.component.scaledWidth() - (int) mouseX;
+			dragY = window.y() + window.component.scaledHeight() - (int) mouseY;
+		} else if (window.canWrite() && Theme.inside(x, y, window.inputX(), window.inputY(), window.inputW(), INPUT)) {
 			if (screen instanceof FloatingChatInput input && input.window() == window) {
 				return false;
 			}

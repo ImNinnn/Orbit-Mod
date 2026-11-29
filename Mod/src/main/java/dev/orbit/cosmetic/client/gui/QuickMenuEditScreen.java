@@ -22,7 +22,7 @@ import java.util.List;
 
 /**
  * Sets up the quick menu: pick one of its nine squares on the left, then what it does in the list on the right (a
- * menu, an action, an outfit, a skin, an emote, showing or hiding HUD components, or nothing).
+ * menu, an action, a command, an outfit, a skin, an emote, showing or hiding HUD components, or nothing).
  */
 public final class QuickMenuEditScreen extends OrbitScreen {
 	private static final int ROW = 16;
@@ -72,9 +72,18 @@ public final class QuickMenuEditScreen extends OrbitScreen {
 		}
 		heading("orbit_cosmetic.quick.group.actions");
 		for (QuickMenuLayout.Kind kind : new QuickMenuLayout.Kind[] {QuickMenuLayout.Kind.TOGGLE_COSMETICS, QuickMenuLayout.Kind.TOGGLE_HUD, QuickMenuLayout.Kind.PERSPECTIVE,
-			QuickMenuLayout.Kind.HIDE_GUI, QuickMenuLayout.Kind.PARTY_WARP}) {
+			QuickMenuLayout.Kind.HIDE_GUI, QuickMenuLayout.Kind.TAKE_SCREENSHOT, QuickMenuLayout.Kind.RECORD, QuickMenuLayout.Kind.REPLAY}) {
 			choices.add(new Choice(null, QuickMenuLayout.Action.of(kind)));
 		}
+		// The commands the squares have already (to edit, or use in another), then a new one.
+		heading("orbit_cosmetic.quick.group.commands");
+		for (int i = 0; i < QuickMenuLayout.CELLS; i++) {
+			QuickMenuLayout.Action action = QuickMenuLayout.get(i);
+			if (action.kind() == QuickMenuLayout.Kind.COMMAND && choices.stream().noneMatch(choice -> action.equals(choice.action()))) {
+				choices.add(new Choice(null, action));
+			}
+		}
+		choices.add(new Choice(null, QuickMenuLayout.Action.of(QuickMenuLayout.Kind.COMMAND)));
 		OrbitClient orbit = OrbitClient.get();
 		List<OrbitState.Outfit> outfits = orbit.state().outfits();
 		if (!outfits.isEmpty()) {
@@ -98,6 +107,10 @@ public final class QuickMenuEditScreen extends OrbitScreen {
 			heading("orbit_cosmetic.quick.group.components");
 			components.forEach(component -> choices.add(new Choice(null, new QuickMenuLayout.Action(QuickMenuLayout.Kind.TOGGLE_COMPONENT, component.id.toString()))));
 		}
+	}
+
+	private static Component label(QuickMenuLayout.Action action) {
+		return action.kind() == QuickMenuLayout.Kind.COMMAND && action.arg().isEmpty() ? Component.translatable("orbit_cosmetic.quick.command.new") : action.label();
 	}
 
 	private void heading(String key) {
@@ -137,7 +150,12 @@ public final class QuickMenuEditScreen extends OrbitScreen {
 				rows.add(null);
 				continue;
 			}
-			Hotspot row = addRenderableWidget(new Hotspot(choice.action().label(), h -> {
+			Hotspot row = addRenderableWidget(new Hotspot(label(choice.action()), h -> {
+				if (choice.action().kind() == QuickMenuLayout.Kind.COMMAND && (choice.action().arg().isEmpty() || choice.action().equals(QuickMenuLayout.get(selected)))) {
+					// A new one, or the square's own clicked again: typed in.
+					dev.orbit.cosmetic.client.compat.Compat.setScreen(new QuickCommandScreen(this, choice.action(), action -> QuickMenuLayout.set(selected, action)));
+					return;
+				}
 				QuickMenuLayout.set(selected, choice.action());
 				rebuildWidgets();
 			}));
@@ -201,10 +219,10 @@ public final class QuickMenuEditScreen extends OrbitScreen {
 			if (action.kind() != QuickMenuLayout.Kind.EMPTY) {
 				Theme.icon(graphics, action.kind().icon, lx + 4, y + 3, action.kind().icon.equals("orbit") ? Theme.RED : Theme.MUTED);
 			}
-			Component label = action.kind() == QuickMenuLayout.Kind.EMPTY ? Component.translatable("orbit_cosmetic.quick.action.empty") : action.label();
+			Component label = action.kind() == QuickMenuLayout.Kind.EMPTY ? Component.translatable("orbit_cosmetic.quick.action.empty") : label(action);
 			graphics.text(font, Theme.clip(font, label, lw - 40), lx + 18, y + 4, Theme.TEXT, false);
 			if (isCurrent) {
-				Theme.icon(graphics, "check_small", lx + lw - 13, y + 3, Theme.GREEN);
+				Theme.icon(graphics, action.kind() == QuickMenuLayout.Kind.COMMAND ? "edit" : "check_small", lx + lw - 13, y + 3, Theme.GREEN);
 			}
 			row.drawFocus(graphics);
 		}
