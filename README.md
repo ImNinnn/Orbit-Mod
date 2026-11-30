@@ -62,7 +62,8 @@ Catalog, the item you pick shows on the player without a selection tint.
 With Essential installed, your player moves to the left edge of the screen and Orbit's buttons to the right edge.
 When their names don't fit, the buttons turn square (their names show when you point at them); on very small
 windows they line up along the top. In the settings, **Grid background** and **Minecraft buttons** switch Orbit's
-screens to Minecraft's own menu background and button texture; small windows (Host, Statistics, dialogs) always
+screens to Minecraft's own menu background and button texture, and **Grid style** makes the grid move, in two layers
+(as in Galaxy's Orbit theme); small windows (Host, Statistics, dialogs) always
 sit on Minecraft's blurred background.
 
 The first time you start the game with Orbit, it asks you to accept the
@@ -103,8 +104,8 @@ hidden component stays in the layout, dimmed in the editor), **Pinned** (see pro
 and the **accent colour** (the bar on the left, labels, pressed keys and the compass marker: Orbit red, any colour
 or a hex code), **Reset size** and **Remove** (or Delete). The arrow keys move the one picked by a pixel (ten with
 Shift). A component whose text gets longer grows away from the nearest side of the screen (to the left on the
-right side, both ways in the middle). **Add component** shows a card with a live preview of each, to add as many
-times as you like:
+right side, both ways in the middle). **Add component** lists them by category (Information, Player,
+World, Social, Media & notes) with a live preview of each and a search, to add as many times as you like:
 
 * **FPS**.
 * **Coordinates** (X, Y, Z) and **Rotation** (yaw, pitch and the direction you face): stacked, or on one line.
@@ -186,12 +187,12 @@ them. They show in the world with how far they are (their name when you look at 
 ### Chat: emojis and bubbles
 
 Type `:sob:` in the game's chat or Orbit's chats and it becomes the emoji; while you type a name, the emojis it may be
-are offered (click one). Names and emojis others write show as pictures too. A message of nothing but emojis is large
+are offered (click one, or press Tab for the first). Names and emojis others write show as pictures too. A message of nothing but emojis is large
 and has no bubble. A resource pack with emojis of its own replaces Orbit's for most of them. **Emojis** in the settings
 turns all of it off.
 
-When a player near you writes in the game's chat, their message shows over their head for a few seconds (**Chat
-bubbles** in the settings). Servers write chat in many ways: a line counts as a player's when it starts with the name
+With **Chat bubbles** on (in the settings; off at first), when a player near you writes in the game's chat, their
+message shows over their head for a few seconds. Servers write chat in many ways: a line counts as a player's when it starts with the name
 of someone on the server.
 
 ### Quick menu
@@ -518,9 +519,16 @@ Open it with **B**, or with **Wardrobe** in Orbit's buttons on the title and pau
     away. After a change, the next skin change waits until a minute has passed (capes have their own minute);
     changes made meanwhile wait, and only the last one is sent. Other Orbit
     players see a skin as soon as Mojang has accepted it, and at once for a skin you wore before; capes always at
-    once. Mojang checks every skin, so a skin it refuses is never shown to anyone. **+** saves your current
-    Minecraft skin into `Orbit/Skins`. Skins and capes are not featured items: a feature ban does not limit them.
-  * **Outfits**: saved looks (cosmetics with their textures, skin and cape). **+** keeps what you wear as a new
+    once. Mojang checks every skin, so a skin it refuses is never shown to anyone. **+** adds PNG files you
+    choose (or drag them onto the screen): skins and Orbit capes, told apart by their picture. The arrow next to it
+    saves your current Minecraft skin into `Orbit/Skins`. Skins and Minecraft capes are not featured items: a feature
+    ban does not limit them.
+  * **Orbit capes** (in Skins): capes of your own, in `Orbit/Capes` (PNG, 64x32 or the same shape up to 512x256; the
+    elytra too if it is drawn). Orbit players see yours instead of your Minecraft cape, which everyone else still
+    sees: wear one of each (the Minecraft cape worn is outlined green, the Orbit cape red). They are shared like
+    cosmetics: only the pixels, and only on servers, with the same size limit, reports and bans. Players with an Orbit
+    older than 2.4.5 see a stiff cape on your back.
+  * **Outfits**: saved looks (cosmetics with their textures, skin and capes). **+** keeps what you wear as a new
     outfit; select one to rename it, **Wear** it, or replace it with what you wear now.
 * **Alternate textures**: hover a cosmetic that has several styles (also in the Featured Catalog) and pick one with
   the colour buttons on the left of its tile. Other players see the style you chose; a style picked in the catalog

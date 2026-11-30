@@ -2,14 +2,17 @@ package dev.orbit.cosmetic.client.render;
 
 import dev.orbit.cosmetic.common.util.Lists;
 import dev.orbit.cosmetic.client.gfx.OrbitImage;
+import dev.orbit.cosmetic.client.gfx.OrbitTextures;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.common.model.BBModelParser;
 import dev.orbit.cosmetic.common.model.CosmeticModel;
 import dev.orbit.cosmetic.common.model.ModelLimits;
+import dev.orbit.cosmetic.common.model.OrbitCape;
 import dev.orbit.cosmetic.common.model.TextureData;
 import dev.orbit.cosmetic.common.model.TextureStyles;
 import dev.orbit.cosmetic.common.protocol.AssetId;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 
 import java.io.IOException;
@@ -37,7 +40,26 @@ public final class CosmeticRegistry {
 		BakedCosmetic baked;
 		CosmeticModel model;
 		String failure;
+		/** An Orbit cape's texture (then nothing is baked). */
+		Cape cape;
 		long lastUsed = System.currentTimeMillis();
+
+		void release() {
+			if (baked != null) {
+				baked.release();
+			}
+			if (cape != null) {
+				OrbitTextures.release(cape.texture());
+			}
+		}
+	}
+
+	/**
+	 * An Orbit cape (see {@link OrbitCape}).
+	 *
+	 * @param elytra whether the picture has an elytra too
+	 */
+	public record Cape(Identifier texture, boolean elytra) {
 	}
 
 	private final Map<AssetId, Holder> holders = new HashMap<>();
@@ -87,6 +109,54 @@ public final class CosmeticRegistry {
 		return holders.containsKey(id);
 	}
 
+	/** The Orbit cape this file holds, or null: it is not one, or it is not loaded (yet). Main thread. */
+	public Cape cape(AssetId id) {
+		Holder holder = holders.get(id);
+		if (holder == null || holder.cape == null) {
+			return null;
+		}
+		holder.lastUsed = System.currentTimeMillis();
+		return holder.cape;
+	}
+
+	/** Loads one of the player's own Orbit capes. */
+	public void prepareCape(AssetId id, byte[] png) {
+		if (!holders.containsKey(id)) {
+			Holder holder = new Holder();
+			holders.put(id, holder);
+			Util.backgroundExecutor().execute(() -> decodeCape(id, holder, png));
+		}
+	}
+
+	private void decodeCape(AssetId id, Holder holder, byte[] png) {
+		OrbitImage image;
+		boolean elytra = false;
+		try {
+			image = OrbitImage.read(png);
+			int unit = image.width() / 64;
+			for (int x = 22 * unit; x < 46 * unit && !elytra; x++) {
+				for (int y = 0; y < 22 * unit && !elytra; y++) {
+					elytra = image.pixel(x, y) >>> 24 != 0;
+				}
+			}
+		} catch (IOException | RuntimeException e) {
+			OrbitClient.LOGGER.warn("Could not decode the Orbit cape {}", id.shortHex(), e);
+			Minecraft.getInstance().execute(() -> fail(id, holder, "The picture could not be decoded"));
+			return;
+		}
+		boolean withElytra = elytra;
+		Minecraft.getInstance().execute(() -> {
+			if (holders.get(id) != holder) {
+				image.close(); // released while decoding
+				return;
+			}
+			Identifier texture = Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "orbit_cape/" + id.hex());
+			OrbitTextures.register(texture, "Orbit cape " + id.shortHex(), image);
+			holder.cape = new Cape(texture, withElytra);
+			holder.state = State.READY;
+		});
+	}
+
 	/** Bakes an already parsed model (local library files). */
 	public void prepare(AssetId id, CosmeticModel model) {
 		if (holders.containsKey(id)) {
@@ -106,6 +176,11 @@ public final class CosmeticRegistry {
 		Holder holder = new Holder();
 		holders.put(id, holder);
 		Util.backgroundExecutor().execute(() -> {
+			byte[] cape = OrbitCape.unwrap(bytes);
+			if (cape != null) {
+				decodeCape(id, holder, cape);
+				return;
+			}
 			BBModelParser.Result result = BBModelParser.parse(bytes, null, limits);
 			if (!result.ok()) {
 				String reason = result.errors().isEmpty() ? "invalid model" : Lists.first(result.errors()).message();
@@ -215,9 +290,7 @@ public final class CosmeticRegistry {
 			if (holder.state == State.LOADING || now - holder.lastUsed < RELEASE_DELAY_MS) {
 				return false;
 			}
-			if (holder.baked != null) {
-				holder.baked.release();
-			}
+			holder.release();
 			return true;
 		});
 	}
@@ -225,16 +298,14 @@ public final class CosmeticRegistry {
 	/** Forgets a cosmetic immediately (e.g. the local file changed). */
 	public void invalidate(AssetId id) {
 		Holder holder = holders.remove(id);
-		if (holder != null && holder.baked != null) {
-			holder.baked.release();
+		if (holder != null) {
+			holder.release();
 		}
 	}
 
 	public void releaseAll() {
 		for (Holder holder : holders.values()) {
-			if (holder.baked != null) {
-				holder.baked.release();
-			}
+			holder.release();
 		}
 		holders.clear();
 	}

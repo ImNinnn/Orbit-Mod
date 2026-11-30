@@ -911,7 +911,7 @@ public final class HudComponent {
 		for (Near each : found) {
 			graphics.fill(5, y, 20, y + 15, 0x40000000);
 			if (each.entity() instanceof net.minecraft.client.player.AbstractClientPlayer other) {
-				dev.orbit.cosmetic.client.social.SocialPopups.face(graphics, other.getUUID(), other.getGameProfile().name(), 7, y + 2, 11);
+				graphics.face(dev.orbit.cosmetic.client.gfx.OrbitSkin.of(other), 7, y + 2, 11);
 			} else if (each.entity() != null) {
 				graphics.pop();
 				int x0 = screenX + Math.round(5 * scale);
@@ -1785,10 +1785,27 @@ public final class HudComponent {
 		return height;
 	}
 
+	/** The line over a container's items: "Contents" or "Empty", and when they were last seen. */
+	private static String contentsLabel(LookDetails.Extras extras, boolean empty) {
+		String label = Component.translatable(empty ? "orbit_cosmetic.hud.look.empty" : "orbit_cosmetic.hud.look.contents").getString();
+		if (extras.seenAt() > 0) {
+			long minutes = (System.currentTimeMillis() - extras.seenAt()) / 60_000;
+			label += " · " + Component.translatable("orbit_cosmetic.hud.look.seen", minutes < 1 ? Component.translatable("orbit_cosmetic.hud.look.seen.now").getString()
+				: Component.translatable("orbit_cosmetic.hud.look.seen.minutes", minutes).getString()).getString();
+		}
+		return label;
+	}
+
 	private static int extrasWidth(LookDetails.Extras extras, Font font) {
 		int width = 0;
-		if (extras.contents() != null && !extras.contents().stream().allMatch(ItemStack::isEmpty)) {
-			width = 9 * 18 + 12;
+		if (extras.contents() != null) {
+			boolean empty = extras.contents().stream().allMatch(ItemStack::isEmpty);
+			width = Math.max(font.width(contentsLabel(extras, empty)) + 12, empty ? 0 : 9 * 18 + 12);
+		}
+		width = Math.max(width, extras.armor().isEmpty() ? 0 : extras.armor().size() * 18 + 10);
+		for (LookDetails.Bar bar : extras.bars()) {
+			// Its label, and room for the bar after it.
+			width = Math.max(width, font.width(bar.label()) + 62);
 		}
 		for (Component stat : extras.stats()) {
 			width = Math.max(width, font.width(stat) + 12);
@@ -1817,13 +1834,7 @@ public final class HudComponent {
 		if (extras.contents() != null) {
 			List<ItemStack> contents = extras.contents();
 			boolean empty = contents.stream().allMatch(ItemStack::isEmpty);
-			String label = Component.translatable(empty ? "orbit_cosmetic.hud.look.empty" : "orbit_cosmetic.hud.look.contents").getString();
-			if (extras.seenAt() > 0) {
-				long minutes = (System.currentTimeMillis() - extras.seenAt()) / 60_000;
-				label += " · " + Component.translatable("orbit_cosmetic.hud.look.seen", minutes < 1 ? Component.translatable("orbit_cosmetic.hud.look.seen.now").getString()
-					: Component.translatable("orbit_cosmetic.hud.look.seen.minutes", minutes).getString()).getString();
-			}
-			graphics.text(font, label, 6, y + 2, Theme.FAINT, false);
+			graphics.text(font, contentsLabel(extras, empty), 6, y + 2, Theme.FAINT, false);
 			y += 11;
 			if (!empty) {
 				for (int i = 0; i < contents.size(); i++) {

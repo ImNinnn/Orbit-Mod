@@ -126,11 +126,16 @@ public final class SkinLibrary {
 		}
 	}
 
+	/** A name as a file name (without the ending); {@code otherwise} starts it when nothing usable is left. */
+	static String fileName(String name, String otherwise) {
+		String base = name.trim().replace(' ', '_').replaceAll("[^A-Za-z0-9._-]", "");
+		return base.isEmpty() || base.startsWith(".") ? otherwise + base : base;
+	}
+
 	/** Saves a skin into the folder as {@code <name>_<classic|slim>.png} and returns its key. */
 	public String save(String name, boolean slim, byte[] png) throws IOException {
 		Files.createDirectories(folder);
-		String base = name.trim().replace(' ', '_').replaceAll("[^A-Za-z0-9._-]", "");
-		base = base.isEmpty() || base.startsWith(".") ? "skin" + base : base;
+		String base = fileName(name, "skin");
 		String suffix = slim ? "_slim" : "_classic";
 		Path target = folder.resolve(base + suffix + ".png");
 		for (int i = 2; Files.exists(target); i++) {

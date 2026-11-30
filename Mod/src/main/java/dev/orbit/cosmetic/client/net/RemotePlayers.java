@@ -6,6 +6,7 @@ import dev.orbit.cosmetic.client.anim.Wearer;
 import dev.orbit.cosmetic.client.library.EmoteLibrary;
 import dev.orbit.cosmetic.client.library.LocalCosmetic;
 import dev.orbit.cosmetic.client.render.CosmeticRegistry;
+import dev.orbit.cosmetic.client.skin.CapeLibrary;
 import dev.orbit.cosmetic.common.model.ModelLimits;
 import dev.orbit.cosmetic.common.protocol.AssetId;
 import dev.orbit.cosmetic.common.protocol.EquippedCosmetic;
@@ -102,6 +103,11 @@ public final class RemotePlayers {
 		EmoteLibrary.EmoteFile emote = orbit.emotes().findFile(id);
 		if (emote != null && emote.model() != null) {
 			registry.prepare(id, emote.model());
+			return;
+		}
+		CapeLibrary.LocalCape cape = orbit.skins().capes().find(id);
+		if (cape != null) {
+			registry.prepareCape(id, cape.png());
 			return;
 		}
 		readingCache.add(id);

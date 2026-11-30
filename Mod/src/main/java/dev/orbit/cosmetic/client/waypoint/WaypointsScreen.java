@@ -31,6 +31,11 @@ public final class WaypointsScreen extends OrbitScreen {
 	}
 
 	@Override
+	protected boolean isSmallWindow() {
+		return true;
+	}
+
+	@Override
 	protected int[] panel() {
 		int w = Math.min(width - 20, 360);
 		int h = Math.min(height - 16, 270);

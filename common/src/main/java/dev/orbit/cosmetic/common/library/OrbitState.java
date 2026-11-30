@@ -49,6 +49,8 @@ public final class OrbitState {
 		public Map<String, Integer> styles = new LinkedHashMap<>();
 		public String skin;
 		public String cape;
+		/** The Orbit cape (a file in Orbit/Capes), "" for none; null keeps whatever is worn. */
+		public String orbitCape;
 		/**
 		 * Cosmetics of the outfit (restored from Orbit Cloud) whose files are on neither this computer nor Orbit
 		 * Cloud: shown as missing, and kept so the outfit stays whole for the other computers.
@@ -85,6 +87,8 @@ public final class OrbitState {
 		String skin;
 		/** The cape worn: an ID, "" for none, or null for the account's own. */
 		String cape;
+		/** The Orbit cape worn (a file name in Orbit/Capes), or null for none. */
+		String orbitCape;
 		/** Skin file hash -> Mojang's texture of it, once Mojang accepted it (so switching back needs no upload). */
 		Map<String, String> skinTextures = new LinkedHashMap<>();
 		List<Outfit> outfits = new ArrayList<>();
@@ -96,14 +100,16 @@ public final class OrbitState {
 		String account;
 	}
 
-	/** An account's skin and cape, as {@link Stored#skin} and {@link Stored#cape}. */
+	/** An account's skin and capes, as {@link Stored#skin}, {@link Stored#cape} and {@link Stored#orbitCape}. */
 	private static final class Look {
 		String skin;
 		String cape;
+		String orbitCape;
 
-		Look(String skin, String cape) {
+		Look(String skin, String cape, String orbitCape) {
 			this.skin = skin;
 			this.cape = cape;
+			this.orbitCape = orbitCape;
 		}
 	}
 
@@ -139,15 +145,24 @@ public final class OrbitState {
 		stored.cape = cape;
 	}
 
+	public String orbitCape() {
+		return stored.orbitCape;
+	}
+
+	public void setOrbitCape(String orbitCape) {
+		stored.orbitCape = orbitCape;
+	}
+
 	/**
 	 * The player switched account: the old account's skin and cape are kept for it, and the new account's come back
 	 * (its own skin and cape when it never chose any). Each account looks as its player made it.
 	 */
 	public void switchLook(String oldAccount, String newAccount) {
-		stored.looks.put(oldAccount, new Look(stored.skin, stored.cape));
+		stored.looks.put(oldAccount, new Look(stored.skin, stored.cape, stored.orbitCape));
 		Look look = stored.looks.get(newAccount);
 		stored.skin = look == null ? null : look.skin;
 		stored.cape = look == null ? null : look.cape;
+		stored.orbitCape = look == null ? null : look.orbitCape;
 		stored.account = newAccount;
 	}
 

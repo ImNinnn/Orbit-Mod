@@ -280,6 +280,9 @@ public final class QuickMenuLayout {
 			if (outfit.cape != null && !outfit.cape.equals(orbit.state().cape())) {
 				orbit.skins().wearCape(outfit.cape);
 			}
+			if (outfit.orbitCape != null) {
+				orbit.skins().wearOrbitCape(orbit.skins().capes().find(outfit.orbitCape));
+			}
 			Notifications.success(Component.translatable("orbit_cosmetic.outfits.wearing", outfit.name), null);
 		}
 	}

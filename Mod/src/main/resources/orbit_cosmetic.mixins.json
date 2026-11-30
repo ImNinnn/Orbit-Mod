@@ -19,6 +19,7 @@
 		"ChannelMixin",
 		"ChatComponentAccessor",
 		"ChatComponentMixin",
+		"ChatScreenMixin",
 		"ConnectScreenMixin",
 		"BrewingDataAccessor",
 		"FurnaceDataAccessor",

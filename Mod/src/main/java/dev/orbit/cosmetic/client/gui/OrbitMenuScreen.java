@@ -27,6 +27,8 @@ import dev.orbit.cosmetic.common.cloud.CatalogItem;
 import dev.orbit.cosmetic.common.cloud.FeaturedCheck;
 import dev.orbit.cosmetic.client.render.BakedCosmetic;
 import dev.orbit.cosmetic.client.skin.MojangAccount;
+import dev.orbit.cosmetic.client.skin.CapeLibrary;
+import dev.orbit.cosmetic.client.skin.SkinImport;
 import dev.orbit.cosmetic.client.skin.SkinLibrary;
 import dev.orbit.cosmetic.common.anim.AnimationClip;
 import dev.orbit.cosmetic.common.anim.AnimationSettings;
@@ -127,7 +129,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 	}
 
 	/** Something shown as a tile. */
-	sealed interface Item permits MyCosmetic, MyEmote, CatalogEntry, BundleEntry, SkinEntry, CapeEntry, OutfitEntry {
+	sealed interface Item permits MyCosmetic, MyEmote, CatalogEntry, BundleEntry, SkinEntry, CapeEntry, OrbitCapeEntry, OutfitEntry {
 		String key();
 
 		String name();
@@ -162,6 +164,17 @@ public final class OrbitMenuScreen extends OrbitScreen {
 
 		public String name() {
 			return cape == null ? Component.translatable("orbit_cosmetic.skins.no_cape").getString() : cape.alias();
+		}
+	}
+
+	/** An Orbit cape in Orbit/Capes. */
+	record OrbitCapeEntry(CapeLibrary.LocalCape cape) implements Item {
+		public String key() {
+			return "q:" + cape.key();
+		}
+
+		public String name() {
+			return cape.name();
 		}
 	}
 
@@ -310,6 +323,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		orbit().library().addListener(libraryListener);
 		orbit().emotes().addListener(libraryListener);
 		orbit().skins().library().addListener(libraryListener);
+		orbit().skins().capes().addListener(libraryListener);
 		if (section == Section.SKINS) {
 			orbit().skins().account().refresh();
 		}
@@ -398,8 +412,11 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			}));
 			headerRight -= filterWidth + 4;
 		} else if (section == Section.SKINS) {
-			addRenderableWidget(FlatButton.icon(headerRight - 16, panelY + 3, 16, "plus", Component.translatable("orbit_cosmetic.skins.save_current"), FlatButton.Style.SECONDARY,
-				b -> saveAccountSkin()));
+			addRenderableWidget(FlatButton.icon(headerRight - 16, panelY + 3, 16, "plus", Component.translatable("orbit_cosmetic.skins.add"), FlatButton.Style.SECONDARY,
+				b -> FilePicker.pngs(Component.translatable("orbit_cosmetic.skins.add.title"), SkinImport::add, () -> FilePicker.openFolder(orbit().paths().root()))));
+			headerRight -= 20;
+			addRenderableWidget(FlatButton.icon(headerRight - 16, panelY + 3, 16, "download", Component.translatable("orbit_cosmetic.skins.save_current"),
+				FlatButton.Style.SECONDARY, b -> saveAccountSkin()));
 			headerRight -= 20;
 		} else if (section == Section.OUTFITS) {
 			addRenderableWidget(FlatButton.icon(headerRight - 16, panelY + 3, 16, "plus", Component.translatable("orbit_cosmetic.outfits.new"), FlatButton.Style.SECONDARY,
@@ -436,6 +453,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		orbit().library().removeListener(libraryListener);
 		orbit().emotes().removeListener(libraryListener);
 		orbit().skins().library().removeListener(libraryListener);
+		orbit().skins().capes().removeListener(libraryListener);
 	}
 
 	private void setSection(Section next) {
@@ -570,6 +588,13 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			capes.removeIf(item -> !search.isEmpty() && !item.name().toLowerCase(Locale.ROOT).contains(search));
 			y = separator(Component.translatable("orbit_cosmetic.skins.capes"), result, y);
 			y = pack(capes, result, y);
+			List<Item> orbitCapes = new ArrayList<>();
+			orbit().skins().capes().capes().forEach(cape -> orbitCapes.add(new OrbitCapeEntry(cape)));
+			orbitCapes.removeIf(item -> !search.isEmpty() && !item.name().toLowerCase(Locale.ROOT).contains(search));
+			if (!orbitCapes.isEmpty()) {
+				y = separator(Component.translatable("orbit_cosmetic.capes"), result, y);
+				y = pack(orbitCapes, result, y);
+			}
 		} else if (bundles.isEmpty()) {
 			y = pack(items, result, y);
 		} else {
@@ -786,6 +811,9 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		} else if (item instanceof SkinEntry skin) {
 			SkinLibrary.LocalSkin current = orbit().skins().library().find(skin.skin().key());
 			return current == null ? null : new SkinEntry(current);
+		} else if (item instanceof OrbitCapeEntry cape) {
+			CapeLibrary.LocalCape current = orbit().skins().capes().find(cape.cape().key());
+			return current == null ? null : new OrbitCapeEntry(current);
 		} else if (item instanceof OutfitEntry outfit) {
 			return outfit.index() < orbit().state().outfits().size() && orbit().state().outfits().get(outfit.index()) == outfit.outfit() ? item : null;
 		} else {
@@ -807,9 +835,11 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			showCatalogItem(model, bundle.bundle().items());
 		} else if (item instanceof SkinEntry skin) {
 			model.setWorn(orbit().equipped());
-			model.setSkin(orbit().skins().with(orbit().accountSkin(), skin.skin(), orbit().skins().cape()));
+			model.setSkin(orbit().skins().withOrbitCape(orbit().skins().with(orbit().accountSkin(), skin.skin(), orbit().skins().cape()), orbit().skins().orbitCape()));
 		} else if (item instanceof CapeEntry cape) {
 			model.setSkin(orbit().skins().with(orbit().menuSkin(), null, cape.cape() == null ? "" : cape.cape().id()));
+		} else if (item instanceof OrbitCapeEntry cape) {
+			model.setSkin(orbit().skins().withOrbitCape(orbit().menuSkin(), cape.cape()));
 		} else if (item instanceof OutfitEntry outfit) {
 			model.setWorn(outfitCosmetics(outfit.outfit()));
 			model.setSkin(outfitSkin(outfit.outfit()));
@@ -831,7 +861,8 @@ public final class OrbitMenuScreen extends OrbitScreen {
 	/** How the player looks in an outfit: its skin and cape, or what is worn now where it has none. */
 	private dev.orbit.cosmetic.client.gfx.OrbitSkin outfitSkin(OrbitState.Outfit outfit) {
 		SkinLibrary.LocalSkin skin = outfit.skin == null ? orbit().skins().skin() : orbit().skins().library().find(outfit.skin);
-		return orbit().skins().with(orbit().accountSkin(), skin, outfit.cape != null ? outfit.cape : orbit().skins().cape());
+		return orbit().skins().withOrbitCape(orbit().skins().with(orbit().accountSkin(), skin, outfit.cape != null ? outfit.cape : orbit().skins().cape()),
+			outfit.orbitCape != null ? orbit().skins().capes().find(outfit.orbitCape) : orbit().skins().orbitCape());
 	}
 
 	/** Shows catalog items: cosmetics worn, their emotes played one after another; downloads them first (they are cached). */
@@ -943,9 +974,11 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		List<EquippedCosmetic> worn = new ArrayList<>(orbit().equipped());
 		panelPreview.setSkin(null);
 		if (selected instanceof SkinEntry skin) {
-			panelPreview.setSkin(orbit().skins().with(orbit().accountSkin(), skin.skin(), orbit().skins().cape()));
+			panelPreview.setSkin(orbit().skins().withOrbitCape(orbit().skins().with(orbit().accountSkin(), skin.skin(), orbit().skins().cape()), orbit().skins().orbitCape()));
 		} else if (selected instanceof CapeEntry cape) {
 			panelPreview.setSkin(orbit().skins().with(orbit().menuSkin(), null, cape.cape() == null ? "" : cape.cape().id()));
+		} else if (selected instanceof OrbitCapeEntry cape) {
+			panelPreview.setSkin(orbit().skins().withOrbitCape(orbit().menuSkin(), cape.cape()));
 		} else if (selected instanceof OutfitEntry outfit) {
 			worn = new ArrayList<>(outfitCosmetics(outfit.outfit()));
 			panelPreview.setSkin(outfitSkin(outfit.outfit()));
@@ -1150,6 +1183,17 @@ public final class OrbitMenuScreen extends OrbitScreen {
 					orbit().skins().wearCape(id);
 					refreshActions();
 				})).active = !worn;
+		} else if (selected instanceof OrbitCapeEntry cape) {
+			// Worn or taken off, whatever Minecraft cape is worn.
+			boolean worn = cape.cape().key().equals(orbit().state().orbitCape());
+			action(new FlatButton(x, y, w - 2 * (18 + 4), 18, Component.translatable(worn ? "orbit_cosmetic.capes.take_off" : "orbit_cosmetic.skins.wear"), worn ? "close" : "check",
+				worn ? FlatButton.Style.SECONDARY : FlatButton.Style.PRIMARY, b -> {
+					orbit().skins().wearOrbitCape(worn ? null : cape.cape());
+					refreshActions();
+				}));
+			action(FlatButton.icon(x + w - 18 * 2 - 4, y, 18, "folder", Component.translatable("orbit_cosmetic.menu.show_file"), FlatButton.Style.SECONDARY,
+				b -> Compat.openPath(orbit().skins().capes().folder())));
+			action(FlatButton.icon(x + w - 18, y, 18, "trash", Component.translatable("orbit_cosmetic.menu.delete"), FlatButton.Style.DANGER, b -> delete(cape.cape())));
 		} else if (selected instanceof OutfitEntry outfit) {
 			action(new FlatButton(x, y, w - 18 - 4, 18, Component.translatable("orbit_cosmetic.outfits.wear"), "check", FlatButton.Style.PRIMARY, b -> wearOutfit(outfit.outfit())));
 			action(FlatButton.icon(x + w - 18, y, 18, "trash", Component.translatable("orbit_cosmetic.menu.delete"), FlatButton.Style.DANGER, b -> deleteOutfit(outfit)));
@@ -1223,6 +1267,15 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		}, Component.translatable("orbit_cosmetic.menu.delete.confirm", skin.name()), Component.translatable("orbit_cosmetic.skins.delete.text")));
 	}
 
+	private void delete(CapeLibrary.LocalCape cape) {
+		Compat.setScreen(new ConfirmScreen(confirmed -> {
+			if (confirmed && orbit().skins().capes().delete(cape)) {
+				selected = null;
+			}
+			Compat.setScreen(this);
+		}, Component.translatable("orbit_cosmetic.menu.delete.confirm", cape.name()), Component.translatable("orbit_cosmetic.menu.delete.confirm.text")));
+	}
+
 	/** A new outfit with what is worn now. */
 	private void newOutfit() {
 		List<OrbitState.Outfit> outfits = orbit().state().outfits();
@@ -1246,6 +1299,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		}
 		outfit.skin = orbit().state().skin();
 		outfit.cape = orbit().state().cape();
+		outfit.orbitCape = orbit().skins().orbitCape() == null ? "" : orbit().state().orbitCape();
 		orbit().state().save();
 	}
 
@@ -1257,6 +1311,9 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		}
 		if (outfit.cape != null && !outfit.cape.equals(orbit().state().cape())) {
 			orbit().skins().wearCape(outfit.cape);
+		}
+		if (outfit.orbitCape != null) {
+			orbit().skins().wearOrbitCape(orbit().skins().capes().find(outfit.orbitCape));
 		}
 		Notifications.success(Component.translatable("orbit_cosmetic.outfits.wearing", outfit.name), null);
 		refreshActions();
@@ -1688,6 +1745,10 @@ public final class OrbitMenuScreen extends OrbitScreen {
 
 	@Override
 	public void onFilesDrop(List<Path> files) {
+		if (section == Section.SKINS) {
+			SkinImport.add(files);
+			return;
+		}
 		if (section == Section.EMOTES) {
 			int copied = 0;
 			for (Path file : files) {
@@ -1872,10 +1933,19 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			if (colors != null) {
 				graphics.fillGradient(x + 1, y + 1, x + p.w() - 1, y + p.h() - 1, colors[0], colors[1]);
 			}
-			graphics.outline(x, y, p.w(), p.h(), isSelected ? Theme.RED : p == hovered ? Theme.BORDER_LIGHT : Theme.BORDER);
+			boolean capeTile = item instanceof CapeEntry || item instanceof OrbitCapeEntry;
+			int worn = wornCapeColor(item);
+			graphics.outline(x, y, p.w(), p.h(), worn != 0 ? worn : isSelected ? capeTile ? Theme.TEXT : Theme.RED : p == hovered ? Theme.BORDER_LIGHT : Theme.BORDER);
+			if (worn != 0) {
+				// Both capes stand out at a glance: the Minecraft one green, the Orbit one red.
+				graphics.outline(x + 1, y + 1, p.w() - 2, p.h() - 2, worn);
+				if (isSelected) {
+					graphics.outline(x - 1, y - 1, p.w() + 2, p.h() + 2, Theme.TEXT);
+				}
+			}
 			Theme.bevel(graphics, x + 1, y + 1, p.w() - 2, p.h() - 2, 1);
 			float yaw = p == hovered ? (float) (orbit().menuTime() * 6 % 360) : 25;
-			if (item instanceof CapeEntry && p != hovered) {
+			if (capeTile && p != hovered) {
 				yaw += 180; // capes are seen from behind
 			}
 			if (item instanceof BundleEntry) {
@@ -1919,6 +1989,14 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			return List.of(Component.translatable(outdated ? "orbit_cosmetic.menu.update.available" : "orbit_cosmetic.menu.featured.unfeatured").getVisualOrderText());
 		}
 		return null;
+	}
+
+	/** The outline of a cape that is worn: green for the Minecraft cape, red for the Orbit cape; 0 for anything else. */
+	private static int wornCapeColor(Item item) {
+		if (item instanceof CapeEntry cape) {
+			return (cape.cape() == null ? "" : cape.cape().id()).equals(orbit().skins().cape()) ? Theme.GREEN : 0;
+		}
+		return item instanceof OrbitCapeEntry cape && cape.cape().key().equals(orbit().state().orbitCape()) ? Theme.RED : 0;
 	}
 
 	/** A tile's top and bottom colours: from its settings file or the catalog; bundles are red. Null for none. */
@@ -2002,6 +2080,16 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		} else if (item instanceof CapeEntry cape) {
 			if ((cape.cape() == null ? "" : cape.cape().id()).equals(orbit().skins().cape())) {
 				Theme.icon(graphics, "check", x + p.w() - 11, y + 2, Theme.GREEN);
+			}
+		} else if (item instanceof OrbitCapeEntry cape) {
+			boolean worn = cape.cape().key().equals(orbit().state().orbitCape());
+			CosmeticStatus status = CosmeticStatus.ofCape(cape.cape(), worn, orbit().backend());
+			graphics.fill(x + 3, y + 3, x + 8, y + 8, status.kind().color);
+			if (Theme.inside(mouseX, mouseY, x + 1, y + 1, 9, 9)) {
+				tooltip = List.of(status.kind().label().getVisualOrderText(), status.detail().copy().withStyle(ChatFormatting.GRAY).getVisualOrderText());
+			}
+			if (worn) {
+				Theme.icon(graphics, "check", x + p.w() - 11, y + 2, Theme.RED);
 			}
 		} else if (item instanceof OutfitEntry outfit) {
 			Theme.icon(graphics, "outfit", x + 2, y + 2, Theme.MUTED);
@@ -2180,6 +2268,8 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			line = skinStatus(skin.skin().key().equals(orbit().state().skin()), orbit().skins().mojangTexture(skin.skin()) != null, orbit().skins().account().isSkinPending(), orbit().skins().account().skinWaitingSeconds());
 		} else if (selected instanceof CapeEntry cape) {
 			line = skinStatus((cape.cape() == null ? "" : cape.cape().id()).equals(orbit().skins().cape()), true, orbit().skins().account().isCapePending(), orbit().skins().account().capeWaitingSeconds());
+		} else if (selected instanceof OrbitCapeEntry cape) {
+			line = CosmeticStatus.ofCape(cape.cape(), cape.cape().key().equals(orbit().state().orbitCape()), orbit().backend()).detail().copy().withStyle(ChatFormatting.GRAY);
 		} else if (selected instanceof OutfitEntry) {
 			line = Component.empty();
 		} else if (selected instanceof MyCosmetic cosmetic) {

@@ -3,6 +3,10 @@ package dev.orbit.cosmetic.client.skin;
 import dev.orbit.cosmetic.common.protocol.SkinSignal;
 import dev.orbit.cosmetic.client.gfx.OrbitSkin;
 import dev.orbit.cosmetic.client.Notifications;
+import dev.orbit.cosmetic.client.OrbitClient;
+import dev.orbit.cosmetic.client.anim.Wearer;
+import dev.orbit.cosmetic.client.render.CosmeticRegistry;
+import dev.orbit.cosmetic.common.model.OrbitCape;
 import dev.orbit.cosmetic.common.library.OrbitState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -18,10 +22,14 @@ import java.util.UUID;
  * {@link MojangAccount}, at most once a minute). Skins are shared as the textures Mojang made of them, so a skin is
  * shared once Mojang accepted it, and switching back to one it already has is instant for everyone. Skins and capes
  * are not part of the featured catalog, so feature bans do not limit them.
+ * <p>
+ * An Orbit cape is a picture of the player's own ({@code Orbit/Capes}), which Orbit players see instead of the
+ * Minecraft cape; everyone else still sees that one. It is shared like a cosmetic (see {@link OrbitCape}).
  */
 public final class OrbitSkins {
 	private final OrbitState state;
 	private final SkinLibrary library;
+	private final CapeLibrary capes;
 	private final SkinTextures textures;
 	private final MojangAccount account;
 	private final Runnable shareChanged;
@@ -30,9 +38,10 @@ public final class OrbitSkins {
 	private String lastProblem;
 
 	/** @param shareChanged called when what Orbit Cloud should share changed (publishes the presence) */
-	public OrbitSkins(OrbitState state, SkinLibrary library, SkinTextures textures, Runnable shareChanged) {
+	public OrbitSkins(OrbitState state, SkinLibrary library, CapeLibrary capes, SkinTextures textures, Runnable shareChanged) {
 		this.state = state;
 		this.library = library;
+		this.capes = capes;
 		this.textures = textures;
 		this.shareChanged = shareChanged;
 		this.account = new MojangAccount(Minecraft.getInstance()::execute, this::accepted, this::accountChanged);
@@ -40,6 +49,10 @@ public final class OrbitSkins {
 
 	public SkinLibrary library() {
 		return library;
+	}
+
+	public CapeLibrary capes() {
+		return capes;
 	}
 
 	public SkinTextures textures() {
@@ -75,6 +88,18 @@ public final class OrbitSkins {
 		state.setCape(capeId == null ? "" : capeId);
 		state.save();
 		account.setCape(capeId);
+		shareChanged.run();
+	}
+
+	/** The Orbit cape worn, or null. */
+	public CapeLibrary.LocalCape orbitCape() {
+		return capes.find(state.orbitCape());
+	}
+
+	/** Wears an Orbit cape (null: none). */
+	public void wearOrbitCape(CapeLibrary.LocalCape cape) {
+		state.setOrbitCape(cape == null ? null : cape.key());
+		state.save();
 		shareChanged.run();
 	}
 
@@ -147,7 +172,11 @@ public final class OrbitSkins {
 		if (local) {
 			return own(original);
 		}
-		SkinSignal signal = remote.get(player);
+		return withOrbitCape(player, withSignal(original, remote.get(player)));
+	}
+
+	/** {@code original} with the skin and cape another player chose in Orbit. */
+	private OrbitSkin withSignal(OrbitSkin original, SkinSignal signal) {
 		if (signal == null) {
 			return original;
 		}
@@ -159,9 +188,43 @@ public final class OrbitSkins {
 		return patch(original, body, signal.slim(), cape);
 	}
 
-	/** The local player as they look with their chosen skin and cape. */
+	/** {@code original} with the Orbit cape another player wears, unless their cosmetics are hidden. */
+	private static OrbitSkin withOrbitCape(UUID player, OrbitSkin original) {
+		OrbitClient orbit = OrbitClient.get();
+		Wearer wearer = orbit.remotes().wearers().get(player);
+		if (wearer == null || wearer.worn().isEmpty() || orbit.isHidden(player)) {
+			return original;
+		}
+		for (Wearer.Worn worn : wearer.worn()) {
+			CosmeticRegistry.Cape cape = orbit.registry().cape(worn.asset());
+			if (cape != null) {
+				return withCape(original, cape);
+			}
+		}
+		return original;
+	}
+
+	private static OrbitSkin withCape(OrbitSkin original, CosmeticRegistry.Cape cape) {
+		return cape.elytra() ? original.withCape(cape.texture()) : original.withCapeOnly(cape.texture());
+	}
+
+	/** {@code original} wearing one of the player's own Orbit capes (null: unchanged). */
+	public OrbitSkin withOrbitCape(OrbitSkin original, CapeLibrary.LocalCape cape) {
+		if (cape == null) {
+			return original;
+		}
+		CosmeticRegistry registry = OrbitClient.get().registry();
+		CosmeticRegistry.Cape loaded = registry.cape(cape.asset());
+		if (loaded == null) {
+			registry.prepareCape(cape.asset(), cape.png());
+			return original;
+		}
+		return withCape(original, loaded);
+	}
+
+	/** The local player as they look with their chosen skin and capes. */
 	public OrbitSkin own(OrbitSkin original) {
-		return with(original, skin(), state.cape());
+		return withOrbitCape(with(original, skin(), state.cape()), orbitCape());
 	}
 
 	/** {@code original} wearing a skin from Orbit/Skins (null: unchanged) and a cape (ID, "" for none, null: unchanged). */

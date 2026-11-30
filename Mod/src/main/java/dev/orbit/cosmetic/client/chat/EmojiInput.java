@@ -14,7 +14,7 @@ import java.util.List;
 
 /**
  * Emoji names typed in a message box: ":sob:" becomes the emoji at once, and while a name is being typed the emojis it
- * may be are offered over the box (click one).
+ * may be are offered over the box (click one, or Tab for the first, which is marked).
  */
 public final class EmojiInput {
 	private static final int ROW = 11;
@@ -46,10 +46,7 @@ public final class EmojiInput {
 				EditBox box = box(screen);
 				Emojis.Emoji picked = box == null ? null : at(mouseX, mouseY);
 				if (picked != null) {
-					int cursor = box.getCursorPosition();
-					String before = box.getValue().substring(0, cursor);
-					String done = before.substring(0, before.lastIndexOf(':')) + picked.text();
-					set(box, done + box.getValue().substring(cursor), done.length());
+					put(box, picked);
 				}
 				return picked != null;
 			});
@@ -63,6 +60,39 @@ public final class EmojiInput {
 			}
 		}
 		return null;
+	}
+
+	/** Tab in the game's chat: the first emoji offered. False when none is (Tab then does what it does in Minecraft). */
+	public static boolean tab(net.minecraft.client.gui.screens.Screen screen) {
+		EditBox box = box(screen);
+		return box != null && takes(box.getValue()) && tab(box);
+	}
+
+	/** Tab in a message box: writes the first emoji offered for what is being typed, if any is. */
+	public static boolean tab(EditBox box) {
+		Emojis.Emoji first = first(box.getValue().substring(0, box.getCursorPosition()));
+		if (first != null) {
+			put(box, first);
+		}
+		return first != null;
+	}
+
+	/** The first emoji offered for what is typed, or null. */
+	public static Emojis.Emoji first(String typed) {
+		String start = EmojiText.on() ? Emojis.typing(typed) : null;
+		List<Emojis.Emoji> found = start == null ? List.of() : Emojis.suggest(start, 1);
+		return found.isEmpty() ? null : found.get(0);
+	}
+
+	/** What is typed, its unfinished name replaced by an emoji. */
+	public static String finish(String typed, Emojis.Emoji emoji) {
+		return typed.substring(0, typed.lastIndexOf(':')) + emoji.text();
+	}
+
+	public static void put(EditBox box, Emojis.Emoji emoji) {
+		int cursor = box.getCursorPosition();
+		String done = finish(box.getValue().substring(0, cursor), emoji);
+		set(box, done + box.getValue().substring(cursor), done.length());
 	}
 
 	/** Commands are left as typed (they may hold such names), but for the ones that are messages. */
@@ -115,6 +145,10 @@ public final class EmojiInput {
 			int y = top + i * ROW;
 			if (Theme.inside(mouseX, mouseY, x, y, width, ROW)) {
 				graphics.fill(x, y, x + width, y + ROW, Theme.PANEL_HOVER);
+			}
+			if (i == 0) {
+				// What Tab writes.
+				graphics.fill(x, y, x + 1, y + ROW, Theme.RED);
 			}
 			graphics.text(font, offered.get(i).shown(), x + 3, y + 2, 0xFFFFFFFF, false);
 			graphics.text(font, ":" + offered.get(i).name() + ":", x + 17, y + 2, Theme.MUTED, false);

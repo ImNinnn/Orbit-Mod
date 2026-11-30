@@ -2,6 +2,8 @@ package dev.orbit.cosmetic.client.gui.ui;
 
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.OrbitClient;
+import net.minecraft.client.Minecraft;
+import dev.orbit.cosmetic.client.config.ClientConfig;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -37,6 +39,13 @@ public final class Theme {
 	/** Spacing of the background grid, in GUI pixels. */
 	public static final int GRID_SIZE = 20;
 
+	/** The moving grid: when it began, its nearer layer's speed (pixels a second), and that layer's crosses. */
+	private static final long GRID_START = System.nanoTime();
+	private static final double GRID_SPEED_X = 5;
+	private static final double GRID_SPEED_Y = 1.6;
+	private static final int CROSS_SIZE = 80;
+	private static final int CROSS = 0x16FFFFFF;
+
 	private Theme() {
 	}
 
@@ -50,7 +59,12 @@ public final class Theme {
 		grid(graphics, 0, 0, width, height);
 	}
 
+	/** The grid in an area: in place, or (the moving style) drifting in two layers. */
 	public static void grid(OrbitGraphics graphics, int x0, int y0, int x1, int y1) {
+		if (OrbitClient.get().config().gridStyle == ClientConfig.GridStyle.MOVING) {
+			movingGrid(graphics, x0, y0, x1, y1);
+			return;
+		}
 		for (int x = x0 - Math.floorMod(x0, GRID_SIZE); x < x1; x += GRID_SIZE) {
 			if (x >= x0) {
 				graphics.fill(x, y0, x + 1, y1, GRID);
@@ -61,6 +75,39 @@ public final class Theme {
 				graphics.fill(x0, y, x1, y + 1, GRID);
 			}
 		}
+	}
+
+	/** The moving grid, as in Galaxy's Orbit theme: the grid drifts slowly, crosses nearer than it about twice as fast. */
+	private static void movingGrid(OrbitGraphics graphics, int x0, int y0, int x1, int y1) {
+		double seconds = (System.nanoTime() - GRID_START) / 1.0e9;
+		int pixels = Math.max(1, (int) Math.round(Minecraft.getInstance().getWindow().getGuiScale()));
+		graphics.enableScissor(x0, y0, x1, y1);
+		drift(graphics, seconds * GRID_SPEED_X * 0.45, seconds * GRID_SPEED_Y * 0.45, GRID_SIZE, pixels, () -> {
+			for (int x = Math.floorDiv(x0, GRID_SIZE) * GRID_SIZE; x <= x1 + GRID_SIZE; x += GRID_SIZE) {
+				graphics.fill(x, y0 - 1, x + 1, y1 + GRID_SIZE, GRID);
+			}
+			for (int y = Math.floorDiv(y0, GRID_SIZE) * GRID_SIZE; y <= y1 + GRID_SIZE; y += GRID_SIZE) {
+				graphics.fill(x0 - 1, y, x1 + GRID_SIZE, y + 1, GRID);
+			}
+		});
+		drift(graphics, seconds * GRID_SPEED_X, seconds * GRID_SPEED_Y, CROSS_SIZE, pixels, () -> {
+			for (int x = Math.floorDiv(x0, CROSS_SIZE) * CROSS_SIZE; x <= x1 + CROSS_SIZE; x += CROSS_SIZE) {
+				for (int y = Math.floorDiv(y0, CROSS_SIZE) * CROSS_SIZE; y <= y1 + CROSS_SIZE; y += CROSS_SIZE) {
+					graphics.fill(x - 3, y, x + 4, y + 1, CROSS);
+					graphics.fill(x, y - 3, x + 1, y, CROSS);
+					graphics.fill(x, y + 1, x + 1, y + 4, CROSS);
+				}
+			}
+		});
+		graphics.disableScissor();
+	}
+
+	/** Draws something that repeats every {@code size}, moved left and up, on whole pixels of the window so it stays crisp. */
+	private static void drift(OrbitGraphics graphics, double x, double y, int size, int pixels, Runnable draw) {
+		graphics.push();
+		graphics.translate(-(float) (Math.floor(x % size * pixels) / pixels), -(float) (Math.floor(y % size * pixels) / pixels));
+		draw.run();
+		graphics.pop();
 	}
 
 	/** A panel with a one-pixel border, lit along its top inner edge and shaded along its bottom one. */

@@ -48,7 +48,7 @@ public final class ClientConfig {
 	/** Emojis: names typed (":sob:") become them, and chats show them. */
 	public boolean emojis = true;
 	/** What players write in the game's chat shows over their heads. */
-	public boolean chatBubbles = true;
+	public boolean chatBubbles = false;
 	public boolean waypointsInWorld = true;
 	/** Compared mod lists as one list with who has each mod (or side by side, a column per player). */
 	public boolean modCompareCombined = false;
@@ -101,6 +101,16 @@ public final class ClientConfig {
 	public String updatePromptSkipped = "";
 	/** Orbit's screens on a grid; off shows Minecraft's own menu background. */
 	public boolean gridBackground = true;
+
+	/** How the grid looks. */
+	public enum GridStyle {
+		/** One layer that stays in place. */
+		STILL,
+		/** Galaxy's Orbit theme: the grid and nearer crosses, both drifting, the crosses faster. */
+		MOVING
+	}
+
+	public GridStyle gridStyle = GridStyle.STILL;
 	/** Orbit's buttons drawn with Minecraft's button texture. */
 	public boolean vanillaButtons = false;
 

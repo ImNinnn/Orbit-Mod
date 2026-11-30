@@ -525,6 +525,9 @@ public final class FloatingChats {
 
 	/** A click over the chat or pause menu: true when a window used it. */
 	private static boolean click(Screen screen, double mouseX, double mouseY) {
+		if (screen instanceof FloatingChatInput && dev.orbit.cosmetic.client.chat.EmojiInput.at(mouseX, mouseY) != null) {
+			return false; // an offered emoji, over the window: the text field's
+		}
 		Window window = windowAt(mouseX, mouseY);
 		if (window == null) {
 			return false;

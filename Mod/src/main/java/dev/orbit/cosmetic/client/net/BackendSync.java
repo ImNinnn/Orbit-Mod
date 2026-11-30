@@ -9,6 +9,7 @@ import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.anim.Wearer;
 import dev.orbit.cosmetic.common.protocol.EmoteSignal;
 import dev.orbit.cosmetic.client.library.LocalCosmetic;
+import dev.orbit.cosmetic.client.skin.CapeLibrary;
 import dev.orbit.cosmetic.common.protocol.SkinSignal;
 import dev.orbit.cosmetic.common.protocol.AssetId;
 import dev.orbit.cosmetic.common.protocol.EquipCodec;
@@ -557,6 +558,12 @@ public final class BackendSync {
 		// Capture everything on the game thread; the worker only does I/O.
 		List<EquippedCosmetic> equipped = new ArrayList<>();
 		List<Upload> uploads = new ArrayList<>();
+		CapeLibrary.LocalCape cape = orbit.skins().orbitCape();
+		if (cape != null && mayShare(cape.asset().hex())) {
+			cloudShare.putIfAbsent(cape.asset().hex(), CloudShare.SENDING);
+			equipped.add(new EquippedCosmetic(cape.asset(), cape.name(), List.of(), List.of(), 0, List.of(), 0, List.of()));
+			uploads.add(new Upload(cape.asset().hex(), cape.name(), cape.file(), false, false));
+		}
 		for (LocalCosmetic entry : orbit.library().loaded()) {
 			if (equipped.size() >= EquipCodec.MAX_EQUIPPED) {
 				break;

@@ -366,6 +366,7 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 				rows.add(new Toggle("waypoints_in_world", () -> config.waypointsInWorld, v -> config.waypointsInWorld = v));
 				rows.add(new Toggle("menu_player", () -> config.menuPlayer, v -> config.menuPlayer = v));
 				rows.add(new Toggle("grid_background", () -> config.gridBackground, v -> config.gridBackground = v));
+				rows.add(new Choice<>("grid_style", ClientConfig.GridStyle.values(), () -> config.gridStyle, v -> config.gridStyle = v));
 				rows.add(new Toggle("vanilla_buttons", () -> config.vanillaButtons, v -> config.vanillaButtons = v));
 				rows.add(new Toggle("icons", () -> config.showNameplateIcons, v -> config.showNameplateIcons = v));
 				rows.add(new Toggle("own_nameplate", () -> config.showOwnNameplate, v -> config.showOwnNameplate = v));

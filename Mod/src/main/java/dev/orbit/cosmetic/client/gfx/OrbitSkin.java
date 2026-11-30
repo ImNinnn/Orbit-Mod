@@ -29,6 +29,13 @@ import java.util.function.Supplier;
  * It holds no textures of its own: they belong to Minecraft or to {@link OrbitTextures}.
  */
 public final class OrbitSkin {
+	/** Minecraft's own elytra. */
+	//? if >=1.21.2 {
+	private static final Identifier ELYTRA = Identifier.withDefaultNamespace("textures/entity/equipment/wings/elytra.png");
+	//?} else {
+	/*private static final Identifier ELYTRA = Identifier.withDefaultNamespace("textures/entity/elytra.png");
+	*///?}
+
 	//? if >=1.20.2 {
 	private final PlayerSkin skin;
 
@@ -98,6 +105,12 @@ public final class OrbitSkin {
 			: skin.cape() != null && skin.cape().texturePath().equals(cape) ? skin.cape() : new ClientAsset.ResourceTexture(cape, cape);
 		return new OrbitSkin(new PlayerSkin(skin.body(), texture, texture, skin.model(), skin.secure()));
 	}
+
+	/** This skin with a cape whose picture has no elytra: the elytra stays as it is (Minecraft's own without one). */
+	public OrbitSkin withCapeOnly(Identifier cape) {
+		return new OrbitSkin(new PlayerSkin(skin.body(), new ClientAsset.ResourceTexture(cape, cape),
+			skin.elytra() != null ? skin.elytra() : new ClientAsset.ResourceTexture(ELYTRA, ELYTRA), skin.model(), skin.secure()));
+	}
 	//?} else {
 	/*/^*
 	 * A player's skin from their profile (with its textures), loaded in the background: the supplier gives the
@@ -141,6 +154,12 @@ public final class OrbitSkin {
 	/^* This skin with another cape (null for none); the elytra shows the same picture. ^/
 	public OrbitSkin withCape(@Nullable Identifier cape) {
 		return new OrbitSkin(new PlayerSkin(skin.texture(), skin.textureUrl(), cape, cape, skin.model(), skin.secure()));
+	}
+
+	/^* This skin with a cape whose picture has no elytra: the elytra stays as it is (Minecraft's own without one). ^/
+	public OrbitSkin withCapeOnly(Identifier cape) {
+		return new OrbitSkin(new PlayerSkin(skin.texture(), skin.textureUrl(), cape, skin.elytraTexture() != null ? skin.elytraTexture() : ELYTRA, skin.model(),
+			skin.secure()));
 	}
 	*///?}
 
@@ -233,6 +252,11 @@ public final class OrbitSkin {
 	/^* This skin with another cape (null for none); the elytra shows the same picture. ^/
 	public OrbitSkin withCape(@Nullable Identifier cape) {
 		return new OrbitSkin(texture, slim, cape, cape);
+	}
+
+	/^* This skin with a cape whose picture has no elytra: the elytra stays as it is (Minecraft's own without one). ^/
+	public OrbitSkin withCapeOnly(Identifier cape) {
+		return new OrbitSkin(texture, slim, cape, elytra != null ? elytra : ELYTRA);
 	}
 
 	@Override

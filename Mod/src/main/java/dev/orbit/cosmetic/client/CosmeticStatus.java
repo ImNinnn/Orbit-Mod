@@ -61,13 +61,22 @@ public record CosmeticStatus(Kind kind, Component detail) {
 		if (entry.duplicateOf() != null) {
 			return new CosmeticStatus(Kind.ERROR, Component.translatable("orbit_cosmetic.share.duplicate", entry.duplicateOf()));
 		}
+		return shared(entry.asset().hex(), backend);
+	}
+
+	/** An Orbit cape's state: grey when it is not worn, else as a cosmetic's. */
+	public static CosmeticStatus ofCape(dev.orbit.cosmetic.client.skin.CapeLibrary.LocalCape cape, boolean worn, BackendSync backend) {
+		return worn ? shared(cape.asset().hex(), backend) : new CosmeticStatus(Kind.NOT_LOADED, Component.translatable("orbit_cosmetic.capes.status.not_worn"));
+	}
+
+	/** How Orbit Cloud shares a file that is worn. */
+	private static CosmeticStatus shared(String sha, BackendSync backend) {
 		if (!backend.isActive()) {
 			return new CosmeticStatus(Kind.LOCAL, text("local"));
 		}
 		if (backend.isViewOnly()) {
 			return restricted("cloud_view_only");
 		}
-		String sha = entry.asset().hex();
 		BackendSync.CloudShare share = backend.cloudShare(sha);
 		if (share == null) {
 			return new CosmeticStatus(Kind.LOCAL, text("cloud_sending"));

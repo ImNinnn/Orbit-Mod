@@ -21,6 +21,7 @@ import dev.orbit.cosmetic.common.video.VideoInfo;
 import dev.orbit.cosmetic.common.video.VideoJobs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
@@ -1913,6 +1914,24 @@ public final class Social {
 	// ---------------------------------------------------------------- faces
 
 	/**
+	 * The skin of a player on this server as the tab list has it (a server may give players other skins, or other IDs
+	 * than their account's, which Mojang does not know). Null when they are not here, or have the default skin.
+	 */
+	private static @Nullable OrbitSkin skinHere(UUID player) {
+		Minecraft minecraft = Minecraft.getInstance();
+		PlayerInfo info = minecraft.getConnection() == null ? null : minecraft.getConnection().getPlayerInfo(player);
+		if (info == null) {
+			return null;
+		}
+		//? if >=1.20.2 {
+		OrbitSkin skin = OrbitSkin.of(info.getSkin());
+		//?} else {
+		/*OrbitSkin skin = OrbitSkin.of(info.getSkinLocation(), "slim".equals(info.getModelName()), info.getCapeLocation(), info.getElytraLocation());
+		*///?}
+		return skin.texture().equals(OrbitSkin.fallback(player).texture()) ? null : skin;
+	}
+
+	/**
 	 * A player's skin, for their face in lists (the default skin until it is loaded). One's own is the skin worn in
 	 * Orbit. Mojang's profile service refuses requests that come too fast: a lookup that failed, or whose skin did
 	 * not load, is tried again a little later.
@@ -1921,6 +1940,10 @@ public final class Social {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (player.equals(minecraft.getUser().getProfileId())) {
 			return OrbitClient.get().menuSkin();
+		}
+		OrbitSkin here = skinHere(player);
+		if (here != null) {
+			return here;
 		}
 		long now = System.currentTimeMillis();
 		Supplier<OrbitSkin> known = skins.get(player);

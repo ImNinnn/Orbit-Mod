@@ -57,8 +57,10 @@ public final class HudEditorScreen extends OrbitScreen {
 	private static final int GRIP = 6;
 	private static final int LINK = 9;
 	private static final int SETTINGS_W = ColorRow.WIDTH + 16;
-	private static final int[] CARD_WIDTHS = {78, 70, 62};
-	private static final int CARD_MAX_H = 58;
+	private static final int CARD_W = 92;
+	private static final int CARD_H = 62;
+	private static final int CARD_GAP = 5;
+	private static final int ADD_HEADER = 24;
 	private static final int LIST_W = 260;
 	private static final int ROW = 16;
 	private static final int LIST_ROWS = 8;
@@ -320,6 +322,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		labels.clear();
 		listRows.clear();
 		cards.clear();
+		categorySpots.clear();
 		profileName = null;
 		angleBox = null;
 		int ty = toolbarY();
@@ -353,6 +356,8 @@ public final class HudEditorScreen extends OrbitScreen {
 	private void setMode(Mode mode) {
 		this.mode = mode;
 		listScroll = 0;
+		addScroll = 0;
+		addSearch = null;
 		if (mode != Mode.EDIT) {
 			selection.clear();
 			focused = null;
@@ -362,32 +367,72 @@ public final class HudEditorScreen extends OrbitScreen {
 
 	// ---------------------------------------------------------------- the add menu
 
-	/** How the cards are laid out: their width and height, and how many a row (the biggest that fit the window). */
-	private int[] cardLayout() {
-		int count = HudComponent.Type.values().length;
-		int room = height - 8 - 28 - 24 - 32;
-		int[] layout = null;
-		for (int cardW : CARD_WIDTHS) {
-			int columns = Clamp.clamp((width - 24 + 4) / (cardW + 4), 3, 7);
-			int rows = (count + columns - 1) / columns;
-			int cardH = Math.min(CARD_MAX_H, (room - (rows - 1) * 4) / rows);
-			layout = new int[] {cardW, Math.max(34, cardH), columns};
-			if (cardH >= 40) {
-				break;
-			}
+	/** The add menu's groups of components. */
+	private enum Category {
+		ALL("all"),
+		INFO("hud", HudComponent.Type.FPS, HudComponent.Type.COORDINATES, HudComponent.Type.ROTATION, HudComponent.Type.COMPASS, HudComponent.Type.TIME,
+			HudComponent.Type.BATTERY),
+		PLAYER("player", HudComponent.Type.ARMOR, HudComponent.Type.ITEM, HudComponent.Type.ITEM_COUNT, HudComponent.Type.INVENTORY, HudComponent.Type.PAPERDOLL,
+			HudComponent.Type.PLAYER_NAME, HudComponent.Type.KEYSTROKES, HudComponent.Type.CPS_MOUSE),
+		WORLD("web", HudComponent.Type.LOOKING_AT, HudComponent.Type.LAST_HIT, HudComponent.Type.ENTITIES, HudComponent.Type.LOCATIONS),
+		SOCIAL("social", HudComponent.Type.CHAT_STYLE, HudComponent.Type.CHAT, HudComponent.Type.PARTY, HudComponent.Type.DISCORD),
+		MEDIA("speaker", HudComponent.Type.MEDIA, HudComponent.Type.RECORDING, HudComponent.Type.NOTES);
+
+		final String icon;
+		final List<HudComponent.Type> types;
+
+		Category(String icon, HudComponent.Type... types) {
+			this.icon = icon;
+			this.types = List.of(types);
 		}
-		return layout;
+
+		Component label() {
+			return Component.translatable("orbit_cosmetic.hud.category." + name().toLowerCase(java.util.Locale.ROOT));
+		}
+
+		/** Its components; all of them, group by group (and any in no group last), for {@link #ALL}. */
+		List<HudComponent.Type> components() {
+			if (this != ALL) {
+				return types;
+			}
+			Set<HudComponent.Type> all = new LinkedHashSet<>();
+			for (Category category : values()) {
+				all.addAll(category.types);
+			}
+			all.addAll(List.of(HudComponent.Type.values()));
+			return List.copyOf(all);
+		}
+	}
+
+	/** Kept while the game runs. */
+	private static Category category = Category.ALL;
+	private final List<Hotspot> categorySpots = new ArrayList<>();
+	private @Nullable EditBox addSearch;
+	private int addScroll;
+
+	/** The categories' column: with their names where there is room, else their icons alone. */
+	private int addSidebar() {
+		return width >= 400 ? 96 : 24;
+	}
+
+	/** Where the cards are: x, y, width and height. */
+	private int[] cardArea() {
+		int[] panel = menuPanel();
+		int side = addSidebar();
+		return new int[] {panel[0] + side + 8, panel[1] + ADD_HEADER + 7, panel[2] - side - 16, panel[3] - ADD_HEADER - 14};
+	}
+
+	private int cardColumns() {
+		return Math.max(1, (cardArea()[2] + CARD_GAP) / (CARD_W + CARD_GAP));
 	}
 
 	/** The panel of the add menu, the conversations or the profiles. */
 	private int[] menuPanel() {
 		int[] area = clearArea();
 		if (mode == Mode.ADD) {
-			int[] layout = cardLayout();
-			int count = HudComponent.Type.values().length;
-			int rows = (count + layout[2] - 1) / layout[2];
-			int w = layout[2] * (layout[0] + 4) - 4 + 16;
-			int h = 24 + rows * (layout[1] + 4) - 4 + 32;
+			// Always the same size, whatever category is open.
+			int w = Math.min(width - 12, addSidebar() + 16 + 4 * (CARD_W + CARD_GAP) - CARD_GAP + 4);
+			int h = Math.min(area[1] - area[0], ADD_HEADER + 14 + 3 * (CARD_H + CARD_GAP) - CARD_GAP);
 			return new int[] {(width - w) / 2, Math.max(area[0], Math.min((height - h) / 2, area[1] - h)), w, h};
 		}
 		int count = mode == Mode.ADD_CHAT ? conversations.size() : mode == Mode.LAYERS ? HudLayout.components().size() : HudLayout.profiles().size();
@@ -398,39 +443,102 @@ public final class HudEditorScreen extends OrbitScreen {
 
 	private void initAdd() {
 		int[] panel = menuPanel();
-		int[] layout = cardLayout();
-		List<HudComponent.Type> types = List.of(HudComponent.Type.values());
-		for (int i = 0; i < types.size(); i++) {
-			HudComponent.Type type = types.get(i);
-			int x = panel[0] + 8 + i % layout[2] * (layout[0] + 4);
-			int y = panel[1] + 22 + i / layout[2] * (layout[1] + 4);
-			Hotspot spot = addRenderableWidget(new Hotspot(type.label(), h -> {
-				HudComponent there = type != HudComponent.Type.CHAT_STYLE ? null
-					: HudLayout.components().stream().filter(component -> component.type == HudComponent.Type.CHAT_STYLE).findFirst().orElse(null);
-				if (there != null) {
-					// One is enough.
-					mode = Mode.EDIT;
-					select(List.of(there));
-					rebuildWidgets();
-				} else if (type != HudComponent.Type.CHAT) {
-					HudComponent added = HudLayout.add(type, width, height);
-					mode = Mode.EDIT;
-					select(List.of(added));
-					rebuildWidgets();
-				} else if (FloatingChats.available()) {
-					// Whose conversation?
-					conversations = OrbitClient.get().social().conversations();
-					setMode(Mode.ADD_CHAT);
+		int side = addSidebar();
+		for (Category each : Category.values()) {
+			Hotspot spot = addRenderableWidget(new Hotspot(each.label(), h -> {
+				category = each;
+				addScroll = 0;
+				if (addSearch != null) {
+					addSearch.setValue("");
 				}
+				fillCards();
 			}));
-			spot.place(x, y, layout[0], layout[1]);
+			spot.place(panel[0] + 2, panel[1] + ADD_HEADER + 3 + each.ordinal() * 18, side - 2, 17);
+			if (side < 60) {
+				spot.setTooltip(Tooltip.create(each.label()));
+			}
+			categorySpots.add(spot);
+		}
+		addRenderableWidget(FlatButton.icon(panel[0] + panel[2] - 20, panel[1] + 4, 16, "close", CommonComponents.GUI_CANCEL, FlatButton.Style.GHOST, b -> setMode(Mode.EDIT)));
+		String typed = addSearch == null ? "" : addSearch.getValue();
+		int searchW = Math.min(110, panel[2] - 130);
+		addSearch = new EditBox(font, panel[0] + panel[2] - 26 - searchW + 13, panel[1] + 8, searchW - 16, 10, Component.translatable("orbit_cosmetic.menu.search"));
+		addSearch.setBordered(false);
+		addSearch.setTextColor(Theme.TEXT);
+		addSearch.setValue(typed);
+		addSearch.setHint(Component.translatable("orbit_cosmetic.menu.search").withStyle(ChatFormatting.DARK_GRAY));
+		addSearch.setResponder(text -> {
+			addScroll = 0;
+			fillCards();
+		});
+		addRenderableWidget(addSearch);
+		fillCards();
+	}
+
+	/** What is searched for in the add menu ("" for nothing: the open category shows). */
+	private String searched() {
+		return addSearch == null ? "" : addSearch.getValue().strip().toLowerCase(java.util.Locale.ROOT);
+	}
+
+	/** The cards of the open category, or of what is searched for. */
+	private void fillCards() {
+		cards.forEach(card -> removeWidget(card.spot()));
+		cards.clear();
+		String search = searched();
+		for (HudComponent.Type type : (search.isEmpty() ? category : Category.ALL).components()) {
+			if (!type.label().getString().toLowerCase(java.util.Locale.ROOT).contains(search)) {
+				continue;
+			}
+			Hotspot spot = addRenderableWidget(new Hotspot(type.label(), h -> addComponent(type)));
 			if (type == HudComponent.Type.CHAT && !FloatingChats.available()) {
 				spot.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.hud.chat.world")));
 			}
 			cards.add(new Card(type, spot));
 		}
-		addRenderableWidget(new FlatButton(panel[0] + 8, panel[1] + panel[3] - 26, panel[2] - 16, 18, CommonComponents.GUI_CANCEL, null, FlatButton.Style.GHOST,
-			b -> setMode(Mode.EDIT)));
+		placeCards();
+	}
+
+	private int maxAddScroll() {
+		int rows = (cards.size() + cardColumns() - 1) / cardColumns();
+		return Math.max(0, rows * (CARD_H + CARD_GAP) - CARD_GAP - cardArea()[3]);
+	}
+
+	/** Puts the cards where they are scrolled to; a card the keyboard moved to is brought into view. */
+	private void placeCards() {
+		int[] area = cardArea();
+		int columns = cardColumns();
+		int cardW = Math.min(CARD_W + 24, (area[2] - 5 + CARD_GAP) / columns - CARD_GAP);
+		for (int i = 0; i < cards.size(); i++) {
+			if (cards.get(i).spot() == getFocused()) {
+				int top = i / columns * (CARD_H + CARD_GAP);
+				addScroll = Clamp.clamp(addScroll, top + CARD_H - area[3], top);
+			}
+		}
+		addScroll = Clamp.clamp(addScroll, 0, maxAddScroll());
+		for (int i = 0; i < cards.size(); i++) {
+			cards.get(i).spot().place(area[0] + i % columns * (cardW + CARD_GAP), area[1] + i / columns * (CARD_H + CARD_GAP) - addScroll, cardW, CARD_H, area[1], area[1] + area[3]);
+		}
+	}
+
+	/** Adds a component and picks it (a conversation is asked for first). */
+	private void addComponent(HudComponent.Type type) {
+		HudComponent there = type != HudComponent.Type.CHAT_STYLE ? null
+			: HudLayout.components().stream().filter(component -> component.type == HudComponent.Type.CHAT_STYLE).findFirst().orElse(null);
+		if (there != null) {
+			// One is enough.
+			mode = Mode.EDIT;
+			select(List.of(there));
+			rebuildWidgets();
+		} else if (type != HudComponent.Type.CHAT) {
+			HudComponent added = HudLayout.add(type, width, height);
+			mode = Mode.EDIT;
+			select(List.of(added));
+			rebuildWidgets();
+		} else if (FloatingChats.available()) {
+			// Whose conversation?
+			conversations = OrbitClient.get().social().conversations();
+			setMode(Mode.ADD_CHAT);
+		}
 	}
 
 	private void initChats() {
@@ -1194,6 +1302,11 @@ public final class HudEditorScreen extends OrbitScreen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (mode == Mode.ADD) {
+			setFocused(getFocused() instanceof EditBox box ? box : null);
+			addScroll = Clamp.clamp(addScroll - (int) Math.round(scrollY * 24), 0, maxAddScroll());
+			return true;
+		}
 		if (mode == Mode.ADD_CHAT || mode == Mode.PROFILES || mode == Mode.LAYERS) {
 			listScroll -= (int) Math.signum(scrollY);
 			rebuildWidgets();
@@ -1399,9 +1512,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		};
 		graphics.text(font, Component.translatable(key), panel[0] + 8, panel[1] + 8, Theme.TEXT, false);
 		if (mode == Mode.ADD) {
-			for (Card card : cards) {
-				drawCard(graphics, card);
-			}
+			drawAdd(graphics, panel);
 			return;
 		}
 		if (mode == Mode.LAYERS) {
@@ -1475,6 +1586,56 @@ public final class HudEditorScreen extends OrbitScreen {
 		}
 	}
 
+	/** The add menu: the categories on the left, the search on top, the cards of one category (or what was found). */
+	private void drawAdd(OrbitGraphics graphics, int[] panel) {
+		int side = addSidebar();
+		int right = panel[0] + panel[2];
+		graphics.fill(panel[0] + 2, panel[1] + ADD_HEADER, right - 1, panel[1] + ADD_HEADER + 1, Theme.BORDER);
+		graphics.fill(panel[0] + side, panel[1] + ADD_HEADER + 1, panel[0] + side + 1, panel[1] + panel[3] - 1, Theme.BORDER);
+		boolean searching = !searched().isEmpty();
+		for (int i = 0; i < categorySpots.size(); i++) {
+			Hotspot spot = categorySpots.get(i);
+			Category each = Category.values()[i];
+			boolean open = !searching && each == category;
+			if (open || spot.isHoveredOrFocused()) {
+				graphics.fill(spot.getX(), spot.getY(), spot.getRight(), spot.getBottom(), open ? Theme.PANEL_HOVER : Theme.PANEL_2);
+			}
+			if (open) {
+				graphics.fill(spot.getX(), spot.getY(), spot.getX() + 2, spot.getBottom(), Theme.RED);
+			}
+			int color = open || spot.isHoveredOrFocused() ? Theme.TEXT : Theme.MUTED;
+			Theme.icon(graphics, each.icon, spot.getX() + 7, spot.getY() + 4, color);
+			if (side >= 60) {
+				graphics.text(font, Theme.clip(font, each.label(), side - 28), spot.getX() + 21, spot.getY() + 5, color, false);
+			}
+			spot.drawFocus(graphics);
+		}
+		if (addSearch != null) {
+			int x = addSearch.getX() - 13;
+			graphics.fill(x, panel[1] + 4, x + addSearch.getWidth() + 16, panel[1] + 20, Theme.PANEL_2);
+			graphics.outline(x, panel[1] + 4, addSearch.getWidth() + 16, 16, addSearch.isFocused() ? Theme.BORDER_LIGHT : Theme.BORDER);
+			Theme.icon(graphics, "search", x + 2, panel[1] + 8, Theme.FAINT);
+		}
+		placeCards();
+		int[] area = cardArea();
+		graphics.enableScissor(area[0], area[1], area[0] + area[2], area[1] + area[3]);
+		for (Card card : cards) {
+			if (card.spot().getBottom() > area[1] && card.spot().getY() < area[1] + area[3]) {
+				drawCard(graphics, card);
+			}
+		}
+		graphics.disableScissor();
+		if (cards.isEmpty()) {
+			graphics.centeredText(font, Component.translatable("orbit_cosmetic.menu.empty.search").withStyle(ChatFormatting.GRAY), area[0] + area[2] / 2, area[1] + 20, Theme.TEXT);
+		}
+		int most = maxAddScroll();
+		if (most > 0) {
+			int thumb = Math.max(14, area[3] * area[3] / (area[3] + most));
+			int y = area[1] + (area[3] - thumb) * addScroll / most;
+			graphics.fill(right - 5, y, right - 3, y + thumb, Theme.BORDER_LIGHT);
+		}
+	}
+
 	/** A card of the add menu: a small live preview of the component, its name under it. */
 	private void drawCard(OrbitGraphics graphics, Card card) {
 		Hotspot spot = card.spot();
@@ -1484,11 +1645,13 @@ public final class HudEditorScreen extends OrbitScreen {
 		int cardH = spot.getHeight();
 		boolean on = card.type() != HudComponent.Type.CHAT || FloatingChats.available();
 		boolean hot = on && spot.isHoveredOrFocused();
+		// The preview on a darker ground, the name in a strip under it.
 		graphics.fill(x, y, x + cardW, y + cardH, hot ? Theme.PANEL_HOVER : Theme.PANEL_2);
+		graphics.fill(x + 1, y + 1, x + cardW - 1, y + cardH - 14, Theme.BACKGROUND);
 		graphics.outline(x, y, cardW, cardH, hot ? Theme.BORDER_LIGHT : Theme.BORDER);
-		int areaW = cardW - 8;
-		int areaH = cardH - 18;
-		graphics.enableScissor(x + 1, y + 1, x + cardW - 1, y + cardH - 13);
+		int areaW = cardW - 12;
+		int areaH = cardH - 22;
+		graphics.enableScissor(x + 1, y + 1, x + cardW - 1, y + cardH - 14);
 		if (card.type() != HudComponent.Type.CHAT) {
 			HudComponent sample = SAMPLES.computeIfAbsent(card.type(), HudComponent::sample);
 			float scale = Math.min(1.25F, Math.min(areaW / (float) sample.width(), areaH / (float) sample.height()));
@@ -1499,7 +1662,12 @@ public final class HudEditorScreen extends OrbitScreen {
 			drawChatSample(graphics, x + (cardW - 50) / 2, y + 5, on);
 		}
 		graphics.disableScissor();
-		graphics.centeredText(font, Theme.clip(font, spot.getMessage(), cardW - 6), x + cardW / 2, y + cardH - 11, on ? Theme.TEXT : Theme.FAINT);
+		long there = card.type() == HudComponent.Type.CHAT ? 0 : HudLayout.components().stream().filter(component -> component.type == card.type()).count();
+		if (there > 0) {
+			// Already on the screen.
+			Theme.icon(graphics, "check_small", x + cardW - 12, y + cardH - 12, Theme.GREEN);
+		}
+		graphics.text(font, Theme.clip(font, spot.getMessage(), cardW - (there > 0 ? 18 : 9)), x + 5, y + cardH - 11, on ? Theme.TEXT : Theme.FAINT, false);
 		spot.drawFocus(graphics);
 	}
 

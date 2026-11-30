@@ -12,6 +12,7 @@ import java.nio.file.Path;
  *       "cool wings")</li>
  *   <li>{@code Orbit/Emotes/<name>/<name>.bbmodel} - one folder per emote, with its settings file, like cosmetics</li>
  *   <li>{@code Orbit/Skins/*.png} - skins ({@code name_classic.png}, {@code name_slim.png})</li>
+ *   <li>{@code Orbit/Capes/*.png} - Orbit capes</li>
  *   <li>{@code Orbit/.cache/} - cosmetics and emotes of other players, named by hash</li>
  *   <li>{@code Orbit/.featured/} - items claimed from the featured catalog, kept unchanged (Cosmetics and Emotes, laid
  *       out like the player's own folders)</li>
@@ -46,6 +47,11 @@ public final class OrbitPaths {
 		return root.resolve("Skins");
 	}
 
+	/** Orbit capes. */
+	public Path capes() {
+		return root.resolve("Capes");
+	}
+
 	/** Featured cosmetics the player claimed. They are not edited; "Make editable" moves one into {@link #cosmetics()}. */
 	public Path featuredCosmetics() {
 		return root.resolve(".featured").resolve("Cosmetics");
@@ -73,6 +79,7 @@ public final class OrbitPaths {
 		Files.createDirectories(cosmetics());
 		Files.createDirectories(emotes());
 		Files.createDirectories(skins());
+		Files.createDirectories(capes());
 		Files.createDirectories(cache());
 		Files.createDirectories(featuredCosmetics());
 		Files.createDirectories(featuredEmotes());

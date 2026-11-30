@@ -479,6 +479,14 @@ public final class SocialScreen extends OrbitScreen {
 			sendText();
 			return true;
 		}
+		// Tab writes the first emoji offered.
+		if (event.key() == InputConstants.KEY_TAB && !event.hasControlDown() && !event.hasShiftDown() && input != null && input.isFocused()) {
+			var emoji = dev.orbit.cosmetic.client.chat.EmojiInput.first(input.getValue());
+			if (emoji != null) {
+				input.setValue(dev.orbit.cosmetic.client.chat.EmojiInput.finish(input.getValue(), emoji));
+				return true;
+			}
+		}
 		if (event.key() == InputConstants.KEY_TAB && event.hasControlDown() && orbit().config().hasAcceptedTerms()) {
 			switchTab(tab == Tab.CHAT ? Tab.FRIENDS : Tab.CHAT);
 			return true;
@@ -907,7 +915,7 @@ public final class SocialScreen extends OrbitScreen {
 		var emoji = input == null ? null : dev.orbit.cosmetic.client.chat.EmojiInput.at(event.x(), event.y());
 		if (emoji != null) {
 			String typed = input.getValue();
-			input.setValue(typed.substring(0, typed.lastIndexOf(':')) + emoji.text());
+			input.setValue(dev.orbit.cosmetic.client.chat.EmojiInput.finish(typed, emoji));
 			return true;
 		}
 		MemberMenu menu = memberMenu;

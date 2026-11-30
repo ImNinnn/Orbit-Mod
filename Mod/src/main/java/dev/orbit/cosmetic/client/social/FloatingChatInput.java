@@ -96,11 +96,19 @@ final class FloatingChatInput extends OrbitBaseScreen {
 			}
 			return true;
 		}
+		if (event.key() == InputConstants.KEY_TAB && dev.orbit.cosmetic.client.chat.EmojiInput.tab(box)) {
+			return true;
+		}
 		return super.keyPressed(event);
 	}
 
 	@Override
 	public boolean mouseClicked(OrbitClick event, boolean doubleClick) {
+		var emoji = dev.orbit.cosmetic.client.chat.EmojiInput.at(event.x(), event.y());
+		if (emoji != null) {
+			dev.orbit.cosmetic.client.chat.EmojiInput.put(box, emoji);
+			return true;
+		}
 		if (scaled()) {
 			if (Theme.inside(window.localX(event.x()), window.localY(event.y()), window.inputX(), window.inputY(), window.inputW(), FloatingChats.INPUT)) {
 				setFocused(box);
@@ -134,6 +142,10 @@ final class FloatingChatInput extends OrbitBaseScreen {
 		} else {
 			drawWidgets(graphics, mouseX, mouseY, partialTick);
 		}
+		// Emojis for the name being typed.
+		graphics.layer();
+		dev.orbit.cosmetic.client.chat.EmojiInput.draw(graphics, box.getValue().substring(0, box.getCursorPosition()),
+			window.x() + Math.round(window.inputX() * window.scale()), window.y() + Math.round(window.inputY() * window.scale()) - 4, mouseX, mouseY);
 	}
 
 	@Override

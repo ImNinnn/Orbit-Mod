@@ -28,6 +28,7 @@ import dev.orbit.cosmetic.client.net.RemotePlayers;
 import dev.orbit.cosmetic.client.render.CosmeticRegistry;
 import dev.orbit.cosmetic.client.render.CosmeticRenderer;
 import dev.orbit.cosmetic.client.render.RenderPiece;
+import dev.orbit.cosmetic.client.skin.CapeLibrary;
 import dev.orbit.cosmetic.client.skin.OrbitSkins;
 import dev.orbit.cosmetic.client.skin.SkinLibrary;
 import dev.orbit.cosmetic.client.skin.SkinTextures;
@@ -143,7 +144,7 @@ public final class OrbitClient {
 		remotes = new RemotePlayers(this, cache);
 		backend = new BackendSync(this, remotes);
 		emoteController = new EmoteController(this);
-		skins = new OrbitSkins(state, new SkinLibrary(paths.skins()), new SkinTextures(paths.cache().resolve("skins")), backend::markDirty);
+		skins = new OrbitSkins(state, new SkinLibrary(paths.skins()), new CapeLibrary(paths.capes()), new SkinTextures(paths.cache().resolve("skins")), backend::markDirty);
 		registry.setLocalModels(id -> {
 			LocalCosmetic local = library.find(id);
 			if (local != null && local.model() != null) {
@@ -202,12 +203,15 @@ public final class OrbitClient {
 		library.reload();
 		emotes.reload();
 		skins.library().reload();
+		skins.capes().reload();
+		skins.capes().addListener(backend::markDirty);
 		// Files added, removed or changed outside the game show up without a restart.
-		new FolderWatcher(List.of(paths.cosmetics(), paths.emotes(), paths.featuredCosmetics(), paths.featuredEmotes(), paths.skins(), paths.bodyParts(),
+		new FolderWatcher(List.of(paths.cosmetics(), paths.emotes(), paths.featuredCosmetics(), paths.featuredEmotes(), paths.skins(), paths.capes(), paths.bodyParts(),
 			paths.featuredBodyParts()), () -> {
 			library.reload();
 			emotes.reload();
 			skins.library().reload();
+			skins.capes().reload();
 		}).start();
 		// What a crash cut short is saved now.
 		net.minecraft.util.Util.ioPool().execute(dev.orbit.cosmetic.client.video.Recorder.get()::recover);
@@ -439,6 +443,9 @@ public final class OrbitClient {
 					inUse.add(file.asset());
 				}
 			}
+			if (skins.orbitCape() != null) {
+				inUse.add(skins.orbitCape().asset());
+			}
 			MenuPlayer.assetsInUse(inUse);
 			dev.orbit.cosmetic.client.social.SocialScreen.assetsInUse(inUse);
 			dev.orbit.cosmetic.client.gui.StatsScreen.assetsInUse(inUse);
@@ -450,6 +457,11 @@ public final class OrbitClient {
 	/** The coloured status of a cosmetic in the Orbit menu: not equipped, local, shared, restricted or broken. */
 	public CosmeticStatus cosmeticStatus(LocalCosmetic entry) {
 		return CosmeticStatus.of(entry, backend);
+	}
+
+	/** Whether another player's cosmetics are hidden: everyone's, theirs, or they are blocked. */
+	public boolean isHidden(java.util.UUID player) {
+		return !config.showOtherPlayers || account().isHidden(player) || social.isBlocked(player);
 	}
 
 	// ---------------------------------------------------------------- rendering hooks
@@ -464,7 +476,7 @@ public final class OrbitClient {
 			state.setNameTag(Component.empty().append(NAMEPLATE_ICON).append(state.nameTag()));
 		}
 		// Blocked players' cosmetics are hidden too.
-		if (wearer == null || !local && (!config.showOtherPlayers || account().isHidden(wearer.id) || social.isBlocked(wearer.id))) {
+		if (wearer == null || !local && isHidden(wearer.id)) {
 			return;
 		}
 		double distanceSq = state.distanceToCameraSq();
