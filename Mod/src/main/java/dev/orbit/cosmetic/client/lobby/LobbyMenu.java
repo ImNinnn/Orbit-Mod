@@ -238,8 +238,14 @@ public final class LobbyMenu {
 			boolean party = OrbitClient.get().social().party() != null;
 			field.visible = party;
 			field.active = party;
-			int width = Clamp.clamp(w - 2 * (w - gx + 70), 120, FIELD_W);
-			put(field, (w - width) / 2 + 4, bottom - 24 + 4, width - 8);
+			// In the middle, clear of the games (and of Host beside them, for the lines over it).
+			int end = (stack != null && stack.size() == 7 ? stack.get(0).getX() : gx) - EDGE;
+			int width = Clamp.clamp(end - EDGE * 2, 80, FIELD_W);
+			put(field, Clamp.clamp((w - width) / 2, EDGE * 2, Math.max(EDGE * 2, end - width)) + 4, bottom - 24 + 4, width - 8);
+			if (field.getX() < 160) {
+				// Over Minecraft's version, which stands at the left there.
+				field.setY(field.getY() - 14);
+			}
 		}
 	}
 
@@ -285,11 +291,24 @@ public final class LobbyMenu {
 
 	// ---------------------------------------------------------------- drawing
 
+	/** How much lower than in Minecraft's menu the title stands: clear of the buttons along the top. */
+	private static final int TITLE_DOWN = 14;
+
+	/** Smaller on small windows, where the players need the room. */
+	private static int logoHalf() {
+		return Minecraft.getInstance().getWindow().getGuiScaledHeight() < 300 ? 72 : 128;
+	}
+
+	/** How far the splash text moves with the title: it stays at its corner. */
+	public static int[] splashShift() {
+		int half = logoHalf();
+		return new int[] {half - 128, TITLE_DOWN - (128 - half) * 44 / 128};
+	}
+
 	/** The logo in place of Minecraft's. */
-	public static void logo(OrbitGraphics graphics, int width, int y) {
-		// Smaller on small windows, where the players need the room.
-		boolean small = Minecraft.getInstance().getWindow().getGuiScaledHeight() < 300;
-		int half = small ? 72 : 128;
+	public static void logo(OrbitGraphics graphics, int width, int top) {
+		int half = logoHalf();
+		int y = top + TITLE_DOWN;
 		graphics.image(LOGO, width / 2 - half, y, width / 2 + half, y + half * 44 / 128, 0, 1, 0, 1);
 	}
 
@@ -434,10 +453,10 @@ public final class LobbyMenu {
 		int w = lines.stream().mapToInt(font::width).max().orElse(0) + 14;
 		int h = lines.size() * 10 + 8;
 		int x = (screen.width - w) / 2;
-		Theme.panel(graphics, x, 84, w, h);
-		graphics.fill(x, 84, x + 2, 84 + h, Theme.RED);
+		Theme.panel(graphics, x, 84 + TITLE_DOWN, w, h);
+		graphics.fill(x, 84 + TITLE_DOWN, x + 2, 84 + TITLE_DOWN + h, Theme.RED);
 		for (int i = 0; i < lines.size(); i++) {
-			graphics.centeredText(font, lines.get(i), x + 1 + w / 2, 89 + i * 10, Theme.TEXT);
+			graphics.centeredText(font, lines.get(i), x + 1 + w / 2, 89 + TITLE_DOWN + i * 10, Theme.TEXT);
 		}
 	}
 

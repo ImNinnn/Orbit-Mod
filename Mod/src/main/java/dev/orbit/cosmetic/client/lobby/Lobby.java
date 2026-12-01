@@ -112,6 +112,12 @@ public final class Lobby {
 		LobbyParty.dress(player, cosmetics, emote, age);
 	}
 
+	/** A party member sneaks (or stops) or jumps in their lobby. */
+	public static void moved(java.util.UUID player, String move, boolean on) {
+		//? if >=26.1
+		LobbyScene.moved(player, move, on);
+	}
+
 	/** Keeps the files of what the players in the lobby wear loaded. */
 	public static void assetsInUse(java.util.Set<AssetId> inUse) {
 		//? if >=26.1
@@ -120,7 +126,13 @@ public final class Lobby {
 
 	/** The scene, filling the screen. */
 	public static void drawBackground(OrbitGraphics graphics, int width, int height, float partialTick) {
-		//? if >=26.1
+		//? if >=26.1 {
 		LobbyScene.draw(graphics, width, height, partialTick);
+		if (showsMenu()) {
+			// Darker towards the top and bottom, so the buttons and the title stand out.
+			graphics.fillGradient(0, 0, width, height * 3 / 10, 0xD0101014, 0x00101014);
+			graphics.fillGradient(0, height * 13 / 20, width, height, 0x00101014, 0xE0101014);
+		}
+		//?}
 	}
 }

@@ -77,7 +77,7 @@ first) gives Minecraft's buttons, sliders, fields and tabs Orbit's look everywhe
 
 In the main menu, the emote wheel's key plays an emote, which your party sees in its lobby. A click on your player
 opens a menu: emote, wardrobe, your page, start a party. In the lobby, players look at the mouse (and around), and the
-sneak and jump keys move yours (only you see that).
+sneak and jump keys move yours, for your party too.
 
 On an instance's first start, Orbit asks which main menu and grid to use.
 

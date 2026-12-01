@@ -69,6 +69,8 @@ final class LobbyScene {
 		/** This frame's height over the ground. */
 		float air;
 		boolean sneaking;
+		/** For another player: when they last said that they sneak. */
+		long sneakingSince;
 		/** From the scene's middle (blocks). */
 		float x;
 		float y;
@@ -233,7 +235,70 @@ final class LobbyScene {
 				member.actor.pass();
 			}
 		});
-		move(MEMBERS.get(Minecraft.getInstance().getUser().getProfileId()));
+		Member me = MEMBERS.get(Minecraft.getInstance().getUser().getProfileId());
+		move(me);
+		long now = System.currentTimeMillis();
+		for (Member member : MEMBERS.values()) {
+			// Someone whose game went away does not sneak for ever (it is said again while they do).
+			if (member != me && member.sneaking && now - member.sneakingSince > SNEAK_KEPT_MS) {
+				member.sneaking = false;
+			}
+			fly(member);
+		}
+		tell(me);
+	}
+
+	/** How often the party is told of a move, at most, and how long it counts. */
+	private static final long TELL_EVERY_MS = 350;
+	private static final long SNEAK_AGAIN_MS = 5_000;
+	private static final long SNEAK_KEPT_MS = 12_000;
+	private static boolean toldSneaking;
+	private static long toldSneakAt;
+	private static long toldJumpAt;
+
+	/** Tells the party that the player sneaks or stopped (the last change always arrives, however fast the key is). */
+	private static void tell(@Nullable Member me) {
+		long now = System.currentTimeMillis();
+		if (me != null && now - toldSneakAt > TELL_EVERY_MS && (me.sneaking != toldSneaking || me.sneaking && now - toldSneakAt > SNEAK_AGAIN_MS)) {
+			toldSneaking = me.sneaking;
+			toldSneakAt = now;
+			dev.orbit.cosmetic.client.social.PartyLink.get().lobbyMove("sneak", me.sneaking);
+		}
+	}
+
+	/** Another player moved in their lobby. */
+	static void moved(UUID player, String move, boolean on) {
+		Member member = MEMBERS.get(player);
+		if (member == null || player.equals(Minecraft.getInstance().getUser().getProfileId())) {
+			return;
+		}
+		if (move.equals("jump")) {
+			jump(member);
+		} else {
+			member.sneaking = on;
+			member.sneakingSince = System.currentTimeMillis();
+		}
+	}
+
+	private static boolean jump(Member member) {
+		if (member.jump > 0) {
+			return false;
+		}
+		member.jumpSpeed = 0.42F;
+		return true;
+	}
+
+	/** A tick of a jump, as high and as long as in a world. */
+	private static void fly(Member member) {
+		member.jumpBefore = member.jump;
+		if (member.jump > 0 || member.jumpSpeed > 0) {
+			member.jump += member.jumpSpeed;
+			member.jumpSpeed = (member.jumpSpeed - 0.08F) * 0.98F;
+			if (member.jump <= 0) {
+				member.jump = 0;
+				member.jumpSpeed = 0;
+			}
+		}
 	}
 
 	/** The sneak and jump keys move the player, as in a world. */
@@ -251,17 +316,10 @@ final class LobbyScene {
 			// As in a world.
 			OrbitClient.get().emoteController().stop();
 		}
-		me.jumpBefore = me.jump;
-		if (me.jump <= 0 && here && focused == null && dev.orbit.cosmetic.client.gui.MenuPlayer.held(options.keyJump)) {
-			me.jumpSpeed = 0.42F;
-		}
-		if (me.jump > 0 || me.jumpSpeed > 0) {
-			me.jump += me.jumpSpeed;
-			me.jumpSpeed = (me.jumpSpeed - 0.08F) * 0.98F;
-			if (me.jump <= 0) {
-				me.jump = 0;
-				me.jumpSpeed = 0;
-			}
+		long now = System.currentTimeMillis();
+		if (here && focused == null && dev.orbit.cosmetic.client.gui.MenuPlayer.held(options.keyJump) && jump(me) && now - toldJumpAt > TELL_EVERY_MS) {
+			toldJumpAt = now;
+			dev.orbit.cosmetic.client.social.PartyLink.get().lobbyMove("jump", true);
 		}
 	}
 

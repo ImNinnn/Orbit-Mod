@@ -354,6 +354,15 @@ public final class PartyLink implements WebSocket.Listener {
 		return shown != null ? shown : net.minecraft.world.scores.PlayerTeam.formatNameForTeam(entry.getTeam(), net.minecraft.network.chat.Component.literal(name));
 	}
 
+	/** Tells the party that the player sneaks (or stops) or jumps in the lobby. */
+	public void lobbyMove(String move, boolean on) {
+		JsonObject fields = new JsonObject();
+		if (move.equals("sneak")) {
+			fields.addProperty("on", on);
+		}
+		signal(move, fields);
+	}
+
 	/** Tells the other members' games something (see ServerParty): sent at once if the link is open. */
 	void signal(String signal) {
 		signal(signal, new JsonObject());
@@ -392,7 +401,10 @@ public final class PartyLink implements WebSocket.Listener {
 				if (type.equals("signal")) {
 					String signal = message.get("signal").getAsString();
 					String name = message.get("name").getAsString();
-					if (signal.startsWith("vote")) {
+					if (signal.equals("sneak") || signal.equals("jump")) {
+						boolean on = message.has("on") && message.get("on").getAsBoolean();
+						Minecraft.getInstance().execute(() -> dev.orbit.cosmetic.client.lobby.Lobby.moved(player, signal, on));
+					} else if (signal.startsWith("vote")) {
 						Minecraft.getInstance().execute(() -> PartyVote.signal(OrbitClient.get().social(), player, name, signal, message));
 					} else {
 						Minecraft.getInstance().execute(() -> ServerParty.signal(OrbitClient.get().social(), player, name, signal));
