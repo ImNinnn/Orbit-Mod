@@ -66,6 +66,17 @@ screens to Minecraft's own menu background and button texture, and **Grid style*
 (as in Galaxy's Orbit theme); small windows (Host, Statistics, dialogs) always
 sit on Minecraft's blurred background.
 
+**Main menu lobby** (in the settings; off at first, experimental, Minecraft 26.1 and later): **Always**, or only **In a
+party**. You and your party stand in the world or server you last left, seen from above, with the light it had; a
+member who is playing shows where (click it to join them). Click a player for their menu, yourself to play an emote,
+and the **+** to invite a friend. Party messages are written and shown right there, and as bubbles over the players.
+Players keep the models of packs for Entity Model Features. Without a world yet, everyone stands on the grid. While
+it is on, Orbit saves the blocks around you (64x64) to `Orbit/.lobby` when you leave; they stay on your computer.
+Screens opened from it show the scene too. The **Orbit look** resource pack (in Minecraft's resource packs, off at
+first) gives Minecraft's buttons, sliders, fields and tabs Orbit's look everywhere.
+
+In the main menu, the emote wheel's key (or a click on your player) plays an emote, which your party sees in its lobby.
+
 The first time you start the game with Orbit, it asks you to accept the
 [Terms of Service](https://orbitcosmetics.dev/terms.html) and [Privacy Policy](https://orbitcosmetics.dev/privacy.html).
 Until you do, Orbit does not connect to Orbit Cloud (it asks again on the next start, or from Social).
@@ -193,7 +204,8 @@ turns all of it off.
 
 With **Chat bubbles** on (in the settings; off at first), when a player near you writes in the game's chat, their
 message shows over their head for a few seconds. Servers write chat in many ways: a line counts as a player's when it starts with the name
-of someone on the server.
+of someone on the server. A line is yours only if you just sent it (or it's the server's version of it); messages
+bridged from Discord and the like are others'.
 
 ### Quick menu
 
@@ -526,7 +538,7 @@ Open it with **B**, or with **Wardrobe** in Orbit's buttons on the title and pau
   * **Orbit capes** (in Skins): capes of your own, in `Orbit/Capes` (PNG, 64x32 or the same shape up to 512x256; the
     elytra too if it is drawn). Orbit players see yours instead of your Minecraft cape, which everyone else still
     sees: wear one of each (the Minecraft cape worn is outlined green, the Orbit cape red). They are shared like
-    cosmetics: only the pixels, and only on servers, with the same size limit, reports and bans. Players with an Orbit
+    cosmetics: only the pixels, and only on servers and with your party, with the same size limit, reports and bans. Players with an Orbit
     older than 2.4.5 see a stiff cape on your back.
   * **Outfits**: saved looks (cosmetics with their textures, skin and capes). **+** keeps what you wear as a new
     outfit; select one to rename it, **Wear** it, or replace it with what you wear now.

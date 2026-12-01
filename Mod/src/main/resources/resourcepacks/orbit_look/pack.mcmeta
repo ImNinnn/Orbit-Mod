@@ -1,0 +1,9 @@
+{
+	"pack": {
+		"description": {
+			"text": "Minecraft's buttons, sliders, fields and tabs in Orbit's look"
+		},
+		"min_format": 80,
+		"max_format": 9999
+	}
+}

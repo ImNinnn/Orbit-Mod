@@ -298,6 +298,12 @@ public final class OrbitPlatform {
 
 	/** Adds Orbit's cosmetic layer to the player renderers and its preview renderers to the GUI. */
 	public static void registerRenderers() {
+		//? if >=26.1 {
+		// Minecraft's widgets in Orbit's look: in the resource pack list, off until it is chosen.
+		net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(OrbitClient.MOD_ID).ifPresent(mod -> net.fabricmc.fabric.api.resource.v1.ResourceLoader.registerBuiltinPack(
+			Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "orbit_look"), mod, net.minecraft.network.chat.Component.translatable("orbit_cosmetic.look_pack"),
+			net.fabricmc.fabric.api.resource.v1.pack.PackActivationType.NORMAL));
+		//?}
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
 			// Player and mannequin renderers; only players ever get cosmetic data. Guard against double registration.
 			if (renderer instanceof AvatarRenderer<?> avatar && LAYERED_RENDERERS.add(avatar)) {

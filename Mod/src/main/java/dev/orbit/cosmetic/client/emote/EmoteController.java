@@ -17,6 +17,8 @@ import net.minecraft.client.player.LocalPlayer;
 public final class EmoteController {
 	private final OrbitClient orbit;
 	private EmoteLibrary.LocalEmote playing;
+	/** Played in the main menu, which shows it. */
+	private boolean inMenu;
 	private EmoteMode mode = EmoteMode.STANDARD;
 	private int seq;
 	/** The camera before the emote switched it, or null if it did not. */
@@ -44,6 +46,7 @@ public final class EmoteController {
 			return false;
 		}
 		playing = emote;
+		inMenu = false;
 		mode = orbit.emotes().mode(emote);
 		seq = (seq + 1) & 0x7FFFFFFF;
 		grace = 5;
@@ -57,8 +60,24 @@ public final class EmoteController {
 		return true;
 	}
 
+	/** Plays an emote in the main menu: shown there by the menu itself, and to the party (which sees it in its own). */
+	public void playInMenu(EmoteLibrary.LocalEmote emote) {
+		playing = emote;
+		inMenu = true;
+		mode = EmoteMode.MOBILE;
+		seq = (seq + 1) & 0x7FFFFFFF;
+		orbit.backend().publishSoon();
+	}
+
 	public void stop() {
 		if (playing == null) {
+			return;
+		}
+		if (inMenu) {
+			inMenu = false;
+			playing = null;
+			dev.orbit.cosmetic.client.gui.MenuPlayer.stopEmote();
+			orbit.backend().publishSoon();
 			return;
 		}
 		playing = null;
@@ -81,6 +100,12 @@ public final class EmoteController {
 			return;
 		}
 		LocalPlayer player = minecraft.player;
+		if (inMenu) {
+			if (minecraft.level != null || dev.orbit.cosmetic.client.gui.MenuPlayer.emoteEnded()) {
+				stop();
+			}
+			return;
+		}
 		Wearer wearer = orbit.localWearer();
 		if (player == null || wearer == null || wearer.emote() == null || !player.isAlive()) {
 			stop();

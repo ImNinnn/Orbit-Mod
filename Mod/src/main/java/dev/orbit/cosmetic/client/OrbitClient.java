@@ -386,6 +386,8 @@ public final class OrbitClient {
 		}
 		dev.orbit.cosmetic.client.video.RecordKey.tick();
 		dev.orbit.cosmetic.client.social.FloatingChats.tick();
+		dev.orbit.cosmetic.client.lobby.Lobby.tick();
+		dev.orbit.cosmetic.client.gui.MenuPlayer.tick();
 		OrbitKeys.tick(minecraft);
 		DiscordPresence.tick(minecraft);
 		DiscordVoice.tick(minecraft);
@@ -446,6 +448,7 @@ public final class OrbitClient {
 			if (skins.orbitCape() != null) {
 				inUse.add(skins.orbitCape().asset());
 			}
+			dev.orbit.cosmetic.client.lobby.Lobby.assetsInUse(inUse);
 			MenuPlayer.assetsInUse(inUse);
 			dev.orbit.cosmetic.client.social.SocialScreen.assetsInUse(inUse);
 			dev.orbit.cosmetic.client.gui.StatsScreen.assetsInUse(inUse);
@@ -469,6 +472,9 @@ public final class OrbitClient {
 	/** Called from the player renderer after it extracted a player's render state. */
 	public void extract(AbstractClientPlayer player, PlayerState state, float partialTicks) {
 		state.setFrame(null);
+		if (dev.orbit.cosmetic.client.lobby.Lobby.isActor(player)) {
+			return; // the lobby dresses its players itself
+		}
 		Minecraft minecraft = Minecraft.getInstance();
 		boolean local = minecraft.player != null && player.getUUID().equals(minecraft.player.getUUID());
 		Wearer wearer = local ? localWearer : remotes.wearers().get(player.getUUID());

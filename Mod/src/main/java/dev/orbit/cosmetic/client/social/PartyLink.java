@@ -397,6 +397,8 @@ public final class PartyLink implements WebSocket.Listener {
 					} else {
 						Minecraft.getInstance().execute(() -> ServerParty.signal(OrbitClient.get().social(), player, name, signal));
 					}
+				} else if (type.equals("dressed")) {
+					Minecraft.getInstance().execute(() -> OrbitClient.get().backend().partyDressed());
 				} else if (type.equals("gone")) {
 					statuses.remove(player);
 				} else if (type.equals("status")) {

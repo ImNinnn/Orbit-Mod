@@ -47,6 +47,11 @@ public final class OrbitPaths {
 		return root.resolve("Skins");
 	}
 
+	/** The blocks around where a world was last left, for the lobby. */
+	public Path lobbyWorld() {
+		return root.resolve(".lobby").resolve("world.dat");
+	}
+
 	/** Orbit capes. */
 	public Path capes() {
 		return root.resolve("Capes");

@@ -97,7 +97,12 @@ public final class EmojiInput {
 
 	/** Commands are left as typed (they may hold such names), but for the ones that are messages. */
 	private static boolean takes(String text) {
-		return EmojiText.on() && (!text.startsWith("/") || text.matches("/(msg|tell|w|r|me|say|teammsg|tm|reply|whisper|g|gc|p|pc|party|ac|pchat|gchat)\\s.*"));
+		return EmojiText.on() && (!text.startsWith("/") || isMessageCommand(text));
+	}
+
+	/** A command whose rest is a message. */
+	static boolean isMessageCommand(String text) {
+		return text.matches("/(msg|tell|w|r|me|say|teammsg|tm|reply|whisper|g|gc|p|pc|party|ac|pchat|gchat|shout)\\s.*");
 	}
 
 	private static void set(EditBox box, String text, int cursor) {

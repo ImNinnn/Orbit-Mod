@@ -411,11 +411,15 @@ public final class SocialScreen extends OrbitScreen {
 	}
 
 	private void confirm(String what, String name, Runnable action) {
+		confirm(this, what, name, action);
+	}
+
+	private static void confirm(Screen parent, String what, String name, Runnable action) {
 		Compat.setScreen(new ConfirmScreen(yes -> {
 			if (yes) {
 				action.run();
 			}
-			Compat.setScreen(this);
+			Compat.setScreen(parent);
 		}, Component.translatable("orbit_cosmetic.social." + what + ".title", name), Component.translatable("orbit_cosmetic.social." + what + ".text", name)));
 	}
 
@@ -858,38 +862,47 @@ public final class SocialScreen extends OrbitScreen {
 	private static final int MENU_ROW = 14;
 	private @Nullable MemberMenu memberMenu;
 
-	private void openMemberMenu(Social.Group group, Social.Person member, int x, int y) {
+	/**
+	 * What one can do with a member of a group (or of the party, {@code group} null then): their page, joining them,
+	 * leading the group, friends and blocking. Each line's label and what it does; it comes back to {@code parent}.
+	 */
+	public static List<Map.Entry<Component, Runnable>> memberActions(Screen parent, Social.@Nullable Group group, Social.Person member) {
 		UUID uuid = member.uuid();
 		String name = member.name();
-		Social social = social();
+		Social social = OrbitClient.get().social();
 		boolean friend = social.friends().stream().anyMatch(person -> person.uuid().equals(uuid));
 		boolean asked = social.outgoing().stream().anyMatch(person -> person.uuid().equals(uuid));
 		List<Map.Entry<Component, Runnable>> actions = new ArrayList<>();
 		if (friend) {
-			actions.add(Map.entry(Component.translatable("orbit_cosmetic.stats.see"), () -> Compat.setScreen(new StatsScreen(this, uuid, name))));
+			actions.add(Map.entry(Component.translatable("orbit_cosmetic.stats.see"), () -> Compat.setScreen(new StatsScreen(parent, uuid, name))));
 		}
 		Social.Party party = social.party();
-		if (party != null && party.chat().equals(group.id()) && social.inParty(uuid) && PartyVote.place(uuid) != null) {
+		if (party != null && (group == null || party.chat().equals(group.id())) && social.inParty(uuid) && PartyVote.place(uuid) != null) {
 			// A party member playing elsewhere: join them there.
-			actions.add(0, Map.entry(Component.translatable("orbit_cosmetic.party.join_member", name), () -> PartyVote.joinMember(this, uuid)));
+			actions.add(0, Map.entry(Component.translatable("orbit_cosmetic.party.join_member", name), () -> PartyVote.joinMember(parent, uuid)));
 		}
-		if (group.owner().equals(social.me())) {
+		if (group != null && group.owner().equals(social.me())) {
 			actions.add(Map.entry(Component.translatable("orbit_cosmetic.social.group.make_leader", name),
-				() -> confirm("group.make_leader", name, () -> social.makeGroupLeader(group.id(), uuid))));
+				() -> confirm(parent, "group.make_leader", name, () -> social.makeGroupLeader(group.id(), uuid))));
 			actions.add(Map.entry(Component.translatable("orbit_cosmetic.social.group.remove", name),
-				() -> confirm("group.remove", name, () -> social.removeGroupMember(group.id(), uuid))));
+				() -> confirm(parent, "group.remove", name, () -> social.removeGroupMember(group.id(), uuid))));
 		}
 		if (friend) {
-			actions.add(Map.entry(Component.translatable("orbit_cosmetic.social.remove"), () -> confirm("remove", name, () -> social.remove(uuid))));
+			actions.add(Map.entry(Component.translatable("orbit_cosmetic.social.remove"), () -> confirm(parent, "remove", name, () -> social.remove(uuid))));
 		} else if (!asked) {
 			actions.add(Map.entry(Component.translatable("orbit_cosmetic.social.add_friend"), () -> social.request(uuid.toString(), () -> {
 			})));
 		}
 		actions.add(social.isBlocked(uuid) ? Map.entry(Component.translatable("orbit_cosmetic.social.action.unblock"), () -> social.unblock(uuid))
-			: Map.entry(Component.translatable("orbit_cosmetic.social.block"), () -> confirm("block", name, () -> social.block(uuid))));
+			: Map.entry(Component.translatable("orbit_cosmetic.social.block"), () -> confirm(parent, "block", name, () -> social.block(uuid))));
+		return actions;
+	}
+
+	private void openMemberMenu(Social.Group group, Social.Person member, int x, int y) {
+		List<Map.Entry<Component, Runnable>> actions = memberActions(this, group, member);
 		int menuX = Math.min(x, px() + pw() - MENU_W - 4);
 		int menuY = Math.min(y, py() + ph() - actions.size() * MENU_ROW - 8);
-		memberMenu = new MemberMenu(uuid, name, menuX, menuY, actions);
+		memberMenu = new MemberMenu(member.uuid(), member.name(), menuX, menuY, actions);
 	}
 
 	private void drawMemberMenu(OrbitGraphics graphics, int mouseX, int mouseY) {

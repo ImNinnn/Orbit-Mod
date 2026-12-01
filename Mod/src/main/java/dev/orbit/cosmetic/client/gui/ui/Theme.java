@@ -196,6 +196,18 @@ public final class Theme {
 		return false;
 	}
 
+	/** A raised button's face as Orbit's secondary buttons have it, whichever button texture the settings choose. */
+	public static void raisedButton(OrbitGraphics graphics, int x, int y, int width, int height, boolean active, boolean hot) {
+		int fill = !active ? PANEL_2 : hot ? 0xFF42424B : 0xFF34343C;
+		graphics.fill(x, y, x + width, y + height, active && hot ? EDGE_HOT : EDGE);
+		graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, fill);
+		if (active) {
+			graphics.fill(x + 1, y + 1, x + width - 1, y + 2, shade(fill, 1.35F));
+			graphics.fill(x + 1, y + 2, x + 2, y + height - 3, shade(fill, 1.15F));
+			graphics.fill(x + 1, y + height - 3, x + width - 1, y + height - 1, shade(fill, 0.62F));
+		}
+	}
+
 	/** A dashed frame: two pixels drawn, two left out, all around. */
 	public static void dashed(OrbitGraphics graphics, int x, int y, int width, int height, int color) {
 		for (int i = 0; i < width; i += 4) {

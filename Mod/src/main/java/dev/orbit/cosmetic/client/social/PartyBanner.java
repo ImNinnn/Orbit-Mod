@@ -34,7 +34,7 @@ public final class PartyBanner {
 
 	public static void register() {
 		OrbitPlatform.onScreenOpened((screen, hooks) -> hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> {
-			Component line = line();
+			Component line = dev.orbit.cosmetic.client.lobby.Lobby.showsMenu() ? null : line();
 			if (line != null) {
 				graphics.layer();
 				Social.Party party = OrbitClient.get().social().party();

@@ -13,6 +13,8 @@ import dev.orbit.cosmetic.client.gui.ui.FlatButton;
 import dev.orbit.cosmetic.client.gui.ui.Theme;
 import dev.orbit.cosmetic.client.host.HostScreen;
 import dev.orbit.cosmetic.client.library.EmoteLibrary;
+import dev.orbit.cosmetic.client.lobby.Lobby;
+import dev.orbit.cosmetic.client.lobby.LobbyMenu;
 import dev.orbit.cosmetic.common.library.OrbitState;
 import dev.orbit.cosmetic.client.social.Social;
 import dev.orbit.cosmetic.client.social.SocialScreen;
@@ -68,8 +70,26 @@ public final class MenuPlayer {
 			if (menu) {
 				OPTIONS.put(screen, optionsButton(hooks.widgets()));
 				addButtons(screen, hooks.widgets());
-				hooks.beforeDraw((graphics, mouseX, mouseY, partialTick) -> placeButtons(screen));
-				hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> draw(screen, graphics, mouseX, mouseY, partialTick));
+				boolean lobby = screen instanceof TitleScreen && Lobby.on();
+				if (lobby) {
+					LobbyMenu.opened(screen, hooks.widgets());
+				}
+				hooks.beforeDraw((graphics, mouseX, mouseY, partialTick) -> {
+					if (lobby) {
+						LobbyMenu.place(screen, hooks.widgets(), BUTTONS.get(screen), UNDER.get(screen), UPDATE.get(screen));
+					} else {
+						placeButtons(screen);
+					}
+				});
+				hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> {
+					if (lobby) {
+						badges(screen, graphics);
+						LobbyMenu.draw(screen, graphics, mouseX, mouseY);
+					} else {
+						draw(screen, graphics, mouseX, mouseY, partialTick);
+					}
+				});
+				hooks.onClick((mouseX, mouseY) -> lobby ? LobbyMenu.click(screen, mouseX, mouseY) : clickPlayer(screen, hooks.widgets(), mouseX, mouseY));
 			}
 		});
 	}
@@ -352,6 +372,9 @@ public final class MenuPlayer {
 	 * left corner on small windows).
 	 */
 	private static void announcement(Screen screen, OrbitGraphics graphics) {
+		if (screen instanceof TitleScreen && Lobby.on()) {
+			return; // the lobby shows it itself
+		}
 		String text = OrbitClient.get().backend().announcement();
 		List<FlatButton> under = UNDER.get(screen);
 		if (text == null || under == null || under.isEmpty()) {
@@ -383,6 +406,59 @@ public final class MenuPlayer {
 			graphics.centeredText(font, line, x + 1 + width / 2, lineY, Theme.TEXT);
 			lineY += 10;
 		}
+	}
+
+	/** A click on the player of the main menu opens the emote wheel (where nothing else is). */
+	private static boolean clickPlayer(Screen screen, List<AbstractWidget> widgets, double mouseX, double mouseY) {
+		int[] area = screen instanceof TitleScreen && OrbitClient.get().config().menuPlayer ? area(screen) : null;
+		if (area == null || !Theme.inside(mouseX, mouseY, area[0] - area[2] / 2, area[1] - area[2] * 2, area[2], area[2] * 2)
+			|| widgets.stream().anyMatch(widget -> widget.visible && widget.isMouseOver(mouseX, mouseY))) {
+			return false;
+		}
+		Compat.setScreen(new EmoteWheelScreen(screen));
+		return true;
+	}
+
+	private static boolean wheelHeld;
+
+	/** The emote wheel's key on the main menu (menus do not hear key mappings). Called every tick. */
+	public static void tick() {
+		var minecraft = net.minecraft.client.Minecraft.getInstance();
+		var key = ((dev.orbit.cosmetic.client.mixin.KeyMappingAccessor) OrbitClient.get().emoteWheelKey()).orbit$key();
+		//? if >=26.3 {
+		boolean keyboard = key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD;
+		//?} else
+		/*boolean keyboard = key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM;*/
+		boolean typing = Compat.screen() != null && Compat.screen().getFocused() instanceof net.minecraft.client.gui.components.EditBox;
+		boolean held = Compat.screen() instanceof TitleScreen && minecraft.level == null && !typing && keyboard
+			&& key.getValue() > 0 && Compat.keyDown(key.getValue());
+		if (held && !wheelHeld) {
+			Compat.setScreen(new EmoteWheelScreen(Compat.screen()));
+		}
+		wheelHeld = held;
+	}
+
+	/** Plays one of the player's emotes in the menu (and for the party in the lobby). */
+	static void playEmote(EmoteLibrary.LocalEmote emote) {
+		if (emote.asset() == null) {
+			return;
+		}
+		OrbitClient.get().registry().prepare(emote.asset(), emote.file().model());
+		nextEmote = OrbitClient.get().menuTime() + 500;
+		MODEL.playEmote(emote.asset(), emote.file().particles());
+		Lobby.play(emote);
+		OrbitClient.get().emoteController().playInMenu(emote);
+	}
+
+	/** The emote played in the menu came to its end (one that loops: after a while). */
+	public static boolean emoteEnded() {
+		var emote = Lobby.on() ? Lobby.ownEmote() : MODEL.emote();
+		return emote == null || emote.hasShown(OrbitClient.get().menuTime(), 20);
+	}
+
+	public static void stopEmote() {
+		MODEL.stopEmote();
+		Lobby.stopEmote();
 	}
 
 	/** Every 12 to 25 seconds, one of the player's emotes (from the wheels first). */

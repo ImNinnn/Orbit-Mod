@@ -1,0 +1,48 @@
+package dev.orbit.cosmetic.client.lobby;
+//? if >=26.1 {
+
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
+import org.joml.Quaternionf;
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+
+/**
+ * The lobby's scene as one picture of the GUI (see LobbyRenderer).
+ *
+ * @param mesh the blocks, or null for none
+ * @param players who stands there
+ * @param blockEntities chests, signs and the like
+ * @param size GUI pixels a block
+ * @param rotation how the scene is turned for the camera
+ * @param down how far under the picture's middle the feet are (GUI pixels)
+ */
+public record LobbyBatch(int x0, int y0, int x1, int y1, @Nullable LobbyMesh mesh, List<Standing> players, List<Placed> blockEntities, float size, Quaternionf rotation, float down)
+	implements PictureInPictureRenderState {
+	/** A player, from the feet of the scene (blocks). */
+	record Standing(AvatarRenderState state, float x, float y, float z) {
+	}
+
+	/** A block entity, from the feet of the scene (blocks). */
+	record Placed(BlockEntityRenderState state, float x, float y, float z) {
+	}
+
+	@Override
+	public float scale() {
+		return 1;
+	}
+
+	@Override
+	public @Nullable ScreenRectangle scissorArea() {
+		return null;
+	}
+
+	@Override
+	public @Nullable ScreenRectangle bounds() {
+		return new ScreenRectangle(x0, y0, x1 - x0, y1 - y0);
+	}
+}
+//?}

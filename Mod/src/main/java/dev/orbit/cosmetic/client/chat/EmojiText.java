@@ -2,6 +2,7 @@ package dev.orbit.cosmetic.client.chat;
 
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.common.emoji.Emojis;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
@@ -31,10 +32,35 @@ public final class EmojiText {
 	private static List<Run> runs(Component component) {
 		List<Run> runs = new ArrayList<>();
 		component.visit((FormattedText.StyledContentConsumer<Object>) (style, text) -> {
-			runs.add(new Run(text, style));
+			addRuns(runs, text, style);
 			return Optional.empty();
 		}, Style.EMPTY);
 		return runs;
+	}
+
+	/** A text's parts: some servers write colours as codes in it ("\u00A77Alex"), which become its style. */
+	private static void addRuns(List<Run> runs, String text, Style style) {
+		if (text.indexOf('\u00A7') < 0) {
+			runs.add(new Run(text, style));
+			return;
+		}
+		Style now = style;
+		int start = 0;
+		for (int i = 0; i <= text.length(); i++) {
+			boolean end = i == text.length();
+			if (!end && (text.charAt(i) != '\u00A7' || i + 1 == text.length())) {
+				continue;
+			}
+			if (i > start) {
+				runs.add(new Run(text.substring(start, i), now));
+			}
+			if (!end) {
+				ChatFormatting code = ChatFormatting.getByCode(text.charAt(i + 1));
+				now = code == null ? now : code == ChatFormatting.RESET ? style : now.applyLegacyFormat(code);
+				i++;
+				start = i + 1;
+			}
+		}
 	}
 
 	/** The component with its emojis as they are shown, in their own colours; the same one when it has none. */

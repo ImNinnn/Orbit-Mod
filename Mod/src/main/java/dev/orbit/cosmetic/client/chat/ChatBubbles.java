@@ -65,12 +65,13 @@ public final class ChatBubbles {
 
 	/** A line arrived in the chat (with its emojis as they are shown). */
 	public static void arrived(Component message) {
+		ChatLines.arrived(message);
 		if (!OrbitClient.get().config().chatBubbles || Minecraft.getInstance().level == null) {
 			return;
 		}
 		String line = EmojiText.plain(message);
 		ChatLine read = ChatLine.parse(line, ChatBubbles::online);
-		if (read == null) {
+		if (read == null || read.relayed()) {
 			return;
 		}
 		String text = line.substring(read.textStart()).strip();

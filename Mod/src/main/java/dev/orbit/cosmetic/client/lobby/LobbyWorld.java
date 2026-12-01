@@ -1,0 +1,389 @@
+package dev.orbit.cosmetic.client.lobby;
+//? if >=26.1 {
+
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.orbit.cosmetic.client.OrbitClient;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.BiomeColors;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.CardinalLighting;
+import net.minecraft.world.level.ColorResolver;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+
+/**
+ * The blocks around where the player last left a world: what stands behind the players in the lobby. Copied when a
+ * world or server is left, and kept on this computer only. Read by the scene's mesh like a level.
+ */
+public final class LobbyWorld implements BlockAndTintGetter {
+	static final int SIZE = 64;
+	/** Blocks kept under and over the feet. */
+	static final int DOWN = 24;
+	static final int HEIGHT = 48;
+	private static final int FORMAT = 1;
+	private static final int MOST_BLOCK_ENTITIES = 512;
+	private static final int MOST_STATES = 1 << 14;
+	private static final BlockState AIR = Blocks.AIR.defaultBlockState();
+	private static final ColorResolver[] RESOLVERS = {BiomeColors.GRASS_COLOR_RESOLVER, BiomeColors.FOLIAGE_COLOR_RESOLVER, BiomeColors.DRY_FOLIAGE_COLOR_RESOLVER,
+		BiomeColors.WATER_COLOR_RESOLVER};
+
+	/** A block with data of its own (a chest, a sign), as the game saves it. */
+	record Stored(BlockPos pos, CompoundTag data) {
+	}
+
+	/** The lowest corner. */
+	final int x0;
+	final int y0;
+	final int z0;
+	/** Where the player's feet were. */
+	final double feetX;
+	final double feetY;
+	final double feetZ;
+	/** How much darker the sky is (0 at day, 11 at night), and whether the world's faces are shaded as the Nether's. */
+	final int skyDarken;
+	final boolean nether;
+	final boolean hasSky;
+	final List<Stored> blockEntities = new ArrayList<>();
+	private final BlockState[] states = new BlockState[SIZE * SIZE * HEIGHT];
+	private final byte[] light = new byte[SIZE * SIZE * HEIGHT];
+	private final int[][] tints = new int[RESOLVERS.length][SIZE * SIZE];
+	/** Blocks left out so the players can be seen. */
+	private BitSet cut = new BitSet();
+
+	private LobbyWorld(int x0, int y0, int z0, double feetX, double feetY, double feetZ, int skyDarken, boolean nether, boolean hasSky) {
+		this.x0 = x0;
+		this.y0 = y0;
+		this.z0 = z0;
+		this.feetX = feetX;
+		this.feetY = feetY;
+		this.feetZ = feetZ;
+		this.skyDarken = skyDarken;
+		this.nether = nether;
+		this.hasSky = hasSky;
+	}
+
+	private static int index(int x, int y, int z) {
+		return (y * SIZE + z) * SIZE + x;
+	}
+
+	/** Copies what is around the player. Takes a few hundredths of a second. */
+	static LobbyWorld capture(ClientLevel level, Player player) {
+		BlockPos feet = player.blockPosition();
+		LobbyWorld world = new LobbyWorld(feet.getX() - SIZE / 2, feet.getY() - DOWN, feet.getZ() - SIZE / 2, player.getX(), player.getY(), player.getZ(), level.getSkyDarken(),
+			level.cardinalLighting().equals(CardinalLighting.NETHER), level.dimensionType().hasSkyLight());
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+		for (int y = 0; y < HEIGHT; y++) {
+			for (int z = 0; z < SIZE; z++) {
+				for (int x = 0; x < SIZE; x++) {
+					pos.set(world.x0 + x, world.y0 + y, world.z0 + z);
+					int index = index(x, y, z);
+					BlockState state = level.getBlockState(pos);
+					world.states[index] = state.is(Blocks.VOID_AIR) ? AIR : state;
+					world.light[index] = (byte) (level.getBrightness(LightLayer.BLOCK, pos) << 4 | level.getBrightness(LightLayer.SKY, pos));
+					if (state.hasBlockEntity() && world.blockEntities.size() < MOST_BLOCK_ENTITIES) {
+						BlockEntity entity = level.getBlockEntity(pos);
+						if (entity != null) {
+							try {
+								world.blockEntities.add(new Stored(pos.immutable(), entity.saveWithFullMetadata(level.registryAccess())));
+							} catch (RuntimeException e) {
+								OrbitClient.LOGGER.debug("Lobby: {} is left out", state, e);
+							}
+						}
+					}
+				}
+			}
+		}
+		for (int z = 0; z < SIZE; z++) {
+			for (int x = 0; x < SIZE; x++) {
+				pos.set(world.x0 + x, feet.getY(), world.z0 + z);
+				for (int i = 0; i < RESOLVERS.length; i++) {
+					world.tints[i][z * SIZE + x] = level.getBlockTint(pos, RESOLVERS[i]);
+				}
+			}
+		}
+		return world;
+	}
+
+	// ---------------------------------------------------------------- the file
+
+	void save(Path file) throws IOException {
+		Files.createDirectories(file.getParent());
+		Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+		try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(Files.newOutputStream(temp))))) {
+			out.writeInt(FORMAT);
+			out.writeInt(x0);
+			out.writeInt(y0);
+			out.writeInt(z0);
+			out.writeDouble(feetX);
+			out.writeDouble(feetY);
+			out.writeDouble(feetZ);
+			out.writeInt(skyDarken);
+			out.writeBoolean(nether);
+			out.writeBoolean(hasSky);
+			Map<BlockState, Integer> palette = new IdentityHashMap<>();
+			List<BlockState> order = new ArrayList<>();
+			for (BlockState state : states) {
+				if (palette.putIfAbsent(state, order.size()) == null) {
+					order.add(state);
+				}
+			}
+			out.writeInt(order.size());
+			for (BlockState state : order) {
+				out.writeUTF(BlockStateParser.serialize(state));
+			}
+			for (BlockState state : states) {
+				out.writeShort(palette.get(state));
+			}
+			out.write(light);
+			for (int[] tint : tints) {
+				for (int color : tint) {
+					out.writeInt(color);
+				}
+			}
+			out.writeInt(blockEntities.size());
+			for (Stored stored : blockEntities) {
+				out.writeLong(stored.pos().asLong());
+				NbtIo.write(stored.data(), out);
+			}
+		}
+		Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+	}
+
+	/** Null when there is none, or it is from another Orbit. Blocks of mods that are gone are air. */
+	static @Nullable LobbyWorld load(Path file) throws IOException {
+		if (!Files.isRegularFile(file)) {
+			return null;
+		}
+		try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(file))))) {
+			if (in.readInt() != FORMAT) {
+				return null;
+			}
+			LobbyWorld world = new LobbyWorld(in.readInt(), in.readInt(), in.readInt(), in.readDouble(), in.readDouble(), in.readDouble(), in.readInt(), in.readBoolean(), in.readBoolean());
+			int count = in.readInt();
+			if (count < 1 || count > MOST_STATES) {
+				return null;
+			}
+			BlockState[] palette = new BlockState[count];
+			for (int i = 0; i < count; i++) {
+				String written = in.readUTF();
+				try {
+					palette[i] = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, written, false).blockState();
+				} catch (CommandSyntaxException e) {
+					palette[i] = AIR;
+				}
+			}
+			for (int i = 0; i < world.states.length; i++) {
+				int at = in.readUnsignedShort();
+				world.states[i] = at < count ? palette[at] : AIR;
+			}
+			in.readFully(world.light);
+			for (int[] tint : world.tints) {
+				for (int i = 0; i < tint.length; i++) {
+					tint[i] = in.readInt();
+				}
+			}
+			int entities = Math.min(in.readInt(), MOST_BLOCK_ENTITIES);
+			for (int i = 0; i < entities; i++) {
+				BlockPos pos = BlockPos.of(in.readLong());
+				world.blockEntities.add(new Stored(pos, NbtIo.read(in, NbtAccounter.create(1 << 20))));
+			}
+			return world;
+		} catch (RuntimeException e) {
+			throw new IOException(e);
+		}
+	}
+
+	// ---------------------------------------------------------------- as a level
+
+	boolean contains(int x, int y, int z) {
+		return x >= x0 && x < x0 + SIZE && y >= y0 && y < y0 + HEIGHT && z >= z0 && z < z0 + SIZE;
+	}
+
+	/** The block there, whether it is left out or not. */
+	BlockState whole(int x, int y, int z) {
+		return contains(x, y, z) ? states[index(x - x0, y - y0, z - z0)] : AIR;
+	}
+
+	boolean isCut(int x, int y, int z) {
+		return contains(x, y, z) && cut.get(index(x - x0, y - y0, z - z0));
+	}
+
+	/**
+	 * Leaves blocks out so the players (at these places from the feet) can be seen from {@code toCamera}: what stands
+	 * between them and the camera, and under a roof (a cave, a house) everything above their heads.
+	 */
+	void cut(org.joml.Vector3fc toCamera, java.util.List<float[]> players) {
+		BitSet out = new BitSet(states.length);
+		int floor = (int) Math.floor(feetY + 0.01);
+		int headX = (int) Math.floor(feetX);
+		int headZ = (int) Math.floor(feetZ);
+		boolean roof = hasSky ? skyLight(headX, floor + 1, headZ) < 10 && roofed(floor) : roofed(floor);
+		for (int y = 0; y < HEIGHT; y++) {
+			int over = y0 + y - floor;
+			for (int z = 0; z < SIZE; z++) {
+				for (int x = 0; x < SIZE; x++) {
+					int index = index(x, y, z);
+					if (states[index].isAir() || over <= 0 && states[index].hasBlockEntity()) {
+						continue;
+					}
+					if (roof && over >= 4) {
+						out.set(index);
+						continue;
+					}
+					double bx = x0 + x + 0.5 - feetX;
+					double by = y0 + y + 0.5 - feetY;
+					double bz = z0 + z + 0.5 - feetZ;
+					for (float[] player : players) {
+						// How far the block is from the line of sight to the player's legs and head, in front of them.
+						if (by - player[1] > 0 && (hides(toCamera, bx - player[0], by - player[1] - 0.5, bz - player[2], x, y, z)
+							|| hides(toCamera, bx - player[0], by - player[1] - 1.6, bz - player[2], x, y, z))) {
+							out.set(index);
+							break;
+						}
+					}
+				}
+			}
+		}
+		cut = out;
+	}
+
+	private boolean hides(org.joml.Vector3fc toCamera, double dx, double dy, double dz, int x, int y, int z) {
+		double along = dx * toCamera.x() + dy * toCamera.y() + dz * toCamera.z();
+		return along > 0.9 && dx * dx + dy * dy + dz * dz - along * along < 1.1 && (along > 1.6 || blocks(x, y, z));
+	}
+
+	/** Whether one cannot walk through the block there. */
+	private boolean solid(int x, int y, int z) {
+		return !whole(x, y, z).getCollisionShape(this, new BlockPos(x, y, z)).isEmpty();
+	}
+
+	private boolean roofed(int floor) {
+		for (int y = floor + 2; y < y0 + HEIGHT; y++) {
+			if (solid((int) Math.floor(feetX), y, (int) Math.floor(feetZ))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private boolean blocks(int x, int y, int z) {
+		return solid(x0 + x, y0 + y, z0 + z);
+	}
+
+	/** How high a player stands at a place near a height: on the first ground found, or at that height when there is none. */
+	double ground(double x, double z, double near) {
+		int bx = (int) Math.floor(x);
+		int bz = (int) Math.floor(z);
+		int start = (int) Math.floor(near + 0.01);
+		for (int step = 0; step <= 4; step++) {
+			for (int y : new int[] {start + step, start - step}) {
+				BlockState under = whole(bx, y - 1, bz);
+				BlockState at = whole(bx, y, bz);
+				VoxelShape on = at.getCollisionShape(this, new BlockPos(bx, y, bz));
+				VoxelShape below = under.getCollisionShape(this, new BlockPos(bx, y - 1, bz));
+				double top = on.isEmpty() ? 0 : on.max(Direction.Axis.Y);
+				boolean free = top <= 0.75 && !solid(bx, y + 1, bz) && at.getFluidState().isEmpty();
+				if (free && (top > 0 || !below.isEmpty() && below.max(Direction.Axis.Y) > 0.9)) {
+					return y + top;
+				}
+			}
+		}
+		return near;
+	}
+
+	private int skyLight(int x, int y, int z) {
+		if (isCut(x, y, z)) {
+			// What was inside the rock is opened up: lit, or it would be a black hole.
+			return hasSky ? 12 : 9;
+		}
+		return contains(x, y, z) ? light[index(x - x0, y - y0, z - z0)] & 15 : hasSky ? 15 : 0;
+	}
+
+	private int blockLight(int x, int y, int z) {
+		return contains(x, y, z) ? light[index(x - x0, y - y0, z - z0)] >> 4 & 15 : 0;
+	}
+
+	@Override
+	public int getBrightness(LightLayer layer, BlockPos pos) {
+		return layer == LightLayer.SKY ? skyLight(pos.getX(), pos.getY(), pos.getZ()) : blockLight(pos.getX(), pos.getY(), pos.getZ());
+	}
+
+	@Override
+	public CardinalLighting cardinalLighting() {
+		return nether ? CardinalLighting.NETHER : CardinalLighting.DEFAULT;
+	}
+
+	@Override
+	public int getBlockTint(BlockPos pos, ColorResolver resolver) {
+		int x = Math.max(0, Math.min(SIZE - 1, pos.getX() - x0));
+		int z = Math.max(0, Math.min(SIZE - 1, pos.getZ() - z0));
+		for (int i = 0; i < RESOLVERS.length; i++) {
+			if (RESOLVERS[i] == resolver) {
+				return tints[i][z * SIZE + x];
+			}
+		}
+		// A mod's own colour: the leaves' is the likeliest.
+		return tints[1][z * SIZE + x];
+	}
+
+	@Override
+	public LevelLightEngine getLightEngine() {
+		return LevelLightEngine.EMPTY;
+	}
+
+	@Override
+	public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+		return null;
+	}
+
+	@Override
+	public BlockState getBlockState(BlockPos pos) {
+		return isCut(pos.getX(), pos.getY(), pos.getZ()) ? AIR : whole(pos.getX(), pos.getY(), pos.getZ());
+	}
+
+	@Override
+	public FluidState getFluidState(BlockPos pos) {
+		return getBlockState(pos).getFluidState();
+	}
+
+	@Override
+	public int getHeight() {
+		return HEIGHT;
+	}
+
+	@Override
+	public int getMinY() {
+		return y0;
+	}
+}
+//?}

@@ -227,6 +227,10 @@ public final class Social {
 		return list;
 	}
 
+	public boolean isViewing(UUID friend) {
+		return friend.equals(viewing);
+	}
+
 	/** Shows a conversation on screen: its messages are marked seen. */
 	public void view(@Nullable UUID friend) {
 		viewing = friend;
@@ -346,6 +350,14 @@ public final class Social {
 
 	private java.util.Optional<String> partyName(UUID player) {
 		return party == null ? java.util.Optional.empty() : party.members().stream().filter(member -> member.uuid().equals(player)).map(Person::name).findFirst();
+	}
+
+	/** The name of someone in the party or among the friends ("" when not known). */
+	public String nameOf(UUID player) {
+		if (player.equals(me)) {
+			return Minecraft.getInstance().getUser().getName();
+		}
+		return partyName(player).orElseGet(() -> friends.stream().filter(person -> person.uuid().equals(player)).map(Person::name).findFirst().orElse(""));
 	}
 
 	/** Whether a player is in the party the player is in. */

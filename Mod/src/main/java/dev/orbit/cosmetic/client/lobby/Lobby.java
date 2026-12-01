@@ -1,0 +1,126 @@
+package dev.orbit.cosmetic.client.lobby;
+
+import dev.orbit.cosmetic.client.OrbitClient;
+import dev.orbit.cosmetic.client.config.ClientConfig;
+import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.cosmetic.client.compat.Compat;
+import dev.orbit.cosmetic.client.library.EmoteLibrary;
+import dev.orbit.cosmetic.client.social.Social;
+import dev.orbit.cosmetic.common.protocol.AssetId;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+
+/**
+ * The lobby: an alternate main menu for parties. Behind its buttons is the world the player last left, with them and
+ * their party standing in it. Off until it is turned on, and only on versions it was made for (26.1 and later).
+ */
+public final class Lobby {
+	private Lobby() {
+	}
+
+	/** Whether this version has the lobby. */
+	public static boolean available() {
+		//? if >=26.1 {
+		return true;
+		//?} else
+		/*return false;*/
+	}
+
+	/** Whether the main menu (and the screens over it) is the lobby now. */
+	public static boolean on() {
+		OrbitClient orbit = OrbitClient.get();
+		if (!available() || orbit == null || orbit.config() == null || Minecraft.getInstance().level != null) {
+			return false;
+		}
+		ClientConfig.LobbyMode mode = orbit.config().lobby;
+		return mode == ClientConfig.LobbyMode.ALWAYS || mode == ClientConfig.LobbyMode.PARTY && orbit.social().party() != null;
+	}
+
+	/** Whether the lobby's main menu itself is open (not a screen over it). */
+	public static boolean showsMenu() {
+		return Compat.screen() instanceof TitleScreen && on();
+	}
+
+	/** Whether a player is one of those standing in the lobby. */
+	public static boolean isActor(Entity entity) {
+		//? if >=26.1 {
+		return entity instanceof LobbyStage.Actor;
+		//?} else
+		/*return false;*/
+	}
+
+	/** The player is about to leave a world: what is around them is kept for the lobby. */
+	public static void leaving() {
+		//? if >=26.1
+		LobbyScene.leaving();
+	}
+
+	private static boolean wasOn;
+	private static java.util.@org.jspecify.annotations.Nullable UUID viewing;
+
+	public static void tick() {
+		//? if >=26.1 {
+		boolean on = on();
+		if (on != wasOn) {
+			wasOn = on;
+			if (Compat.screen() instanceof TitleScreen) {
+				// The party began or ended (or the setting changed): the other menu.
+				Compat.setScreen(new TitleScreen());
+			}
+		}
+		LobbyScene.tick();
+		// The party's messages show in the lobby: they are seen there, and need no popups.
+		Social social = OrbitClient.get().social();
+		java.util.UUID chat = LobbyMenu.here() && social.party() != null ? social.party().chat() : null;
+		if (!java.util.Objects.equals(chat, viewing)) {
+			java.util.UUID before = viewing;
+			viewing = chat;
+			if (chat != null) {
+				social.view(chat);
+			} else if (social.isViewing(before) && !(Compat.screen() instanceof dev.orbit.cosmetic.client.social.SocialScreen)) {
+				social.view(null);
+			}
+		}
+		//?}
+	}
+
+	/** Plays one of the player's emotes in the lobby, for the party too. */
+	public static void play(EmoteLibrary.LocalEmote emote) {
+		//? if >=26.1 {
+		LobbyParty.played(emote);
+		//?}
+	}
+
+	/** The emote the player plays in the lobby, or null. */
+	public static dev.orbit.cosmetic.client.anim.Wearer.@org.jspecify.annotations.Nullable Emote ownEmote() {
+		//? if >=26.1 {
+		return LobbyScene.emoteOf(Minecraft.getInstance().getUser().getProfileId());
+		//?} else
+		/*return null;*/
+	}
+
+	public static void stopEmote() {
+		//? if >=26.1
+		LobbyScene.emote(Minecraft.getInstance().getUser().getProfileId(), null);
+	}
+
+	/** What a party member wears and the emote they play ({@code age} seconds into it), from Orbit Cloud. */
+	public static void dress(java.util.UUID player, java.util.List<dev.orbit.cosmetic.common.protocol.EquippedCosmetic> cosmetics,
+		dev.orbit.cosmetic.common.protocol.@org.jspecify.annotations.Nullable EmoteSignal emote, double age) {
+		//? if >=26.1
+		LobbyParty.dress(player, cosmetics, emote, age);
+	}
+
+	/** Keeps the files of what the players in the lobby wear loaded. */
+	public static void assetsInUse(java.util.Set<AssetId> inUse) {
+		//? if >=26.1
+		LobbyScene.assetsInUse(inUse);
+	}
+
+	/** The scene, filling the screen. */
+	public static void drawBackground(OrbitGraphics graphics, int width, int height, float partialTick) {
+		//? if >=26.1
+		LobbyScene.draw(graphics, width, height, partialTick);
+	}
+}

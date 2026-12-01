@@ -22,6 +22,7 @@ public final class PreviewRenderer<T extends PreviewBatch> extends PictureInPict
 		PictureInPictureRendererRegistry.register(context -> new PreviewRenderer<>(PreviewBatch.Grid.class));
 		PictureInPictureRendererRegistry.register(context -> new PreviewRenderer<>(PreviewBatch.Panel.class));
 		PictureInPictureRendererRegistry.register(context -> new PreviewRenderer<>(PreviewBatch.Extra.class));
+		PictureInPictureRendererRegistry.register(context -> new dev.orbit.cosmetic.client.lobby.LobbyRenderer());
 	}
 
 	@Override

@@ -1,0 +1,503 @@
+package dev.orbit.cosmetic.client.lobby;
+//? if >=26.1 {
+
+import com.mojang.authlib.GameProfile;
+import dev.orbit.cosmetic.client.OrbitClient;
+import dev.orbit.cosmetic.client.anim.Wearer;
+import dev.orbit.cosmetic.client.compat.Compat;
+import dev.orbit.cosmetic.client.config.ClientConfig;
+import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.cosmetic.client.gfx.OrbitSkin;
+import dev.orbit.cosmetic.client.gfx.PlayerState;
+import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.cosmetic.client.mixin.GuiGraphicsExtractorAccessor;
+import dev.orbit.cosmetic.client.render.PlayerFrame;
+import dev.orbit.cosmetic.client.render.RenderPiece;
+import dev.orbit.cosmetic.client.social.Social;
+import dev.orbit.cosmetic.common.anim.PhysicsState;
+import dev.orbit.cosmetic.common.emote.BodyPose;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Util;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+/** What the lobby shows: the captured world, the player and their party in it, and the camera. Render thread. */
+final class LobbyScene {
+	/** The camera: a quarter of the way around, so blocks stand on their corners, and from above. */
+	private static final float YAW = 45;
+	private static final float PITCH = 35;
+	/** How far apart the players stand (blocks). */
+	private static final float APART = 2.1F;
+	private static final int FULL_BRIGHT = 0xF000F0;
+
+	/** Someone in the lobby. */
+	private static final class Member {
+		final UUID id;
+		final Wearer wearer;
+		final PlayerState plain = PlayerState.create();
+		LobbyStage.@Nullable Actor actor;
+		long lastTick = Long.MIN_VALUE;
+		/** The last start of an emote shown (see EmoteSignal). */
+		int seq = -1;
+		/** From the scene's middle (blocks). */
+		float x;
+		float y;
+		float z;
+
+		Member(UUID id) {
+			this.id = id;
+			this.wearer = new Wearer(id);
+		}
+	}
+
+	private static final class StageCamera extends Camera {
+		void at(double x, double y, double z) {
+			setPosition(new Vec3(x, y, z));
+		}
+	}
+
+	private static final Map<UUID, Member> MEMBERS = new HashMap<>();
+	private static List<Member> standing = List.of();
+	private static @Nullable LobbyWorld world;
+	private static boolean loaded;
+	private static @Nullable CompletableFuture<LobbyMesh> mesh;
+	private static int meshFor = -1;
+	/** The block models the mesh was made of. */
+	private static @Nullable Object meshModels;
+	private static @Nullable LobbyStage stage;
+	private static boolean stageFailed;
+	private static boolean modelsFailed;
+	private static @Nullable List<BlockEntity> blockEntities;
+	private static float shiftX;
+	private static float shiftY;
+	private static long lastFrame;
+
+	private LobbyScene() {
+	}
+
+	// ---------------------------------------------------------------- the world
+
+	static void leaving() {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.level == null || minecraft.player == null || OrbitClient.get().config().lobby == ClientConfig.LobbyMode.NEVER) {
+			return;
+		}
+		try {
+			if (minecraft.getConnection() != null) {
+				LobbyStage.remember(minecraft.getConnection().registryAccess());
+			}
+			LobbyWorld captured = LobbyWorld.capture(minecraft.level, minecraft.player);
+			show(captured);
+			loaded = true;
+			Path file = OrbitClient.get().paths().lobbyWorld();
+			Util.ioPool().execute(() -> {
+				try {
+					captured.save(file);
+				} catch (IOException | RuntimeException e) {
+					LobbyStage.log("the world was not saved", e);
+				}
+			});
+		} catch (RuntimeException e) {
+			LobbyStage.log("the world was not captured", e);
+		}
+	}
+
+	private static void show(@Nullable LobbyWorld captured) {
+		world = captured;
+		mesh = null;
+		meshFor = -1;
+		blockEntities = null;
+		// Made anew: the players of another world's registries cannot stand in it.
+		stage = null;
+		MEMBERS.values().forEach(member -> member.actor = null);
+	}
+
+	private static Quaternionf rotation(float yaw, float pitch) {
+		return new Quaternionf().rotateZ((float) Math.PI).rotateX((float) Math.toRadians(-pitch)).rotateY((float) Math.toRadians(yaw));
+	}
+
+	/** From the scene towards the camera. */
+	private static Vector3f toCamera() {
+		return rotation(YAW, PITCH).conjugate().transform(new Vector3f(0, 0, -1));
+	}
+
+	/** On the ground, what is to the right on the screen. */
+	private static Vector3f toRight() {
+		return rotation(YAW, PITCH).conjugate().transform(new Vector3f(1, 0, 0));
+	}
+
+	private static @Nullable LobbyMesh mesh(int players) {
+		LobbyWorld now = world;
+		if (now == null) {
+			return null;
+		}
+		int wanted = Math.max(1, players);
+		Object models = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
+		if (models != meshModels) {
+			// Resource packs were loaded (again): the faces point at the old textures.
+			meshModels = models;
+			mesh = null;
+			shown = null;
+		}
+		if (mesh == null || meshFor != wanted && mesh.isDone()) {
+			meshFor = wanted;
+			List<float[]> places = new ArrayList<>();
+			for (int i = 0; i < wanted; i++) {
+				places.add(place(i));
+			}
+			now.cut(toCamera(), places);
+			CompletableFuture<LobbyMesh> before = mesh;
+			LobbyMesh old = before == null || before.isCompletedExceptionally() ? null : before.getNow(null);
+			mesh = CompletableFuture.supplyAsync(() -> LobbyMesh.build(now, toCamera()), Util.backgroundExecutor()).exceptionally(e -> {
+				LobbyStage.log("the world cannot be shown", e);
+				return null;
+			});
+			shown = old;
+		}
+		LobbyMesh made = mesh.getNow(null);
+		if (made != null) {
+			shown = made;
+		}
+		return shown;
+	}
+
+	private static @Nullable LobbyMesh shown;
+
+	// ---------------------------------------------------------------- the players
+
+	static void tick() {
+		if (!Lobby.on()) {
+			return;
+		}
+		if (!loaded) {
+			loaded = true;
+			Path file = OrbitClient.get().paths().lobbyWorld();
+			CompletableFuture.supplyAsync(() -> {
+				try {
+					return LobbyWorld.load(file);
+				} catch (IOException e) {
+					LobbyStage.log("the world cannot be read", e);
+					return null;
+				}
+			}, Util.ioPool()).thenAcceptAsync(read -> {
+				if (world == null) {
+					show(read);
+				}
+			}, Minecraft.getInstance());
+		}
+		if (stage == null && !stageFailed) {
+			try {
+				stage = LobbyStage.create();
+				if (stage != null) {
+					stage.setWorld(world);
+				}
+			} catch (Throwable e) {
+				stageFailed = true;
+				LobbyStage.log("players show with the plain model", e);
+			}
+		}
+		arrange();
+		MEMBERS.values().forEach(member -> {
+			if (member.actor != null) {
+				member.actor.pass();
+			}
+		});
+	}
+
+	/** Who stands where: the player in the middle, the party on both sides of them. */
+	private static void arrange() {
+		OrbitClient orbit = OrbitClient.get();
+		UUID me = Minecraft.getInstance().getUser().getProfileId();
+		List<UUID> ids = new ArrayList<>(List.of(me));
+		Social.Party party = orbit.social().party();
+		if (party != null) {
+			party.members().stream().map(Social.Person::uuid).filter(id -> !id.equals(me)).forEach(ids::add);
+		}
+		MEMBERS.keySet().retainAll(ids);
+		List<Member> now = new ArrayList<>();
+		for (int i = 0; i < ids.size(); i++) {
+			Member member = MEMBERS.computeIfAbsent(ids.get(i), Member::new);
+			float[] at = place(i);
+			member.x = at[0];
+			member.y = at[1];
+			member.z = at[2];
+			now.add(member);
+		}
+		standing = List.copyOf(now);
+	}
+
+	/** Where the player of a number stands, from the scene's middle: 0 in it, then right, left, right... five a row. */
+	static float[] place(int number) {
+		int row = number / 5;
+		int inRow = number % 5;
+		float side = (inRow + 1) / 2 * (inRow % 2 == 1 ? 1 : -1) * APART + (row % 2 == 1 ? APART / 2 : 0);
+		Vector3f right = toRight();
+		Vector3f back = toCamera();
+		float flat = (float) Math.hypot(back.x, back.z);
+		float x = right.x * side - back.x / flat * row * APART;
+		float z = right.z * side - back.z / flat * row * APART;
+		LobbyWorld in = world;
+		float y = in == null ? 0 : (float) (in.ground(in.feetX + x, in.feetZ + z, in.feetY) - in.feetY);
+		return new float[] {x, y, z};
+	}
+
+	private static OrbitSkin skin(Member member) {
+		Minecraft minecraft = Minecraft.getInstance();
+		OrbitClient orbit = OrbitClient.get();
+		if (member.id.equals(minecraft.getUser().getProfileId())) {
+			return orbit.menuSkin();
+		}
+		return orbit.skins().apply(member.id, orbit.social().skin(member.id, ""));
+	}
+
+	private static String name(UUID id) {
+		Social.Party party = OrbitClient.get().social().party();
+		if (party != null) {
+			for (Social.Person person : party.members()) {
+				if (person.uuid().equals(id)) {
+					return person.name();
+				}
+			}
+		}
+		return Minecraft.getInstance().getUser().getName();
+	}
+
+	/** This frame's state of a player: through the game's own renderer (model packs included) where that works. */
+	private static AvatarRenderState state(Member member, float yaw, float partialTick) {
+		Minecraft minecraft = Minecraft.getInstance();
+		OrbitClient orbit = OrbitClient.get();
+		double time = orbit.menuTime();
+		long tick = (long) Math.floor(time);
+		if (member.id.equals(minecraft.getUser().getProfileId())) {
+			member.wearer.setWorn(orbit.equipped());
+		}
+		if (tick != member.lastTick) {
+			member.lastTick = tick;
+			member.wearer.tickMoving(tick, PhysicsState.Input.REST, orbit.registry()::get);
+		}
+		OrbitSkin skin = skin(member);
+		PlayerState state = null;
+		if (stage != null && !modelsFailed) {
+			try {
+				if (member.actor == null) {
+					member.actor = new LobbyStage.Actor(stage, new GameProfile(member.id, name(member.id)), skin);
+				}
+				member.actor.setLook(skin);
+				LobbyWorld in = world;
+				double bx = in == null ? 0 : in.feetX;
+				double by = in == null ? 0 : in.feetY;
+				double bz = in == null ? 0 : in.feetZ;
+				member.actor.stand(bx + member.x, by + member.y, bz + member.z, yaw, yaw, 0);
+				StageCamera camera = new StageCamera();
+				camera.at(bx + member.x + 3, by + member.y + 3, bz + member.z + 3);
+				minecraft.getEntityRenderDispatcher().prepare(camera, member.actor);
+				AvatarRenderState raw = (AvatarRenderState) minecraft.getEntityRenderDispatcher().extractEntity(member.actor, partialTick);
+				raw.shadowPieces.clear();
+				state = PlayerState.of(raw);
+			} catch (Throwable e) {
+				modelsFailed = true;
+				LobbyStage.log("players show with the plain model", e);
+			}
+		}
+		PlayerFrame frame = new PlayerFrame();
+		if (state == null) {
+			state = member.plain;
+			state.poseForMenu(skin, time, 0, 0, 0);
+			state.raw().bodyRot = yaw;
+			frame.preview = true;
+		}
+		state.setNameTag(null);
+		state.raw().lightCoords = FULL_BRIGHT;
+		List<RenderPiece> pieces = member.wearer.pieces(state.motion(), skin.texture(), time, (float) (time - tick), orbit.config().playAnimations, orbit.config().maxFacesPerPlayer,
+			orbit.registry()::get);
+		frame.pieces = pieces;
+		frame.particles = member.wearer.particles();
+		Wearer.Emote emote = member.wearer.emote();
+		state.setSkin(orbit.skinMasks().apply(skin, pieces, emote == null ? null : emote.baked()));
+		BodyPose body = member.wearer.body();
+		if (!body.isEmpty()) {
+			BodyPose copy = new BodyPose();
+			copy.copyFrom(body);
+			frame.emote = copy;
+		}
+		state.setFrame(frame);
+		return state.raw();
+	}
+
+	// ---------------------------------------------------------------- block entities
+
+	private static List<LobbyBatch.Placed> blockEntities(float partialTick) {
+		LobbyWorld in = world;
+		if (in == null || stage == null) {
+			return List.of();
+		}
+		Minecraft minecraft = Minecraft.getInstance();
+		if (blockEntities == null) {
+			List<BlockEntity> made = new ArrayList<>();
+			for (LobbyWorld.Stored stored : in.blockEntities) {
+				BlockPos pos = stored.pos();
+				double dx = pos.getX() + 0.5 - in.feetX;
+				double dz = pos.getZ() + 0.5 - in.feetZ;
+				if (dx * dx + dz * dz > 22 * 22) {
+					continue;
+				}
+				try {
+					BlockEntity entity = BlockEntity.loadStatic(pos, in.whole(pos.getX(), pos.getY(), pos.getZ()), stored.data(), stage.registryAccess());
+					if (entity != null && minecraft.getBlockEntityRenderDispatcher().getRenderer(entity) != null) {
+						entity.setLevel(stage);
+						made.add(entity);
+					}
+				} catch (Throwable e) {
+					OrbitClient.LOGGER.debug("Lobby: a block entity is left out", e);
+				}
+			}
+			blockEntities = made;
+		}
+		List<LobbyBatch.Placed> out = new ArrayList<>();
+		minecraft.getBlockEntityRenderDispatcher().prepare(new Vec3(in.feetX, in.feetY + 4, in.feetZ));
+		for (var each = blockEntities.iterator(); each.hasNext();) {
+			BlockEntity entity = each.next();
+			BlockPos pos = entity.getBlockPos();
+			if (in.isCut(pos.getX(), pos.getY(), pos.getZ())) {
+				continue;
+			}
+			try {
+				BlockEntityRenderState state = extract(entity, partialTick);
+				if (state != null) {
+					state.lightCoords = FULL_BRIGHT;
+					out.add(new LobbyBatch.Placed(state, (float) (pos.getX() - in.feetX), (float) (pos.getY() - in.feetY), (float) (pos.getZ() - in.feetZ)));
+				}
+			} catch (Throwable e) {
+				OrbitClient.LOGGER.debug("Lobby: a block entity is left out", e);
+				each.remove();
+			}
+		}
+		return out;
+	}
+
+	private static @Nullable BlockEntityRenderState extract(BlockEntity entity, float partialTick) {
+		//? if >=26.2 {
+		return Minecraft.getInstance().getBlockEntityRenderDispatcher().tryExtractRenderState(entity, partialTick, null, false);
+		//?} else
+		/*return Minecraft.getInstance().getBlockEntityRenderDispatcher().tryExtractRenderState(entity, partialTick, null);*/
+	}
+
+	// ---------------------------------------------------------------- where things are on the screen
+
+	/** A player on the screen: across, their head and feet; or (no id) where someone can be invited. */
+	record Spot(@Nullable UUID id, String name, int x, int headY, int feetY) {
+	}
+
+	static List<Spot> spots(int width, int height) {
+		List<Spot> out = new ArrayList<>();
+		for (Member member : standing) {
+			out.add(spot(member.id, name(member.id), member.x, member.y, member.z, width, height));
+		}
+		if (LobbyMenu.canInvite() && standing.size() < 10) {
+			float[] at = place(standing.size());
+			out.add(spot(null, "", at[0], at[1], at[2], width, height));
+		}
+		return out;
+	}
+
+	private static Spot spot(@Nullable UUID id, String name, float x, float y, float z, int width, int height) {
+		Vector3f feet = rotation.transform(new Vector3f(x, y, z));
+		Vector3f head = rotation.transform(new Vector3f(x, y + 1.95F, z));
+		float size = size(height);
+		return new Spot(id, name, Math.round(width / 2F + feet.x * size), Math.round(height / 2F + down(height) + head.y * size), Math.round(height / 2F + down(height) + feet.y * size));
+	}
+
+	private static Quaternionf rotation = rotation(YAW, PITCH);
+
+	static Wearer.@Nullable Emote emoteOf(UUID player) {
+		Member member = MEMBERS.get(player);
+		return member == null ? null : member.wearer.emote();
+	}
+
+	static boolean hasPlayed(UUID player, int seq) {
+		Member member = MEMBERS.get(player);
+		return member == null || member.seq == seq;
+	}
+
+	static void played(UUID player, int seq) {
+		Member member = MEMBERS.get(player);
+		if (member != null) {
+			member.seq = seq;
+		}
+	}
+
+	/** Plays an emote on someone in the lobby, {@code age} seconds into it. */
+	static void emote(UUID player, Wearer.@Nullable Emote emote) {
+		Member member = MEMBERS.get(player);
+		if (member != null) {
+			member.wearer.setEmote(emote);
+		}
+	}
+
+	static void worn(UUID player, List<dev.orbit.cosmetic.common.protocol.EquippedCosmetic> cosmetics) {
+		Member member = MEMBERS.get(player);
+		if (member != null) {
+			member.wearer.setWorn(cosmetics);
+		}
+	}
+
+	static void assetsInUse(java.util.Set<dev.orbit.cosmetic.common.protocol.AssetId> inUse) {
+		for (Member member : MEMBERS.values()) {
+			member.wearer.worn().forEach(worn -> inUse.add(worn.asset()));
+			if (member.wearer.emote() != null) {
+				inUse.add(member.wearer.emote().asset);
+			}
+		}
+	}
+
+	// ---------------------------------------------------------------- drawing
+
+	/** GUI pixels a block. */
+	static float size(int height) {
+		return height * 0.085F;
+	}
+
+	private static float down(int height) {
+		return height * 0.1F;
+	}
+
+	static void draw(OrbitGraphics graphics, int width, int height, float partialTick) {
+		Theme.background(graphics, width, height);
+		Minecraft minecraft = Minecraft.getInstance();
+		// Follows the mouse a little.
+		double mx = minecraft.mouseHandler.xpos() / Math.max(1, minecraft.getWindow().getScreenWidth()) - 0.5;
+		double my = minecraft.mouseHandler.ypos() / Math.max(1, minecraft.getWindow().getScreenHeight()) - 0.5;
+		long now = Util.getNanos();
+		float ease = (float) (1 - Math.exp(-Math.min(0.25, (now - lastFrame) / 1.0e9) * 4));
+		lastFrame = now;
+		shiftX += ((float) Math.max(-0.5, Math.min(0.5, mx)) - shiftX) * ease;
+		shiftY += ((float) Math.max(-0.5, Math.min(0.5, my)) - shiftY) * ease;
+		rotation = rotation(YAW + shiftX * 5, PITCH + shiftY * 3);
+		Vector3f to = toCamera();
+		// Everyone faces the camera.
+		float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+		List<LobbyBatch.Standing> players = new ArrayList<>();
+		for (Member member : standing) {
+			players.add(new LobbyBatch.Standing(state(member, yaw, partialTick), member.x, member.y, member.z));
+		}
+		((GuiGraphicsExtractorAccessor) graphics.raw()).orbit$guiRenderState().addPicturesInPictureState(
+			new LobbyBatch(0, 0, width, height, mesh(standing.size()), List.copyOf(players), blockEntities(partialTick), size(height), new Quaternionf(rotation), down(height)));
+	}
+}
+//?}

@@ -47,6 +47,14 @@ public abstract class AvatarRendererMixin {
 		}
 	}
 
+	/** The lobby writes its players' names itself (and there is no player to ask whether they may be seen). */
+	@Inject(method = "shouldShowName(Lnet/minecraft/world/entity/Avatar;D)Z", at = @At("HEAD"), cancellable = true)
+	private void orbit$lobbyName(Avatar entity, double distanceToCameraSq, CallbackInfoReturnable<Boolean> cir) {
+		if (dev.orbit.cosmetic.client.lobby.Lobby.isActor(entity)) {
+			cir.setReturnValue(false);
+		}
+	}
+
 	/** Vanilla never shows the camera entity's name; the "show own nameplate" setting does in third person. */
 	@Inject(method = "shouldShowName(Lnet/minecraft/world/entity/Avatar;D)Z", at = @At("RETURN"), cancellable = true)
 	private void orbit$showOwnNameplate(Avatar entity, double distanceToCameraSq, CallbackInfoReturnable<Boolean> cir) {

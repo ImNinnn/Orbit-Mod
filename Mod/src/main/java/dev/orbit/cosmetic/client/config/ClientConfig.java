@@ -111,6 +111,16 @@ public final class ClientConfig {
 	}
 
 	public GridStyle gridStyle = GridStyle.STILL;
+
+	/** When the main menu is the lobby: the world last left behind the player and their party. */
+	public enum LobbyMode {
+		NEVER,
+		/** While in a party. */
+		PARTY,
+		ALWAYS
+	}
+
+	public LobbyMode lobby = LobbyMode.NEVER;
 	/** Orbit's buttons drawn with Minecraft's button texture. */
 	public boolean vanillaButtons = false;
 

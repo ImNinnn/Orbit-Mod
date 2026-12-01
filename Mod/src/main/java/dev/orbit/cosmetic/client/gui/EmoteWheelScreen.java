@@ -16,6 +16,7 @@ import dev.orbit.cosmetic.common.library.OrbitState;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,10 +36,27 @@ public final class EmoteWheelScreen extends OrbitBaseScreen {
 	private int left;
 	private int top;
 
+	/** Opened over a menu: back to it when it closes. */
+	private final @Nullable Screen parent;
+
 	public EmoteWheelScreen() {
+		this(null);
+	}
+
+	public EmoteWheelScreen(@Nullable Screen parent) {
 		super(Component.translatable("orbit_cosmetic.wheel.title"));
+		this.parent = parent;
 		for (int i = 0; i < previews.length; i++) {
 			previews[i] = new PreviewModel();
+		}
+	}
+
+	@Override
+	public void onClose() {
+		if (parent != null) {
+			Compat.setScreen(parent);
+		} else {
+			super.onClose();
 		}
 	}
 
@@ -67,7 +85,7 @@ public final class EmoteWheelScreen extends OrbitBaseScreen {
 		addRenderableWidget(FlatButton.icon(left - 24, top + cell + (cell - 18) / 2, 18, "back", Component.translatable("orbit_cosmetic.wheel.previous"), FlatButton.Style.SECONDARY, b -> switchWheel(-1)));
 		addRenderableWidget(FlatButton.icon(left + cell * 3 + 6, top + cell + (cell - 18) / 2, 18, "forward", Component.translatable("orbit_cosmetic.wheel.next"), FlatButton.Style.SECONDARY, b -> switchWheel(1)));
 		addRenderableWidget(new FlatButton(width / 2 - 25, top + cell * 3 + 8, 50, 18, Component.translatable("orbit_cosmetic.wheel.edit"), "edit", FlatButton.Style.SECONDARY,
-			b -> Compat.setScreen(OrbitMenuScreen.emotes(null))));
+			b -> Compat.setScreen(OrbitMenuScreen.emotes(parent))));
 	}
 
 	private void switchWheel(int delta) {
@@ -88,7 +106,11 @@ public final class EmoteWheelScreen extends OrbitBaseScreen {
 		EmoteLibrary.LocalEmote emote = slot < 0 ? null : emotes().slot(emotes().selectedWheel(), slot);
 		onClose();
 		if (emote != null) {
-			OrbitClient.get().emoteController().play(emote);
+			if (parent != null) {
+				MenuPlayer.playEmote(emote);
+			} else {
+				OrbitClient.get().emoteController().play(emote);
+			}
 		}
 	}
 
@@ -131,6 +153,9 @@ public final class EmoteWheelScreen extends OrbitBaseScreen {
 
 	@Override
 	protected void drawBackground(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		if (parent != null) {
+			drawMinecraftBackground(graphics, mouseX, mouseY, partialTick);
+		}
 		graphics.fillGradient(0, 0, width, height, 0x60000000, 0x90000000);
 	}
 

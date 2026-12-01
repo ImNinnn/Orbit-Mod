@@ -216,12 +216,112 @@ public final class BackendSync {
 		if (active) {
 			publishCountdown = PUBLISH_DEBOUNCE_TICKS;
 		}
+		partyPublishIn = Math.min(partyPublishIn, PUBLISH_DEBOUNCE_TICKS);
 	}
 
 	/** An emote started or stopped: other players should see it right away. */
 	public void publishSoon() {
 		if (active) {
 			publishCountdown = 0;
+		}
+		partyPublishIn = 0;
+	}
+
+	// ---------------------------------------------------------------- the party, in menus and alone
+
+	/** Ticks until the party is told again what the player wears. */
+	private int partyPublishIn;
+	/** Told the party (and nothing else does): what is to be taken back when the party ends. */
+	private boolean partyTold;
+	private int partyQueryIn;
+	private boolean partyQuerying;
+
+	/**
+	 * While the player is in a party and on no server, the party still sees what they wear (in its menu): published as
+	 * on servers, and taken back when the party ends.
+	 */
+	private void partyTick(Minecraft minecraft) {
+		boolean party = orbit.social().party() != null && orbit.config().cloudAllowed();
+		if (!party || active) {
+			if (partyTold && !active) {
+				UUID player = publishedAs;
+				BackendClient current = client;
+				if (player != null && current != null) {
+					worker.execute(() -> quietly(() -> current.deletePresence(player)));
+				}
+				publishedAs = null;
+			}
+			partyTold = false;
+			partyPublishIn = 0;
+			return;
+		}
+		if (partyPublishIn-- > 0) {
+			return;
+		}
+		partyPublishIn = PUBLISH_EVERY_TICKS;
+		BackendClient current = ensureClient();
+		UUID player = BackendClient.hasDevPlayer() ? minecraft.getUser().getProfileId() : signedInAs;
+		if (current != null && player != null) {
+			partyTold = true;
+			publish(minecraft, player, minecraft.getUser().getName());
+		} else {
+			partyPublishIn = 40; // not signed in yet (Social does that)
+		}
+	}
+
+	/** A party member's outfit or emote changed: asked for at the next tick. */
+	public void partyDressed() {
+		partyQueryIn = 0;
+	}
+
+	/** Asks what the party wears, while the lobby shows it. */
+	private void partyQuery(Minecraft minecraft) {
+		var party = orbit.social().party();
+		if (minecraft.player != null || party == null || !dev.orbit.cosmetic.client.lobby.Lobby.on() || partyQuerying || partyQueryIn-- > 0) {
+			return;
+		}
+		partyQueryIn = 100;
+		List<UUID> players = party.members().stream().map(dev.orbit.cosmetic.client.social.Social.Person::uuid).filter(id -> !id.equals(orbit.social().me())).toList();
+		if (players.isEmpty()) {
+			return;
+		}
+		partyQuerying = true;
+		social(client -> client.queryPresence(players, List.of()), entries -> {
+			partyQuerying = false;
+			if (minecraft.player == null) {
+				applyParty(entries, players);
+			}
+		}, error -> partyQuerying = false);
+	}
+
+	private void applyParty(List<BackendClient.PresenceEntry> entries, List<UUID> asked) {
+		Set<UUID> seen = new HashSet<>();
+		for (BackendClient.PresenceEntry entry : entries) {
+			if (!asked.contains(entry.player()) || entry.format() != EquipCodec.FORMAT || entry.equip().length() > 48_000) {
+				continue;
+			}
+			List<EquippedCosmetic> cosmetics;
+			try {
+				cosmetics = EquipCodec.decode(Base64.getDecoder().decode(entry.equip()));
+			} catch (IllegalArgumentException | ProtocolException e) {
+				continue;
+			}
+			seen.add(entry.player());
+			remotes.apply(entry.player(), cosmetics, null);
+			orbit.skins().setRemote(entry.player(), entry.skin());
+			EmoteSignal emote = entry.emote();
+			AssetId asset = emote == null ? null : AssetId.tryParse(emote.sha256());
+			if (asset != null) {
+				remotes.ensureAsset(asset);
+			}
+			dev.orbit.cosmetic.client.lobby.Lobby.dress(entry.player(), cosmetics, asset == null || !orbit.config().showOtherEmotes ? null : emote, entry.emoteAge());
+		}
+		for (UUID player : asked) {
+			if (!seen.contains(player)) {
+				remotes.remove(player);
+				orbit.skins().setRemote(player, null);
+				dev.orbit.cosmetic.client.lobby.Lobby.dress(player, List.of(), null, 0);
+			}
 		}
 	}
 
@@ -253,6 +353,8 @@ public final class BackendSync {
 		if (disconnectAt > 0 && System.currentTimeMillis() >= disconnectAt) {
 			endSession();
 		}
+		partyTick(minecraft);
+		partyQuery(minecraft);
 		if (!connected || minecraft.player == null || minecraft.getConnection() == null) {
 			return;
 		}
@@ -549,7 +651,10 @@ public final class BackendSync {
 			return; // not signed in: viewing only
 		}
 		// Presence is stored under the verified account, which offline-mode servers may show with another UUID.
-		String name = minecraft.player.getGameProfile().name();
+		publish(minecraft, player, minecraft.player.getGameProfile().name());
+	}
+
+	private void publish(Minecraft minecraft, UUID player, String name) {
 		net.minecraft.client.User user = minecraft.getUser();
 		if (banned && bannedUntil > 0 && System.currentTimeMillis() / 1000.0 > bannedUntil) {
 			BackendClient backend = client;
@@ -1104,7 +1209,7 @@ public final class BackendSync {
 	/** Downloads a file another player uses. Called by {@link RemotePlayers} when it is not cached. */
 	void requestAsset(AssetId id) {
 		long now = System.currentTimeMillis();
-		if (!active || downloading.contains(id) || retryAfter.getOrDefault(id, 0L) > now) {
+		if (!active && client == null || downloading.contains(id) || retryAfter.getOrDefault(id, 0L) > now) {
 			return;
 		}
 		downloading.add(id);
@@ -1123,9 +1228,6 @@ public final class BackendSync {
 			byte[] result = bytes;
 			Minecraft.getInstance().execute(() -> {
 				downloading.remove(id);
-				if (!active) {
-					return;
-				}
 				if (result == null || !id.matches(result)) {
 					retryAfter.put(id, System.currentTimeMillis() + DOWNLOAD_RETRY_MS);
 					return;

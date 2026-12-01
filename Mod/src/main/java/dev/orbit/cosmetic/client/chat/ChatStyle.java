@@ -123,7 +123,7 @@ public final class ChatStyle {
 			laid.text = font.split(content.copy().withStyle(content.getStyle().getColor() == null ? content.getStyle().withColor(Theme.MUTED & 0xFFFFFF) : content.getStyle()), width - 24);
 		} else {
 			Component body = EmojiText.part(content, line.textStart(), plain.length());
-			laid.mine = line.name().equals(Minecraft.getInstance().getUser().getName());
+			laid.mine = ChatLines.isMine(content, line);
 			laid.emojis = Emojis.onlyEmojis(plain.substring(line.textStart()));
 			// What comes before the message, with its looks: titles and the name.
 			// Without a head in front of it: one is drawn there already.
@@ -149,7 +149,7 @@ public final class ChatStyle {
 	}
 
 	private static boolean sameSpeaker(@Nullable Laid before, Laid laid) {
-		return before != null && before.line != null && laid.line != null && before.line.name().equals(laid.line.name());
+		return before != null && before.line != null && laid.line != null && before.mine == laid.mine && before.line.heading().equals(laid.line.heading());
 	}
 
 	private static int heightOf(Laid laid, boolean headed) {
@@ -240,7 +240,7 @@ public final class ChatStyle {
 		}
 		int top = y;
 		if (headed) {
-			PlayerInfo info = ChatBubbles.info(laid.line.name());
+			PlayerInfo info = laid.line.relayed() ? null : ChatBubbles.info(laid.line.name());
 			if (info != null && alpha > 90) {
 				SocialPopups.face(graphics, info.getProfile().id(), laid.line.name(), 6, top + 1, 8);
 			}
