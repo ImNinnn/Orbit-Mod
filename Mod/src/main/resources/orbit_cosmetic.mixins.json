@@ -38,6 +38,7 @@
 		"LobbyButtonMixin",
 		"LobbyLogoMixin",
 		"LobbyMinecraftMixin",
+		"LobbyRealmsMixin",
 		"LobbyScreenMixin",
 		"LobbyTitleMixin",
 		"MouseHandlerMixin",

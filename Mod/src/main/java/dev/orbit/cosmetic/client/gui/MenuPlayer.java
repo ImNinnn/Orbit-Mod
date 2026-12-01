@@ -87,6 +87,7 @@ public final class MenuPlayer {
 						LobbyMenu.draw(screen, graphics, mouseX, mouseY);
 					} else {
 						draw(screen, graphics, mouseX, mouseY, partialTick);
+						PlayerMenu.draw(screen, graphics, mouseX, mouseY);
 					}
 				});
 				hooks.onClick((mouseX, mouseY) -> lobby ? LobbyMenu.click(screen, mouseX, mouseY) : clickPlayer(screen, hooks.widgets(), mouseX, mouseY));
@@ -408,15 +409,28 @@ public final class MenuPlayer {
 		}
 	}
 
-	/** A click on the player of the main menu opens the emote wheel (where nothing else is). */
+	/** A click on the player of the main menu opens their menu (where nothing else is). */
 	private static boolean clickPlayer(Screen screen, List<AbstractWidget> widgets, double mouseX, double mouseY) {
+		if (PlayerMenu.click(screen, mouseX, mouseY)) {
+			return true;
+		}
 		int[] area = screen instanceof TitleScreen && OrbitClient.get().config().menuPlayer ? area(screen) : null;
 		if (area == null || !Theme.inside(mouseX, mouseY, area[0] - area[2] / 2, area[1] - area[2] * 2, area[2], area[2] * 2)
 			|| widgets.stream().anyMatch(widget -> widget.visible && widget.isMouseOver(mouseX, mouseY))) {
 			return false;
 		}
-		Compat.setScreen(new EmoteWheelScreen(screen));
+		PlayerMenu.openOwn(screen, (int) mouseX, (int) mouseY);
 		return true;
+	}
+
+	/** Whether a key mapping's key is held, in menus too (where key mappings hear nothing). Keyboard keys only. */
+	public static boolean held(net.minecraft.client.KeyMapping mapping) {
+		var key = ((dev.orbit.cosmetic.client.mixin.KeyMappingAccessor) mapping).orbit$key();
+		//? if >=26.3 {
+		boolean keyboard = key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD;
+		//?} else
+		/*boolean keyboard = key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM;*/
+		return keyboard && key.getValue() > 0 && Compat.keyDown(key.getValue());
 	}
 
 	private static boolean wheelHeld;
@@ -424,14 +438,8 @@ public final class MenuPlayer {
 	/** The emote wheel's key on the main menu (menus do not hear key mappings). Called every tick. */
 	public static void tick() {
 		var minecraft = net.minecraft.client.Minecraft.getInstance();
-		var key = ((dev.orbit.cosmetic.client.mixin.KeyMappingAccessor) OrbitClient.get().emoteWheelKey()).orbit$key();
-		//? if >=26.3 {
-		boolean keyboard = key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD;
-		//?} else
-		/*boolean keyboard = key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM;*/
 		boolean typing = Compat.screen() != null && Compat.screen().getFocused() instanceof net.minecraft.client.gui.components.EditBox;
-		boolean held = Compat.screen() instanceof TitleScreen && minecraft.level == null && !typing && keyboard
-			&& key.getValue() > 0 && Compat.keyDown(key.getValue());
+		boolean held = Compat.screen() instanceof TitleScreen && minecraft.level == null && !typing && held(OrbitClient.get().emoteWheelKey());
 		if (held && !wheelHeld) {
 			Compat.setScreen(new EmoteWheelScreen(Compat.screen()));
 		}

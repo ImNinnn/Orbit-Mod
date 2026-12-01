@@ -75,7 +75,11 @@ it is on, Orbit saves the blocks around you (64x64) to `Orbit/.lobby` when you l
 Screens opened from it show the scene too. The **Orbit look** resource pack (in Minecraft's resource packs, off at
 first) gives Minecraft's buttons, sliders, fields and tabs Orbit's look everywhere.
 
-In the main menu, the emote wheel's key (or a click on your player) plays an emote, which your party sees in its lobby.
+In the main menu, the emote wheel's key plays an emote, which your party sees in its lobby. A click on your player
+opens a menu: emote, wardrobe, your page, start a party. In the lobby, players look at the mouse (and around), and the
+sneak and jump keys move yours (only you see that).
+
+On an instance's first start, Orbit asks which main menu and grid to use.
 
 The first time you start the game with Orbit, it asks you to accept the
 [Terms of Service](https://orbitcosmetics.dev/terms.html) and [Privacy Policy](https://orbitcosmetics.dev/privacy.html).

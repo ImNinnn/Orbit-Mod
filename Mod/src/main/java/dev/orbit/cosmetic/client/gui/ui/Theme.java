@@ -61,7 +61,12 @@ public final class Theme {
 
 	/** The grid in an area: in place, or (the moving style) drifting in two layers. */
 	public static void grid(OrbitGraphics graphics, int x0, int y0, int x1, int y1) {
-		if (OrbitClient.get().config().gridStyle == ClientConfig.GridStyle.MOVING) {
+		grid(graphics, x0, y0, x1, y1, OrbitClient.get().config().gridStyle);
+	}
+
+	/** The grid in a style of one's choice. */
+	public static void grid(OrbitGraphics graphics, int x0, int y0, int x1, int y1, ClientConfig.GridStyle style) {
+		if (style == ClientConfig.GridStyle.MOVING) {
 			movingGrid(graphics, x0, y0, x1, y1);
 			return;
 		}

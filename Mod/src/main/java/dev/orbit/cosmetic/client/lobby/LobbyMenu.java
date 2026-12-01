@@ -14,15 +14,11 @@ import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.chat.EmojiInput;
 import dev.orbit.cosmetic.client.chat.EmojiText;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gui.EmoteWheelScreen;
-import dev.orbit.cosmetic.client.gui.OrbitMenuScreen;
-import dev.orbit.cosmetic.client.gui.StatsScreen;
+import dev.orbit.cosmetic.client.gui.PlayerMenu;
 import dev.orbit.cosmetic.client.gui.ui.Theme;
 import dev.orbit.cosmetic.client.social.PartyLink;
 import dev.orbit.cosmetic.client.social.PartyVote;
 import dev.orbit.cosmetic.client.social.Social;
-import dev.orbit.cosmetic.client.social.SocialPopups;
-import dev.orbit.cosmetic.client.social.SocialScreen;
 import dev.orbit.cosmetic.common.emoji.Emojis;
 import dev.orbit.cosmetic.common.util.Clamp;
 import net.minecraft.client.Minecraft;
@@ -56,8 +52,6 @@ public final class LobbyMenu {
 	private static final Identifier LOGO = Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "textures/gui/lobby/logo.png");
 	private static final int EDGE = 5;
 	private static final int ROW = 20;
-	private static final int MENU_W = 150;
-	private static final int MENU_ROW = 14;
 	private static final int FIELD_W = 220;
 	/** How long a line of the party's chat shows over the field (milliseconds). */
 	private static final long LINE_MS = 12_000;
@@ -94,13 +88,6 @@ public final class LobbyMenu {
 		}
 	}
 
-	/** A menu of lines: what one can do with a player, or the friends to invite. */
-	private record Menu(Component title, int x, int y, List<Map.Entry<Component, Runnable>> lines, List<UUID> faces) {
-		int height() {
-			return lines.size() * MENU_ROW + 20;
-		}
-	}
-
 	/** Where a player's server is written, to join them by it. */
 	private record Link(UUID player, int x, int y, int w, int h) {
 	}
@@ -111,7 +98,9 @@ public final class LobbyMenu {
 	private static final Map<String, Long> SEEN = new HashMap<>();
 	/** Where names and bubbles are this frame (x, y, width, height), so the next ones stand clear of them. */
 	private static final List<int[]> TAKEN = new ArrayList<>();
-	private static @Nullable Menu menu;
+	/** Minecraft's Realms button, whose icons (news, invites) the game draws apart, and how many of them there are. */
+	private static @Nullable AbstractWidget realms;
+	private static int realmsIcons;
 	private static String typed = "";
 
 	static boolean here() {
@@ -119,7 +108,7 @@ public final class LobbyMenu {
 	}
 
 	public static void opened(Screen screen, List<AbstractWidget> widgets) {
-		menu = null;
+		PlayerMenu.close();
 		Field field = new Field(Minecraft.getInstance().font);
 		field.setValue(typed);
 		field.setResponder(text -> typed = text);
@@ -220,7 +209,12 @@ public final class LobbyMenu {
 			}
 		}
 		// Right: the games.
+		realms = vanilla.get("menu.online");
 		int gamesW = w >= 420 ? 120 : 90;
+		if (realms != null && realmsIcons > 0) {
+			// Room for its icons beside its name (which stays in the middle).
+			gamesW = Math.max(gamesW, natural(realms, 0) - 10 + 2 * (4 + 16 * realmsIcons));
+		}
 		int gx = w - EDGE * 2 - gamesW;
 		int gy = bottom;
 		for (String key : new String[] {"menu.online", "menu.resetdemo", "menu.multiplayer", "menu.playdemo", "menu.singleplayer"}) {
@@ -309,7 +303,7 @@ public final class LobbyMenu {
 		UUID me = Minecraft.getInstance().getUser().getProfileId();
 		Social social = OrbitClient.get().social();
 		TAKEN.clear();
-		LobbyScene.Spot hovered = menu == null ? spotAt(spots, screen, mouseX, mouseY) : null;
+		LobbyScene.Spot hovered = !PlayerMenu.isOpen(screen) ? spotAt(spots, screen, mouseX, mouseY) : null;
 		for (LobbyScene.Spot spot : spots) {
 			if (spot.id() == null) {
 				drawInvite(graphics, font, spot, spot == hovered);
@@ -330,7 +324,7 @@ public final class LobbyMenu {
 			int y = clear(spot.x() - block / 2, spot.headY() - 1, block, playing ? 23 : 11) - 10;
 			if (playing) {
 				boolean join = PartyVote.place(spot.id()) != null;
-				boolean hot = join && menu == null && Theme.inside(mouseX, mouseY, spot.x() - lw / 2 - 3, y - 1, lw + 6, 11);
+				boolean hot = join && !PlayerMenu.isOpen(screen) && Theme.inside(mouseX, mouseY, spot.x() - lw / 2 - 3, y - 1, lw + 6, 11);
 				graphics.fill(spot.x() - lw / 2 - 3, y - 1, spot.x() + lw / 2 + 3, y + 10, hot ? 0xF02B2B31 : 0xB0141416);
 				graphics.text(font, Theme.clip(font, line, lw), spot.x() - lw / 2, y + 1, hot ? Theme.TEXT : Theme.GREEN, false);
 				if (join) {
@@ -348,7 +342,7 @@ public final class LobbyMenu {
 			}
 		}
 		chat(screen, graphics, font, recent, mouseX, mouseY);
-		drawMenu(graphics, font, mouseX, mouseY);
+		PlayerMenu.draw(screen, graphics, mouseX, mouseY);
 	}
 
 	/** The lowest place for something over a player where nothing else is. */
@@ -485,13 +479,7 @@ public final class LobbyMenu {
 			EmojiInput.put(field, emoji);
 			return true;
 		}
-		Menu open = menu;
-		if (open != null) {
-			menu = null;
-			int line = (int) Math.floor((mouseY - open.y() - 16) / MENU_ROW);
-			if (Theme.inside(mouseX, mouseY, open.x(), open.y(), MENU_W, open.height()) && line >= 0 && line < open.lines().size()) {
-				open.lines().get(line).getValue().run();
-			}
+		if (PlayerMenu.click(screen, mouseX, mouseY)) {
 			return true;
 		}
 		for (Link link : LINKS) {
@@ -505,117 +493,25 @@ public final class LobbyMenu {
 			return false;
 		}
 		if (spot.id() == null) {
-			openInvite(screen, (int) mouseX, (int) mouseY);
+			PlayerMenu.openInvite(screen, (int) mouseX, (int) mouseY);
+		} else if (spot.id().equals(Minecraft.getInstance().getUser().getProfileId())) {
+			PlayerMenu.openOwn(screen, (int) mouseX, (int) mouseY);
 		} else {
-			openPlayer(screen, spot, (int) mouseX, (int) mouseY);
+			PlayerMenu.openMember(screen, spot.id(), (int) mouseX, (int) mouseY);
 		}
 		return true;
 	}
 
-	private static void open(Screen screen, Component title, int x, int y, List<Map.Entry<Component, Runnable>> lines, List<UUID> faces) {
-		int h = lines.size() * MENU_ROW + 20;
-		menu = new Menu(title, Clamp.clamp(x, 4, Math.max(4, screen.width - MENU_W - 4)), Clamp.clamp(y, 4, Math.max(4, screen.height - h - 4)), lines, faces);
+	// ---------------------------------------------------------------- the Realms icons
+
+	/** Before the game draws the Realms icons: how far they have to move to be on the button where it is now. */
+	public static int @Nullable [] realmsShift(int width, int height) {
+		realmsIcons = 0;
+		return realms == null ? null : new int[] {realms.getX() + realms.getWidth() - (width / 2 + 100), realms.getY() - (height / 4 + 96)};
 	}
 
-	private static void openPlayer(Screen screen, LobbyScene.Spot spot, int x, int y) {
-		Social social = OrbitClient.get().social();
-		List<Map.Entry<Component, Runnable>> lines = new ArrayList<>();
-		if (spot.id().equals(Minecraft.getInstance().getUser().getProfileId())) {
-			lines.add(Map.entry(Component.translatable("orbit_cosmetic.lobby.emote"), () -> Compat.setScreen(new EmoteWheelScreen(screen))));
-			lines.add(Map.entry(Component.translatable("orbit_cosmetic.menu.wardrobe"), () -> Compat.setScreen(new OrbitMenuScreen(screen))));
-			lines.add(Map.entry(Component.translatable("orbit_cosmetic.lobby.statistics"), () -> Compat.setScreen(new StatsScreen(screen))));
-			if (social.party() != null) {
-				lines.add(Map.entry(Component.translatable("orbit_cosmetic.lobby.leave"), social::leaveParty));
-			}
-		} else {
-			Social.Party party = social.party();
-			Social.Group group = party == null ? null : social.group(party.chat());
-			Social.Person person = party == null ? null : party.members().stream().filter(member -> member.uuid().equals(spot.id())).findFirst().orElse(null);
-			if (person == null) {
-				return;
-			}
-			lines.addAll(SocialScreen.memberActions(screen, group, person));
-		}
-		open(screen, Component.literal(spot.name()), x, y, lines, List.of());
-	}
-
-	/** Whether the player can bring someone in: a party of their own to come, their group's, or a friend's made a group. */
-	static boolean canInvite() {
-		Social social = OrbitClient.get().social();
-		Social.Party party = social.party();
-		if (!social.isLoaded()) {
-			return false;
-		}
-		Social.Group group = party == null ? null : social.group(party.chat());
-		return group == null || group.owner().equals(social.me()) && group.members().size() < Social.Group.MAX_MEMBERS;
-	}
-
-	private static void openInvite(Screen screen, int x, int y) {
-		Social social = OrbitClient.get().social();
-		Social.Party party = social.party();
-		List<Map.Entry<Component, Runnable>> lines = new ArrayList<>();
-		List<UUID> faces = new ArrayList<>();
-		for (Social.Person friend : social.friends()) {
-			if (!friend.online() || social.inParty(friend.uuid()) || lines.size() >= 10) {
-				continue;
-			}
-			faces.add(friend.uuid());
-			lines.add(Map.entry(Component.literal(friend.name()), () -> invite(friend.uuid())));
-		}
-		if (party == null) {
-			for (Social.Group group : social.groups()) {
-				if (lines.size() < 14) {
-					faces.add(group.id());
-					lines.add(Map.entry(Component.literal(group.title(social.me())), () -> social.startParty(group.id())));
-				}
-			}
-		}
-		if (lines.isEmpty()) {
-			lines.add(Map.entry(Component.translatable("orbit_cosmetic.lobby.nobody"), () -> Compat.setScreen(new SocialScreen(screen))));
-		}
-		open(screen, Component.translatable("orbit_cosmetic.lobby.invite"), x, y, lines, faces);
-	}
-
-	private static void invite(UUID friend) {
-		Social social = OrbitClient.get().social();
-		Social.Party party = social.party();
-		if (party == null) {
-			// The friend's chat gets an invitation to the party.
-			social.startParty(friend);
-			return;
-		}
-		Social.Group group = social.group(party.chat());
-		if (group != null) {
-			social.addGroupMember(group.id(), friend);
-			return;
-		}
-		// A party of two becomes a group's.
-		List<UUID> members = new ArrayList<>(List.of(friend));
-		party.members().stream().map(Social.Person::uuid).filter(id -> !id.equals(social.me())).forEach(members::add);
-		social.createGroup(members, "", social::startParty);
-	}
-
-	private static void drawMenu(OrbitGraphics graphics, Font font, int mouseX, int mouseY) {
-		Menu open = menu;
-		if (open == null) {
-			return;
-		}
-		graphics.layer();
-		Theme.panel(graphics, open.x(), open.y(), MENU_W, open.height(), Theme.PANEL);
-		graphics.fill(open.x(), open.y(), open.x() + 2, open.y() + open.height(), Theme.RED);
-		graphics.text(font, Theme.clip(font, open.title(), MENU_W - 14), open.x() + 8, open.y() + 5, Theme.MUTED, false);
-		for (int i = 0; i < open.lines().size(); i++) {
-			int y = open.y() + 16 + i * MENU_ROW;
-			if (Theme.inside(mouseX, mouseY, open.x() + 2, y, MENU_W - 4, MENU_ROW)) {
-				graphics.fill(open.x() + 2, y, open.x() + MENU_W - 1, y + MENU_ROW, Theme.PANEL_HOVER);
-			}
-			int x = open.x() + 8;
-			if (i < open.faces().size()) {
-				SocialPopups.face(graphics, open.faces().get(i), open.lines().get(i).getKey().getString(), x, y + 2, 10);
-				x += 14;
-			}
-			graphics.text(font, Theme.clip(font, open.lines().get(i).getKey(), open.x() + MENU_W - 6 - x), x, y + 3, Theme.TEXT, false);
-		}
+	public static void realmsIcon() {
+		realmsIcons++;
 	}
 	//?} else {
 	/*public static void opened(Screen screen, List<AbstractWidget> widgets) {

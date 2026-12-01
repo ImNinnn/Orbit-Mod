@@ -55,6 +55,20 @@ final class LobbyScene {
 		long lastTick = Long.MIN_VALUE;
 		/** The last start of an emote shown (see EmoteSignal). */
 		int seq = -1;
+		/** Where the head is turned (degrees from where the body faces; up and down), and when it next looks elsewhere. */
+		float headYaw;
+		float headPitch;
+		float aroundYaw;
+		float aroundPitch;
+		long aroundUntil;
+		long nextAround = System.currentTimeMillis() + 4_000 + RANDOM.nextInt(9_000);
+		/** In the air (blocks over the ground), now and a tick ago, and the speed. */
+		float jump;
+		float jumpBefore;
+		float jumpSpeed;
+		/** This frame's height over the ground. */
+		float air;
+		boolean sneaking;
 		/** From the scene's middle (blocks). */
 		float x;
 		float y;
@@ -72,6 +86,7 @@ final class LobbyScene {
 		}
 	}
 
+	private static final java.util.Random RANDOM = new java.util.Random();
 	private static final Map<UUID, Member> MEMBERS = new HashMap<>();
 	private static List<Member> standing = List.of();
 	private static @Nullable LobbyWorld world;
@@ -218,6 +233,63 @@ final class LobbyScene {
 				member.actor.pass();
 			}
 		});
+		move(MEMBERS.get(Minecraft.getInstance().getUser().getProfileId()));
+	}
+
+	/** The sneak and jump keys move the player, as in a world. */
+	private static void move(@Nullable Member me) {
+		if (me == null) {
+			return;
+		}
+		var options = Minecraft.getInstance().options;
+		var focused = Compat.screen() == null ? null : Compat.screen().getFocused();
+		// Not while writing; and the key that presses a button does not jump.
+		boolean typing = focused instanceof net.minecraft.client.gui.components.EditBox;
+		boolean here = LobbyMenu.here() && !typing;
+		me.sneaking = here && dev.orbit.cosmetic.client.gui.MenuPlayer.held(options.keyShift);
+		if (me.sneaking && OrbitClient.get().emoteController().isPlaying()) {
+			// As in a world.
+			OrbitClient.get().emoteController().stop();
+		}
+		me.jumpBefore = me.jump;
+		if (me.jump <= 0 && here && focused == null && dev.orbit.cosmetic.client.gui.MenuPlayer.held(options.keyJump)) {
+			me.jumpSpeed = 0.42F;
+		}
+		if (me.jump > 0 || me.jumpSpeed > 0) {
+			me.jump += me.jumpSpeed;
+			me.jumpSpeed = (me.jumpSpeed - 0.08F) * 0.98F;
+			if (me.jump <= 0) {
+				me.jump = 0;
+				me.jumpSpeed = 0;
+			}
+		}
+	}
+
+	/** Turns a player's head towards the mouse, or for a moment now and then somewhere else. */
+	private static void look(Member member, int width, int height, float ease) {
+		long now = System.currentTimeMillis();
+		if (now > member.nextAround) {
+			member.aroundUntil = now + 1_500 + RANDOM.nextInt(2_000);
+			member.nextAround = member.aroundUntil + 5_000 + RANDOM.nextInt(10_000);
+			member.aroundYaw = (RANDOM.nextBoolean() ? 1 : -1) * (20 + RANDOM.nextInt(45));
+			member.aroundPitch = RANDOM.nextInt(26) - 14;
+		}
+		float yaw = member.aroundYaw;
+		float pitch = member.aroundPitch;
+		if (now > member.aroundUntil) {
+			Minecraft minecraft = Minecraft.getInstance();
+			double mouseX = minecraft.mouseHandler.xpos() * width / Math.max(1, minecraft.getWindow().getScreenWidth());
+			double mouseY = minecraft.mouseHandler.ypos() * height / Math.max(1, minecraft.getWindow().getScreenHeight());
+			Spot spot = spot(member.id, "", member.x, member.y, member.z, width, height);
+			float reach = size(height) * 4;
+			// The viewer's right is the player's left; looking at the viewer is looking up a little.
+			yaw = (float) -Math.toDegrees(Math.atan2(mouseX - spot.x(), reach));
+			pitch = (float) Math.toDegrees(Math.atan2(mouseY - spot.headY() - size(height) * 0.3, reach)) * 0.8F - 14;
+			yaw = Math.max(-65, Math.min(65, yaw));
+			pitch = Math.max(-50, Math.min(40, pitch));
+		}
+		member.headYaw += (yaw - member.headYaw) * ease;
+		member.headPitch += (pitch - member.headPitch) * ease;
 	}
 
 	/** Who stands where: the player in the middle, the party on both sides of them. */
@@ -279,7 +351,10 @@ final class LobbyScene {
 	}
 
 	/** This frame's state of a player: through the game's own renderer (model packs included) where that works. */
-	private static AvatarRenderState state(Member member, float yaw, float partialTick) {
+	private static AvatarRenderState state(Member member, float facing, float partialTick) {
+		// The body follows the head when it turns far.
+		float yaw = facing + Math.signum(member.headYaw) * Math.max(0, Math.abs(member.headYaw) - 35) * 0.8F;
+		float head = facing + member.headYaw;
 		Minecraft minecraft = Minecraft.getInstance();
 		OrbitClient orbit = OrbitClient.get();
 		double time = orbit.menuTime();
@@ -303,7 +378,8 @@ final class LobbyScene {
 				double bx = in == null ? 0 : in.feetX;
 				double by = in == null ? 0 : in.feetY;
 				double bz = in == null ? 0 : in.feetZ;
-				member.actor.stand(bx + member.x, by + member.y, bz + member.z, yaw, yaw, 0);
+				member.actor.stand(bx + member.x, by + member.y, bz + member.z, yaw, head, member.headPitch);
+				member.actor.act(member.sneaking, member.jump > 0);
 				StageCamera camera = new StageCamera();
 				camera.at(bx + member.x + 3, by + member.y + 3, bz + member.z + 3);
 				minecraft.getEntityRenderDispatcher().prepare(camera, member.actor);
@@ -320,6 +396,9 @@ final class LobbyScene {
 			state = member.plain;
 			state.poseForMenu(skin, time, 0, 0, 0);
 			state.raw().bodyRot = yaw;
+			state.raw().yRot = head - yaw;
+			state.raw().xRot = member.headPitch;
+			state.raw().isCrouching = member.sneaking;
 			frame.preview = true;
 		}
 		state.setNameTag(null);
@@ -407,9 +486,9 @@ final class LobbyScene {
 	static List<Spot> spots(int width, int height) {
 		List<Spot> out = new ArrayList<>();
 		for (Member member : standing) {
-			out.add(spot(member.id, name(member.id), member.x, member.y, member.z, width, height));
+			out.add(spot(member.id, name(member.id), member.x, member.y + member.air, member.z, width, height));
 		}
-		if (LobbyMenu.canInvite() && standing.size() < 10) {
+		if (dev.orbit.cosmetic.client.gui.PlayerMenu.canInvite() && standing.size() < 10) {
 			float[] at = place(standing.size());
 			out.add(spot(null, "", at[0], at[1], at[2], width, height));
 		}
@@ -494,7 +573,9 @@ final class LobbyScene {
 		float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
 		List<LobbyBatch.Standing> players = new ArrayList<>();
 		for (Member member : standing) {
-			players.add(new LobbyBatch.Standing(state(member, yaw, partialTick), member.x, member.y, member.z));
+			look(member, width, height, ease);
+			member.air = member.jumpBefore + (member.jump - member.jumpBefore) * partialTick;
+			players.add(new LobbyBatch.Standing(state(member, yaw, partialTick), member.x, member.y + member.air, member.z));
 		}
 		((GuiGraphicsExtractorAccessor) graphics.raw()).orbit$guiRenderState().addPicturesInPictureState(
 			new LobbyBatch(0, 0, width, height, mesh(standing.size()), List.copyOf(players), blockEntities(partialTick), size(height), new Quaternionf(rotation), down(height)));

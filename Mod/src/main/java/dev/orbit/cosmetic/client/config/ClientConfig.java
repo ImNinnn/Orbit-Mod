@@ -121,6 +121,8 @@ public final class ClientConfig {
 	}
 
 	public LobbyMode lobby = LobbyMode.NEVER;
+	/** The first start of this instance: the main menu's and the grid's style are still to be asked. */
+	public boolean askStyle = false;
 	/** Orbit's buttons drawn with Minecraft's button texture. */
 	public boolean vanillaButtons = false;
 
@@ -150,6 +152,7 @@ public final class ClientConfig {
 
 	public static ClientConfig load(Path file) {
 		ClientConfig config = new ClientConfig();
+		config.askStyle = !Files.exists(file);
 		if (Files.exists(file)) {
 			try {
 				ClientConfig loaded = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), ClientConfig.class);

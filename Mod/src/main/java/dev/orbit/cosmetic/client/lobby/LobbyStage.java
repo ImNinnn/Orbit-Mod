@@ -175,6 +175,12 @@ final class LobbyStage extends ClientLevel {
 			yHeadRot = yHeadRotO = head;
 		}
 
+		void act(boolean sneaking, boolean inAir) {
+			setShiftKeyDown(sneaking);
+			setPose(sneaking ? net.minecraft.world.entity.Pose.CROUCHING : net.minecraft.world.entity.Pose.STANDING);
+			setOnGround(!inAir);
+		}
+
 		/** A tick passed: what moves by itself (breathing, packs' idle animations) goes on. */
 		void pass() {
 			tickCount++;

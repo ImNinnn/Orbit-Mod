@@ -52,6 +52,12 @@ public final class TermsScreen extends OrbitScreen {
 		});
 	}
 
+	/** Whether they were asked about in this game already (or need not be). */
+	public static boolean done() {
+		ClientConfig config = OrbitClient.get().config();
+		return shown || !config.useBackend || config.hasAcceptedTerms();
+	}
+
 	private int height() {
 		return 100 + lines.size() * 10;
 	}
