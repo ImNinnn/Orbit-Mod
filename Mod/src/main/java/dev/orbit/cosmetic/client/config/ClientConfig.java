@@ -110,7 +110,8 @@ public final class ClientConfig {
 		MOVING
 	}
 
-	public GridStyle gridStyle = GridStyle.STILL;
+	/** Moving where the lobby is (26.1 and later), still elsewhere. */
+	public GridStyle gridStyle = dev.orbit.cosmetic.client.lobby.Lobby.available() ? GridStyle.MOVING : GridStyle.STILL;
 
 	/** When the main menu is the lobby: the world last left behind the player and their party. */
 	public enum LobbyMode {
@@ -120,9 +121,15 @@ public final class ClientConfig {
 		ALWAYS
 	}
 
-	public LobbyMode lobby = LobbyMode.NEVER;
-	/** The first start of this instance: the main menu's and the grid's style are still to be asked. */
-	public boolean askStyle = false;
+	public LobbyMode lobby = LobbyMode.PARTY;
+
+	/** The title of the main menu (either menu). */
+	public enum TitleStyle {
+		MINECRAFT,
+		ORBIT
+	}
+
+	public TitleStyle title = TitleStyle.MINECRAFT;
 	/** Orbit's buttons drawn with Minecraft's button texture. */
 	public boolean vanillaButtons = false;
 
@@ -152,7 +159,6 @@ public final class ClientConfig {
 
 	public static ClientConfig load(Path file) {
 		ClientConfig config = new ClientConfig();
-		config.askStyle = !Files.exists(file);
 		if (Files.exists(file)) {
 			try {
 				ClientConfig loaded = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), ClientConfig.class);

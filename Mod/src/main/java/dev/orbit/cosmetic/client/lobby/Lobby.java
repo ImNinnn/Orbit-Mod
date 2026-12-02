@@ -42,6 +42,19 @@ public final class Lobby {
 		return Compat.screen() instanceof TitleScreen && on();
 	}
 
+	/** Whether Orbit's title stands over the main menu (either one). */
+	public static boolean orbitTitle() {
+		OrbitClient orbit = OrbitClient.get();
+		return available() && orbit != null && orbit.config().title == ClientConfig.TitleStyle.ORBIT && Compat.screen() instanceof TitleScreen;
+	}
+
+	/** Switches between Minecraft's main menu and the lobby (the lobby in parties, or always when not in one). */
+	public static void switchMenu() {
+		OrbitClient orbit = OrbitClient.get();
+		orbit.config().lobby = on() ? ClientConfig.LobbyMode.NEVER : orbit.social().party() != null ? ClientConfig.LobbyMode.PARTY : ClientConfig.LobbyMode.ALWAYS;
+		orbit.config().save();
+	}
+
 	/** Whether a player is one of those standing in the lobby. */
 	public static boolean isActor(Entity entity) {
 		//? if >=26.1 {
@@ -56,19 +69,10 @@ public final class Lobby {
 		LobbyScene.leaving();
 	}
 
-	private static boolean wasOn;
 	private static java.util.@org.jspecify.annotations.Nullable UUID viewing;
 
 	public static void tick() {
 		//? if >=26.1 {
-		boolean on = on();
-		if (on != wasOn) {
-			wasOn = on;
-			if (Compat.screen() instanceof TitleScreen) {
-				// The party began or ended (or the setting changed): the other menu.
-				Compat.setScreen(new TitleScreen());
-			}
-		}
 		LobbyScene.tick();
 		// The party's messages show in the lobby: they are seen there, and need no popups.
 		Social social = OrbitClient.get().social();
@@ -129,9 +133,9 @@ public final class Lobby {
 		//? if >=26.1 {
 		LobbyScene.draw(graphics, width, height, partialTick);
 		if (showsMenu()) {
-			// Darker towards the top and bottom, so the buttons and the title stand out.
-			graphics.fillGradient(0, 0, width, height * 3 / 10, 0xD0101014, 0x00101014);
-			graphics.fillGradient(0, height * 13 / 20, width, height, 0x00101014, 0xE0101014);
+			// A little darker towards the top and bottom, so the buttons and the title stand out.
+			graphics.fillGradient(0, 0, width, height / 4, 0x70000000, 0x00000000);
+			graphics.fillGradient(0, height * 7 / 10, width, height, 0x00000000, 0x80000000);
 		}
 		//?}
 	}

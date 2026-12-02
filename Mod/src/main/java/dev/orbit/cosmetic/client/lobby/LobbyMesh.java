@@ -43,7 +43,41 @@ final class LobbyMesh {
 	private final float[][] vertices = new float[3][];
 	private final int[][] colors = new int[3][];
 
+	/** The textures here that move (water, lava, portals...). */
+	private final java.util.Set<net.minecraft.client.renderer.texture.TextureAtlasSprite> animated = new java.util.HashSet<>();
+
 	private LobbyMesh() {
+	}
+
+	/**
+	 * Sodium moves only the textures it saw drawn in the world: it is told of the scene's, or its water and lava would
+	 * stand still.
+	 */
+	void keepAnimated() {
+		if (SODIUM == null || animated.isEmpty()) {
+			return;
+		}
+		try {
+			for (var sprite : animated) {
+				SODIUM_MARK.invoke(SODIUM, sprite);
+			}
+		} catch (Throwable e) {
+			SODIUM = null;
+		}
+	}
+
+	private static @org.jspecify.annotations.Nullable Object SODIUM;
+	private static java.lang.invoke.@org.jspecify.annotations.Nullable MethodHandle SODIUM_MARK;
+
+	static {
+		try {
+			Class<?> util = Class.forName("net.caffeinemc.mods.sodium.api.texture.SpriteUtil");
+			SODIUM = util.getField("INSTANCE").get(null);
+			SODIUM_MARK = java.lang.invoke.MethodHandles.publicLookup().findVirtual(util, "markSpriteActive",
+				java.lang.invoke.MethodType.methodType(void.class, net.minecraft.client.renderer.texture.TextureAtlasSprite.class));
+		} catch (ReflectiveOperationException | LinkageError e) {
+			SODIUM = null;
+		}
 	}
 
 	int faces(int layer) {
@@ -71,6 +105,12 @@ final class LobbyMesh {
 				try {
 					FluidState fluid = state.getFluidState();
 					if (!fluid.isEmpty()) {
+						var model = fluids.fluidModels.get(fluid);
+						for (var material : new net.minecraft.client.resources.model.sprite.Material.Baked[] {model.stillMaterial(), model.flowingMaterial(), model.overlayMaterial()}) {
+							if (material != null && material.sprite().contents().isAnimated()) {
+								builder.animated.add(material.sprite());
+							}
+						}
 						// The fluid renderer writes the place within the chunk section.
 						builder.offset(x - (pos.getX() & 15), y - (pos.getY() & 15), z - (pos.getZ() & 15));
 						fluids.tesselate(world, pos, builder::layer, state, fluid);
@@ -81,6 +121,9 @@ final class LobbyMesh {
 							for (int i = 0; i < 4; i++) {
 								Vector3fc p = quad.position(i);
 								long uv = quad.packedUV(i);
+								if (i == 0 && quad.materialInfo().sprite().contents().isAnimated()) {
+									builder.animated.add(quad.materialInfo().sprite());
+								}
 								builder.vertex(qx + p.x(), qy + p.y(), qz + p.z(), instance.getColor(i), UVPair.unpackU(uv), UVPair.unpackV(uv),
 									instance.getLightCoordsWithEmission(i, quad.materialInfo().lightEmission()), quad.materialInfo().layer());
 							}
@@ -100,6 +143,7 @@ final class LobbyMesh {
 	private static final class Builder {
 		private final LobbyWorld world;
 		private final Vector3fc toCamera;
+		final java.util.Set<net.minecraft.client.renderer.texture.TextureAtlasSprite> animated = new java.util.HashSet<>();
 		private final List<List<Face>> faces = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
 		private final float[] at = new float[20];
 		private final int[] colors = new int[4];
@@ -255,6 +299,7 @@ final class LobbyMesh {
 
 		LobbyMesh finish() {
 			LobbyMesh mesh = new LobbyMesh();
+			mesh.animated.addAll(animated);
 			// See-through faces from the farthest on: the camera never moves enough to change that.
 			faces.get(TRANSLUCENT).sort(Comparator.comparingDouble(Face::depth));
 			for (int layer = 0; layer < 3; layer++) {

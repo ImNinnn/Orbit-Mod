@@ -53,7 +53,7 @@ public final class UpdatePromptScreen extends OrbitScreen {
 		OrbitPlatform.onScreenOpened((screen, hooks) -> {
 			ClientConfig config = OrbitClient.get().config();
 			String version = Updates.available();
-			if (screen instanceof TitleScreen && !shown && !config.askStyle && version != null && !version.equals(config.updatePromptSkipped)
+			if (screen instanceof TitleScreen && !shown && version != null && !version.equals(config.updatePromptSkipped)
 				&& (config.hasAcceptedTerms() || !config.useBackend)) {
 				shown = true;
 				Minecraft.getInstance().execute(() -> Compat.setScreen(new UpdatePromptScreen(screen)));

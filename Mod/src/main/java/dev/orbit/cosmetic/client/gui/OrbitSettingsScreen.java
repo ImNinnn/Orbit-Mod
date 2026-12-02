@@ -340,6 +340,7 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 					rows.add(new Action("update_now", () -> Component.translatable("orbit_cosmetic.settings.update_now.button", dev.orbit.cosmetic.client.Updates.available()),
 						() -> Compat.setScreen(new UpdatePromptScreen(this))));
 				}
+				rows.add(new Action("setup", () -> Component.translatable("orbit_cosmetic.settings.setup.open"), () -> Compat.setScreen(new SetupScreen(this))));
 				rows.add(new Action("hud", () -> Component.translatable("orbit_cosmetic.settings.hud.open"),
 					() -> dev.orbit.cosmetic.client.hud.HudEditorScreen.open(this)));
 				rows.add(new Action("quick_menu", () -> Component.translatable("orbit_cosmetic.settings.quick_menu.open"), () -> Compat.setScreen(new QuickMenuEditScreen(this))));
@@ -368,6 +369,7 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 				rows.add(new Toggle("grid_background", () -> config.gridBackground, v -> config.gridBackground = v));
 				if (dev.orbit.cosmetic.client.lobby.Lobby.available()) {
 					rows.add(new Choice<>("lobby", ClientConfig.LobbyMode.values(), () -> config.lobby, v -> config.lobby = v));
+					rows.add(new Choice<>("title", ClientConfig.TitleStyle.values(), () -> config.title, v -> config.title = v));
 				}
 				rows.add(new Choice<>("grid_style", ClientConfig.GridStyle.values(), () -> config.gridStyle, v -> config.gridStyle = v));
 				rows.add(new Toggle("vanilla_buttons", () -> config.vanillaButtons, v -> config.vanillaButtons = v));

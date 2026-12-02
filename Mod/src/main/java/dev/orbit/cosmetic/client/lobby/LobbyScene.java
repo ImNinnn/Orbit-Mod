@@ -69,6 +69,8 @@ final class LobbyScene {
 		/** This frame's height over the ground. */
 		float air;
 		boolean sneaking;
+		/** Nothing under them: they swim in the air. */
+		boolean floating;
 		/** For another player: when they last said that they sneak. */
 		long sneakingSince;
 		/** From the scene's middle (blocks). */
@@ -354,7 +356,16 @@ final class LobbyScene {
 		}
 		float yaw = member.aroundYaw;
 		float pitch = member.aroundPitch;
-		if (now > member.aroundUntil) {
+		boolean me = member.id.equals(Minecraft.getInstance().getUser().getProfileId());
+		if (!me && now > member.aroundUntil) {
+			// The others only look around, now and then straight ahead.
+			member.aroundUntil = now + 2_000 + RANDOM.nextInt(3_500);
+			boolean ahead = RANDOM.nextInt(3) == 0;
+			member.aroundYaw = ahead ? 0 : RANDOM.nextInt(130) - 65;
+			member.aroundPitch = ahead ? -10 : RANDOM.nextInt(40) - 25;
+			member.nextAround = Long.MAX_VALUE;
+		}
+		if (me && now > member.aroundUntil) {
 			Minecraft minecraft = Minecraft.getInstance();
 			double mouseX = minecraft.mouseHandler.xpos() * width / Math.max(1, minecraft.getWindow().getScreenWidth());
 			double mouseY = minecraft.mouseHandler.ypos() * height / Math.max(1, minecraft.getWindow().getScreenHeight());
@@ -387,6 +398,7 @@ final class LobbyScene {
 			member.x = at[0];
 			member.y = at[1];
 			member.z = at[2];
+			member.floating = at[3] > 0;
 			now.add(member);
 		}
 		standing = List.copyOf(now);
@@ -403,8 +415,9 @@ final class LobbyScene {
 		float x = right.x * side - back.x / flat * row * APART;
 		float z = right.z * side - back.z / flat * row * APART;
 		LobbyWorld in = world;
-		float y = in == null ? 0 : (float) (in.ground(in.feetX + x, in.feetZ + z, in.feetY) - in.feetY);
-		return new float[] {x, y, z};
+		double ground = in == null ? Double.NaN : in.ground(in.feetX + x, in.feetZ + z, in.feetY);
+		// Nothing to stand on: they float at the height of the others (as in water, so they swim).
+		return new float[] {x, Double.isNaN(ground) ? 0 : (float) (ground - in.feetY), z, Double.isNaN(ground) ? 1 : 0};
 	}
 
 	private static OrbitSkin skin(Member member) {
@@ -457,7 +470,7 @@ final class LobbyScene {
 				double by = in == null ? 0 : in.feetY;
 				double bz = in == null ? 0 : in.feetZ;
 				member.actor.stand(bx + member.x, by + member.y + member.air, bz + member.z, yaw, head, member.headPitch);
-				member.actor.act(member.sneaking, member.jump > 0);
+				member.actor.act(member.sneaking, member.jump > 0, member.floating);
 				StageCamera camera = new StageCamera();
 				camera.at(bx + member.x + 3, by + member.y + 3, bz + member.z + 3);
 				minecraft.getEntityRenderDispatcher().prepare(camera, member.actor);
@@ -477,6 +490,7 @@ final class LobbyScene {
 			state.raw().yRot = head - yaw;
 			state.raw().xRot = member.headPitch;
 			state.raw().isCrouching = member.sneaking;
+			state.raw().isInWater = member.floating;
 			frame.preview = true;
 		}
 		state.setNameTag(null);
@@ -650,9 +664,14 @@ final class LobbyScene {
 		// Everyone faces the camera.
 		float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
 		List<LobbyBatch.Standing> players = new ArrayList<>();
+		LobbyMesh drawn = mesh(standing.size());
+		if (drawn != null) {
+			drawn.keepAnimated();
+		}
 		for (Member member : standing) {
 			look(member, width, height, ease);
-			member.air = member.jumpBefore + (member.jump - member.jumpBefore) * partialTick;
+			float swim = member.floating ? (float) Math.sin(OrbitClient.get().menuTime() / 12.0 + member.id.hashCode()) * 0.12F : 0;
+			member.air = swim + member.jumpBefore + (member.jump - member.jumpBefore) * partialTick;
 			players.add(new LobbyBatch.Standing(state(member, yaw, partialTick), member.x, member.y + member.air, member.z));
 		}
 		LobbyWorld in = world;
@@ -660,7 +679,7 @@ final class LobbyScene {
 		camera.at(in == null ? 0 : in.feetX, in == null ? 0 : in.feetY, in == null ? 0 : in.feetZ);
 		camera.face(facing(rotation));
 		((GuiGraphicsExtractorAccessor) graphics.raw()).orbit$guiRenderState().addPicturesInPictureState(
-			new LobbyBatch(0, 0, width, height, mesh(standing.size()), List.copyOf(players), blockEntities(partialTick),
+			new LobbyBatch(0, 0, width, height, drawn, List.copyOf(players), blockEntities(partialTick),
 				stage == null || particlesFailed ? null : stage.particles(camera, partialTick), standing.stream().map(member -> member.wearer.particles()).filter(java.util.Objects::nonNull).toList(),
 				camera.position().x, camera.position().y, camera.position().z, size(height), new Quaternionf(rotation), down(height)));
 	}

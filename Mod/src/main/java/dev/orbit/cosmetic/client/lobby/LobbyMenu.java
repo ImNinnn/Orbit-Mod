@@ -179,6 +179,10 @@ public final class LobbyMenu {
 		if (update != null) {
 			top.add(update);
 		}
+		if (under != null) {
+			// Beside the settings: the switch to Minecraft's menu.
+			top.addAll(under.subList(1, under.size()));
+		}
 		others.sort(java.util.Comparator.comparingInt(widget -> widget.getWidth() > 24 ? 1 : 0));
 		top.addAll(others);
 		int x = EDGE;
@@ -294,21 +298,25 @@ public final class LobbyMenu {
 	/** How much lower than in Minecraft's menu the title stands: clear of the buttons along the top. */
 	private static final int TITLE_DOWN = 14;
 
-	/** Smaller on small windows, where the players need the room. */
+	/** Smaller on small windows in the lobby, where the players need the room. */
 	private static int logoHalf() {
-		return Minecraft.getInstance().getWindow().getGuiScaledHeight() < 300 ? 72 : 128;
+		return Lobby.showsMenu() && Minecraft.getInstance().getWindow().getGuiScaledHeight() < 300 ? 72 : 128;
+	}
+
+	private static int titleDown() {
+		return Lobby.showsMenu() ? TITLE_DOWN : 0;
 	}
 
 	/** How far the splash text moves with the title: it stays at its corner. */
 	public static int[] splashShift() {
 		int half = logoHalf();
-		return new int[] {half - 128, TITLE_DOWN - (128 - half) * 44 / 128};
+		return new int[] {half - 128, titleDown() - (128 - half) * 44 / 128};
 	}
 
 	/** The logo in place of Minecraft's. */
 	public static void logo(OrbitGraphics graphics, int width, int top) {
 		int half = logoHalf();
-		int y = top + TITLE_DOWN;
+		int y = top + titleDown();
 		graphics.image(LOGO, width / 2 - half, y, width / 2 + half, y + half * 44 / 128, 0, 1, 0, 1);
 	}
 
@@ -490,6 +498,18 @@ public final class LobbyMenu {
 		return null;
 	}
 
+	/** Minecraft's menu is shown: the party's field is not. */
+	public static void hide(Screen screen) {
+		Field field = FIELDS.get(screen);
+		if (field != null) {
+			field.visible = false;
+			field.active = false;
+			if (screen.getFocused() == field) {
+				screen.setFocused(null);
+			}
+		}
+	}
+
 	/** True when the lobby took the click. */
 	public static boolean click(Screen screen, double mouseX, double mouseY) {
 		Field field = FIELDS.get(screen);
@@ -534,6 +554,9 @@ public final class LobbyMenu {
 	}
 	//?} else {
 	/*public static void opened(Screen screen, List<AbstractWidget> widgets) {
+	}
+
+	public static void hide(Screen screen) {
 	}
 
 	public static void place(Screen screen, List<AbstractWidget> widgets, @Nullable List<FlatButton> stack, @Nullable List<FlatButton> under, @Nullable FlatButton update) {

@@ -313,7 +313,9 @@ final class LobbyStage extends ClientLevel {
 			yHeadRot = yHeadRotO = head;
 		}
 
-		void act(boolean sneaking, boolean inAir) {
+		void act(boolean sneaking, boolean inAir, boolean floating) {
+			// Floating: as in water, so they swim (model packs animate that).
+			wasTouchingWater = floating;
 			setShiftKeyDown(sneaking);
 			setPose(sneaking ? net.minecraft.world.entity.Pose.CROUCHING : net.minecraft.world.entity.Pose.STANDING);
 			setOnGround(!inAir);

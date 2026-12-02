@@ -63,17 +63,21 @@ With Essential installed, your player moves to the left edge of the screen and O
 When their names don't fit, the buttons turn square (their names show when you point at them); on very small
 windows they line up along the top. In the settings, **Grid background** and **Minecraft buttons** switch Orbit's
 screens to Minecraft's own menu background and button texture, and **Grid style** makes the grid move, in two layers
-(as in Galaxy's Orbit theme); small windows (Host, Statistics, dialogs) always
+(as in Galaxy's Orbit theme; moving at first on 26.1 and later); small windows (Host, Statistics, dialogs) always
 sit on Minecraft's blurred background.
 
-**Main menu lobby** (in the settings; off at first, experimental, Minecraft 26.1 and later): **Always**, or only **In a
-party**. You and your party stand in the world or server you last left, seen from above, with the light it had; a
+**Set up Orbit** (at the top of Orbit's settings) goes through the main settings page by page: the main menu and its
+title, Orbit's look (background, buttons, the Orbit look pack), other players, the chat and Orbit Cloud.
+
+**Main menu lobby** (in the settings, Minecraft 26.1 and later; **In a party** at first, or **Always**, or never): You and your party stand in the world or server you last left, seen from above, with the light it had; a
 member who is playing shows where (click it to join them). Click a player for their menu, yourself to play an emote,
 and the **+** to invite a friend. Party messages are written and shown right there, and as bubbles over the players.
 Blocks give off their particles (torches, portals, campfire smoke, the biome's ash), and what players wear
 its own. Players keep the models of packs for Entity Model Features. Without a world yet, everyone stands on the grid. While
 it is on, Orbit saves the blocks around you (64x64) to `Orbit/.lobby` when you leave; they stay on your computer.
-Screens opened from it show the scene too. The **Orbit look** resource pack (in Minecraft's resource packs, off at
+Screens opened from it show the scene too. A button beside the settings (beside the Wardrobe in Minecraft's menu)
+switches menus, the buttons sliding to their places, as they do when a party begins. Nothing to stand on: players swim
+in the air. The title (Minecraft's or Orbit's) is a setting of its own, for either menu. The **Orbit look** resource pack (in Minecraft's resource packs, off at
 first) gives Minecraft's buttons, sliders, fields and tabs Orbit's look everywhere.
 
 In the main menu, the emote wheel's key plays an emote, which your party sees in its lobby. A click on your player

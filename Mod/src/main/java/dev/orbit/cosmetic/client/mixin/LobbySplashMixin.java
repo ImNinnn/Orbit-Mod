@@ -23,7 +23,7 @@ abstract class LobbySplashMixin {
 
 	@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/client/gui/Font;F)V", at = @At("HEAD"))
 	private void orbit$toTitle(GuiGraphicsExtractor graphics, int width, Font font, float alpha, CallbackInfo ci) {
-		orbit$moved = Lobby.showsMenu();
+		orbit$moved = Lobby.orbitTitle();
 		if (orbit$moved) {
 			int[] shift = LobbyMenu.splashShift();
 			OrbitGraphics.of(graphics).push();

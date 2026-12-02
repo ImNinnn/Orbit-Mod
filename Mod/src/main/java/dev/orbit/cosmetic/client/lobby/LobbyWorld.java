@@ -291,8 +291,9 @@ public final class LobbyWorld implements BlockAndTintGetter {
 					double bz = z0 + z + 0.5 - feetZ;
 					for (float[] player : players) {
 						// How far the block is from the line of sight to the player's legs and head, in front of them.
-						if (by - player[1] > 0 && (hides(toCamera, bx - player[0], by - player[1] - 0.5, bz - player[2], x, y, z)
-							|| hides(toCamera, bx - player[0], by - player[1] - 1.6, bz - player[2], x, y, z))) {
+						if (by - player[1] > 0 && (hides(toCamera, bx - player[0], by - player[1] - 0.4, bz - player[2], x, y, z)
+							|| hides(toCamera, bx - player[0], by - player[1] - 1.4, bz - player[2], x, y, z)
+							|| hides(toCamera, bx - player[0], by - player[1] - 2.4, bz - player[2], x, y, z))) {
 							out.set(index);
 							break;
 						}
@@ -305,7 +306,8 @@ public final class LobbyWorld implements BlockAndTintGetter {
 
 	private boolean hides(org.joml.Vector3fc toCamera, double dx, double dy, double dz, int x, int y, int z) {
 		double along = dx * toCamera.x() + dy * toCamera.y() + dz * toCamera.z();
-		return along > 0.9 && dx * dx + dy * dy + dz * dz - along * along < 1.1 && (along > 1.6 || blocks(x, y, z));
+		// Wide enough for what they wear (wings, hats) and for the walls around them.
+		return along > 0.6 && dx * dx + dy * dy + dz * dz - along * along < 3.2 && (along > 1.2 || blocks(x, y, z));
 	}
 
 	/** Whether one cannot walk through the block there. */
@@ -326,7 +328,7 @@ public final class LobbyWorld implements BlockAndTintGetter {
 		return solid(x0 + x, y0 + y, z0 + z);
 	}
 
-	/** How high a player stands at a place near a height: on the first ground found, or at that height when there is none. */
+	/** How high a player stands at a place near a height: on the first ground found; NaN when there is none. */
 	double ground(double x, double z, double near) {
 		int bx = (int) Math.floor(x);
 		int bz = (int) Math.floor(z);
@@ -344,7 +346,7 @@ public final class LobbyWorld implements BlockAndTintGetter {
 				}
 			}
 		}
-		return near;
+		return Double.NaN;
 	}
 
 	private int skyLight(int x, int y, int z) {

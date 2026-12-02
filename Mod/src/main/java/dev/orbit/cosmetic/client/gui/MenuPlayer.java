@@ -69,20 +69,35 @@ public final class MenuPlayer {
 			*///?}
 			if (menu) {
 				OPTIONS.put(screen, optionsButton(hooks.widgets()));
+				boolean title = screen instanceof TitleScreen;
 				addButtons(screen, hooks.widgets());
-				boolean lobby = screen instanceof TitleScreen && Lobby.on();
-				if (lobby) {
+				if (title) {
+					// Where Minecraft put its buttons, and how wide Orbit's are: so when the lobby makes way for its menu.
+					ORIGINAL.put(screen, rects(hooks.widgets()));
+				}
+				if (title) {
 					LobbyMenu.opened(screen, hooks.widgets());
 				}
 				hooks.beforeDraw((graphics, mouseX, mouseY, partialTick) -> {
+					boolean lobby = isLobby(screen);
+					Boolean was = SHOWN.put(screen, lobby);
+					if (was != null && was != lobby) {
+						// The menu changed (a party began, the switch was pressed): the buttons move to their places.
+						MOVING.put(screen, new Move(System.currentTimeMillis(), rects(hooks.widgets())));
+					}
 					if (lobby) {
 						LobbyMenu.place(screen, hooks.widgets(), BUTTONS.get(screen), UNDER.get(screen), UPDATE.get(screen));
 					} else {
+						if (title) {
+							restore(screen);
+							LobbyMenu.hide(screen);
+						}
 						placeButtons(screen);
 					}
+					move(screen);
 				});
 				hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> {
-					if (lobby) {
+					if (isLobby(screen)) {
 						badges(screen, graphics);
 						LobbyMenu.draw(screen, graphics, mouseX, mouseY);
 					} else {
@@ -91,8 +106,60 @@ public final class MenuPlayer {
 					}
 				});
 				// Only the left button: another may be the sneak or jump key.
-				hooks.onClick((mouseX, mouseY) -> dev.orbit.cosmetic.client.hud.HudInput.mouseDown(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) && (lobby ? LobbyMenu.click(screen, mouseX, mouseY) : clickPlayer(screen, hooks.widgets(), mouseX, mouseY)));
+				hooks.onClick((mouseX, mouseY) -> dev.orbit.cosmetic.client.hud.HudInput.mouseDown(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT)
+					&& (isLobby(screen) ? LobbyMenu.click(screen, mouseX, mouseY) : clickPlayer(screen, hooks.widgets(), mouseX, mouseY)));
 			}
+		});
+	}
+
+	private static boolean isLobby(Screen screen) {
+		return screen instanceof TitleScreen && Lobby.on();
+	}
+
+	// ---------------------------------------------------------------- switching menus
+
+	/** Buttons on their way to new places: since when, and where each was. */
+	private record Move(long start, Map<AbstractWidget, int[]> from) {
+	}
+
+	private static final long MOVE_MS = 450;
+	private static final Map<Screen, Map<AbstractWidget, int[]>> ORIGINAL = new WeakHashMap<>();
+	private static final Map<Screen, Boolean> SHOWN = new WeakHashMap<>();
+	private static final Map<Screen, Move> MOVING = new WeakHashMap<>();
+
+	private static Map<AbstractWidget, int[]> rects(List<AbstractWidget> widgets) {
+		Map<AbstractWidget, int[]> rects = new java.util.IdentityHashMap<>();
+		for (AbstractWidget widget : widgets) {
+			rects.put(widget, new int[] {widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight()});
+		}
+		return rects;
+	}
+
+	private static void restore(Screen screen) {
+		Map<AbstractWidget, int[]> original = ORIGINAL.get(screen);
+		if (original != null) {
+			original.forEach((widget, rect) -> {
+				widget.setPosition(rect[0], rect[1]);
+				widget.setWidth(rect[2]);
+			});
+		}
+	}
+
+	/** Moves and resizes the buttons from where they were towards where they are now going, easing in and out. */
+	private static void move(Screen screen) {
+		Move moving = MOVING.get(screen);
+		if (moving == null) {
+			return;
+		}
+		float t = Math.min(1, (System.currentTimeMillis() - moving.start()) / (float) MOVE_MS);
+		if (t >= 1) {
+			MOVING.remove(screen);
+			return;
+		}
+		float e = t < 0.5F ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2;
+		moving.from().forEach((widget, from) -> {
+			widget.setPosition(Math.round(from[0] + (widget.getX() - from[0]) * e), Math.round(from[1] + (widget.getY() - from[1]) * e));
+			widget.setWidth(Math.max(1, Math.round(from[2] + (widget.getWidth() - from[2]) * e)));
 		});
 	}
 
@@ -198,6 +265,9 @@ public final class MenuPlayer {
 		List<FlatButton> under = new ArrayList<>();
 		under.add(FlatButton.icon(0, 0, 20, "orbit", Component.translatable("orbit_cosmetic.menu.wardrobe"), FlatButton.Style.SECONDARY,
 			b -> Compat.setScreen(new OrbitMenuScreen(screen))).iconColor(Theme.RED));
+		if (screen instanceof TitleScreen && Lobby.available()) {
+			under.add(FlatButton.icon(0, 0, 20, "window", Component.translatable("orbit_cosmetic.lobby.switch"), FlatButton.Style.SECONDARY, b -> Lobby.switchMenu()));
+		}
 		if (screen instanceof PauseScreen) {
 			FlatButton players = FlatButton.icon(0, 0, 20, "player", Component.translatable("orbit_cosmetic.players.button"), FlatButton.Style.SECONDARY,
 				b -> Compat.setScreen(new PlayersScreen(screen)));
