@@ -49,6 +49,17 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 	protected void renderToTexture(LobbyBatch batch, PoseStack poseStack, SubmitNodeCollector collector) {
 		draw(batch, poseStack, collector);
 	}
+
+	@Override
+	public void prepare(LobbyBatch batch, net.minecraft.client.renderer.state.gui.GuiRenderState gui, net.minecraft.client.renderer.feature.FeatureRenderDispatcher features, int guiScale) {
+		// (The faces are put in order after renderToTexture, when the game draws them.)
+		sorting = sortingFor(batch);
+		try {
+			super.prepare(batch, gui, features, guiScale);
+		} finally {
+			sorting = null;
+		}
+	}
 	//?} else {
 	/*@Override
 	protected void renderToTexture(LobbyBatch batch, PoseStack poseStack) {
@@ -56,11 +67,29 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 		// (Before 26.2 the game does not keep the model-view matrix apart for a picture.)
 		RenderSystem.getModelViewStack().pushMatrix();
 		draw(batch, poseStack, features.getSubmitNodeStorage());
-		features.renderAllFeatures();
-		bufferSource.endBatch();
+		sorting = sortingFor(batch);
+		try {
+			features.renderAllFeatures();
+			bufferSource.endBatch();
+		} finally {
+			sorting = null;
+		}
 		RenderSystem.getModelViewStack().popMatrix();
 	}
 	*///?}
+
+	private static com.mojang.blaze3d.vertex.@org.jspecify.annotations.Nullable VertexSorting sorting;
+
+	/** How see-through faces are put in order while the lobby is drawn; null at other times (see LobbySortingMixin). */
+	public static com.mojang.blaze3d.vertex.@org.jspecify.annotations.Nullable VertexSorting sorting() {
+		return sorting;
+	}
+
+	/** The farthest from the camera first: the faces are in the scene's own axes, the camera turned in the model-view matrix. */
+	private static com.mojang.blaze3d.vertex.VertexSorting sortingFor(LobbyBatch batch) {
+		Vector3f toCamera = batch.rotation().conjugate(new Quaternionf()).transform(new Vector3f(0, 0, -1));
+		return com.mojang.blaze3d.vertex.VertexSorting.byDistance(v -> -v.dot(toCamera));
+	}
 
 	private void draw(LobbyBatch batch, PoseStack poseStack, SubmitNodeCollector collector) {
 		Minecraft minecraft = Minecraft.getInstance();
