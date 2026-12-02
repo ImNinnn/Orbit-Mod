@@ -364,8 +364,9 @@ public final class LobbyWorld implements BlockAndTintGetter {
 					double by = y0 + y + 0.5 - feetY;
 					double bz = z0 + z + 0.5 - feetZ;
 					for (float[] player : players) {
-						// How far the block is from the line of sight to the player's legs and head, in front of them.
-						if (by - player[1] > 0 && (hides(toCamera, bx - player[0], by - player[1] - 0.4, bz - player[2], x, y, z)
+						// How far the block is from the line of sight to the player's legs and head, in front of them. What
+						// stands on their own layer stays (snow, grass, flowers by their legs): only what covers their head goes.
+						if (by - player[1] > 1 && (hides(toCamera, bx - player[0], by - player[1] - 0.4, bz - player[2], x, y, z)
 							|| hides(toCamera, bx - player[0], by - player[1] - 1.4, bz - player[2], x, y, z)
 							|| hides(toCamera, bx - player[0], by - player[1] - 2.4, bz - player[2], x, y, z))) {
 							out.set(index);
