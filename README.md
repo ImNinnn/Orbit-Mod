@@ -74,7 +74,8 @@ member who is playing shows where (click it to join them). Click a player for th
 and the **+** to invite a friend. Party messages are written and shown right there, and as bubbles over the players.
 Blocks that would hide a player are left out. Blocks give off their particles (torches, portals, campfire smoke, the biome's ash), and what players wear
 its own. Players keep the models of packs for Entity Model Features. Without a world yet, everyone stands on the grid. While
-it is on, Orbit saves the blocks around you (64x64) to `Orbit/.lobby` when you leave; they stay on your computer.
+it is on (and with Minecraft's menu too, unless **Save the world for the lobby** is off), Orbit saves the blocks around
+you (64x64) to `Orbit/.lobby` when you leave; they stay on your computer.
 Screens opened from it show the scene too. A button beside the settings (beside the Wardrobe in Minecraft's menu)
 switches menus, the buttons sliding to their places, as they do when a party begins, and the lobby growing out of
 the panorama (or shrinking back into it). Nothing to stand on: players swim
@@ -84,7 +85,7 @@ and snow, sandstorms in deserts, fog, ripples on water).
 
 **Panorama from your last world** (in the settings, on at first; every version): Minecraft's main menu shows a panorama
 taken where you last left a world, from your eyes, instead of its own. Orbit takes the six pictures (1024x1024) to
-`Orbit/.lobby/panorama` when you leave; they stay on your computer. The **Orbit look** resource pack (in Minecraft's resource packs, off at
+`Orbit/Panorama` when you leave (they are not screenshots: no notification); they stay on your computer. The **Orbit look** resource pack (in Minecraft's resource packs, off at
 first) gives Minecraft's buttons, sliders, fields and tabs Orbit's look everywhere.
 
 In the main menu, the emote wheel's key plays an emote, which your party sees in its lobby. A click on your player

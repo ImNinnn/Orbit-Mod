@@ -370,6 +370,7 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 				rows.add(new Toggle("grid_background", () -> config.gridBackground, v -> config.gridBackground = v));
 				if (dev.orbit.cosmetic.client.lobby.Lobby.available()) {
 					rows.add(new Choice<>("lobby", ClientConfig.LobbyMode.values(), () -> config.lobby, v -> config.lobby = v));
+					rows.add(new Toggle("save_lobby_world", () -> config.saveLobbyWorld, v -> config.saveLobbyWorld = v));
 					rows.add(new Choice<>("title", ClientConfig.TitleStyle.values(), () -> config.title, v -> config.title = v));
 				}
 				rows.add(new Choice<>("grid_style", ClientConfig.GridStyle.values(), () -> config.gridStyle, v -> config.gridStyle = v));

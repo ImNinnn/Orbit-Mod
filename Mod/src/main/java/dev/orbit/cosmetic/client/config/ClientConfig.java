@@ -122,6 +122,8 @@ public final class ClientConfig {
 	}
 
 	public LobbyMode lobby = LobbyMode.PARTY;
+	/** The world left is saved for the lobby even while Minecraft's menu is used (so the lobby has it when turned on). */
+	public boolean saveLobbyWorld = true;
 
 	/** Minecraft's main menu shows a panorama taken where the player last left a world (instead of its own). */
 	public boolean customPanorama = true;

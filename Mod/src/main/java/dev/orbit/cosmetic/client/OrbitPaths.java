@@ -52,14 +52,14 @@ public final class OrbitPaths {
 		return root.resolve(".lobby").resolve("world.dat");
 	}
 
-	/** The main menu's panorama: six pictures taken where a world was last left. */
+	/** The main menu's panorama: six pictures taken where a world was last left (apart from screenshots). */
 	public Path panorama() {
-		return root.resolve(".lobby").resolve("panorama");
+		return root.resolve("Panorama");
 	}
 
 	/** Where the next panorama is taken (Minecraft puts the pictures in its "screenshots" folder inside). */
 	public Path panoramaCapture() {
-		return root.resolve(".lobby").resolve("panorama-new");
+		return panorama().resolve(".new");
 	}
 
 	/** Orbit capes. */

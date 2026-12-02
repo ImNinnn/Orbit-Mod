@@ -119,7 +119,8 @@ final class LobbyScene {
 
 	static void leaving() {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft.level == null || minecraft.player == null || OrbitClient.get().config().lobby == ClientConfig.LobbyMode.NEVER) {
+		ClientConfig config = OrbitClient.get().config();
+		if (minecraft.level == null || minecraft.player == null || config.lobby == ClientConfig.LobbyMode.NEVER && !config.saveLobbyWorld) {
 			return;
 		}
 		try {

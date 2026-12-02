@@ -20,7 +20,8 @@ import java.io.File;
 import java.util.function.Consumer;
 
 /**
- * A saved screenshot shows as Orbit's screenshot notification instead of its name in the chat. The screenshot key
+ * A saved screenshot shows as Orbit's screenshot notification instead of its name in the chat (the menu's panorama
+ * pictures show nothing). The screenshot key
  * also starts (held) and stops recordings.
  */
 @Mixin(Screenshot.class)
@@ -53,6 +54,11 @@ abstract class ScreenshotMixin {
 	)
 	*///?}
 	private static Consumer<Component> orbit$showAsNotification(Consumer<Component> callback) {
+		if (dev.orbit.cosmetic.client.gui.MenuPanorama.capturing()) {
+			// The menu's panorama pictures are not screenshots: no notification, no message.
+			return message -> {
+			};
+		}
 		boolean previews = OrbitClient.get().config().screenshotNotifications;
 		return message -> {
 			File file = savedFile(message);
