@@ -69,10 +69,10 @@ sit on Minecraft's blurred background.
 **Set up Orbit** (at the top of Orbit's settings) goes through the main settings page by page: the main menu and its
 title, Orbit's look (background, buttons, the Orbit look pack), other players, the chat and Orbit Cloud.
 
-**Main menu lobby** (in the settings, Minecraft 26.1 and later; **In a party** at first, or **Always**, or never): You and your party stand in the world or server you last left, seen from above, with the light it had; a
+**Main menu lobby** (in the settings, Minecraft 26.1 and later; **In a party** at first, or **Always**, or never): You and your party stand in the world or server you last left, seen from above, with the light and the weather it had (rain with its splashes, snow); a
 member who is playing shows where (click it to join them). Click a player for their menu, yourself to play an emote,
 and the **+** to invite a friend. Party messages are written and shown right there, and as bubbles over the players.
-Blocks give off their particles (torches, portals, campfire smoke, the biome's ash), and what players wear
+Blocks that would hide a player are left out. Blocks give off their particles (torches, portals, campfire smoke, the biome's ash), and what players wear
 its own. Players keep the models of packs for Entity Model Features. Without a world yet, everyone stands on the grid. While
 it is on, Orbit saves the blocks around you (64x64) to `Orbit/.lobby` when you leave; they stay on your computer.
 Screens opened from it show the scene too. A button beside the settings (beside the Wardrobe in Minecraft's menu)
@@ -83,8 +83,6 @@ first) gives Minecraft's buttons, sliders, fields and tabs Orbit's look everywhe
 In the main menu, the emote wheel's key plays an emote, which your party sees in its lobby. A click on your player
 opens a menu: emote, wardrobe, your page, start a party. In the lobby, players look at the mouse (and around), and the
 sneak and jump keys move yours, for your party too.
-
-On an instance's first start, Orbit asks which main menu and grid to use.
 
 The first time you start the game with Orbit, it asks you to accept the
 [Terms of Service](https://orbitcosmetics.dev/terms.html) and [Privacy Policy](https://orbitcosmetics.dev/privacy.html).

@@ -43,6 +43,25 @@ final class LobbyMesh {
 	private final float[][] vertices = new float[3][];
 	private final int[][] colors = new int[3][];
 
+	/** Rain (0) and snow (1) columns: floats as {@link Builder#weather} writes them, and their colour at the bottom. */
+	static final int RAIN = 0;
+	static final int SNOW = 1;
+	private static final int COLUMN = 10;
+	/**
+	 * How far from the feet it rains, how high the columns are and how see-through: seen from above, many columns lie
+	 * behind each other, where in the game one sees through only a few.
+	 */
+	private static final int WEATHER_RADIUS = 20;
+	private static final float WEATHER_HEIGHT = 10;
+	private static final float WEATHER_ALPHA = 0.7F;
+	/** How much of the texture's width a column shows: a block is small here, and all of it would lose most streaks. */
+	private static final float WEATHER_WIDTH = 0.5F;
+	private final float[][] columns = new float[2][];
+	private final int[][] columnColors = new int[2][];
+	/** Half a column's width, across the screen. */
+	private float halfX;
+	private float halfZ;
+
 	/** The textures here that move (water, lava, portals...). */
 	private final java.util.Set<net.minecraft.client.renderer.texture.TextureAtlasSprite> animated = new java.util.HashSet<>();
 
@@ -137,7 +156,9 @@ final class LobbyMesh {
 		} finally {
 			BlockModelLighter.clearCache();
 		}
-		return builder.finish();
+		LobbyMesh mesh = builder.finish();
+		builder.weather(mesh);
+		return mesh;
 	}
 
 	private static final class Builder {
@@ -294,7 +315,87 @@ final class LobbyMesh {
 				depth += at[i] * toCamera.x() + at[i + 1] * toCamera.y() + at[i + 2] * toCamera.z();
 			}
 			int target = layer.translucent() || fading ? TRANSLUCENT : layer == ChunkSectionLayer.SOLID ? SOLID : CUTOUT;
+			if (target == CUTOUT) {
+				// A little towards the camera: a grass block's green sides lie on its dirt, and would lose to it.
+				for (int i = 0; i < 20; i += 5) {
+					at[i] += toCamera.x() * 0.004F;
+					at[i + 1] += toCamera.y() * 0.004F;
+					at[i + 2] += toCamera.z() * 0.004F;
+				}
+			}
 			faces.get(target).add(new Face(at.clone(), colors.clone(), depth));
+		}
+
+		/** The columns rain and snow fall in, as the captured world had them, around the feet. */
+		void weather(LobbyMesh mesh) {
+			float horizontal = (float) Math.hypot(toCamera.x(), toCamera.z());
+			mesh.halfX = horizontal > 1e-4F ? -toCamera.z() / horizontal / 2 : 0.5F;
+			mesh.halfZ = horizontal > 1e-4F ? toCamera.x() / horizontal / 2 : 0;
+			List<List<float[]>> found = List.of(new ArrayList<>(), new ArrayList<>());
+			List<List<Integer>> tints = List.of(new ArrayList<>(), new ArrayList<>());
+			if (world.rain > 0) {
+				int fx = (int) Math.floor(world.feetX);
+				int fz = (int) Math.floor(world.feetZ);
+				java.util.Random random = new java.util.Random();
+				BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+				for (int z = fz - WEATHER_RADIUS; z <= fz + WEATHER_RADIUS; z++) {
+					for (int x = fx - WEATHER_RADIUS; x <= fx + WEATHER_RADIUS; x++) {
+						int kind = world.falls(x, z) - 1;
+						float rx = (float) (x + 0.5 - world.feetX);
+						float rz = (float) (z + 0.5 - world.feetZ);
+						float distance = rx * rx + rz * rz;
+						int landing = kind < 0 || distance > WEATHER_RADIUS * WEATHER_RADIUS ? Integer.MIN_VALUE : world.landing(x, z);
+						if (landing == Integer.MIN_VALUE) {
+							continue;
+						}
+						float bottom = landing + 1;
+						float top = bottom + WEATHER_HEIGHT;
+						random.setSeed(x * x * 3121L + x * 45238971L ^ z * z * 418711L + z * 13761L);
+						pos.set(x, landing + 1, z);
+						int sky = world.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos);
+						int block = world.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos);
+						if (kind == SNOW) {
+							// As the game does: snow is a little lighter than where it falls.
+							sky = (sky * 3 + 15) / 4;
+							block = (block * 3 + 15) / 4;
+						}
+						float alpha = WEATHER_ALPHA * ((kind == RAIN ? 1 : 0.8F) + (0.5F - (kind == RAIN ? 1 : 0.8F)) * distance / (WEATHER_RADIUS * WEATHER_RADIUS));
+						int color = lit(Math.round(255 * alpha * world.rain) << 24 | 0xFFFFFF, sky << 20 | block << 4, rx, rz);
+						// x, z, the bottom and top (from the feet), the bottom and top in the world (for the texture), then
+						// what the column's texture moves by.
+						float[] column = new float[COLUMN];
+						column[0] = rx;
+						column[1] = rz;
+						column[2] = (float) (bottom - world.feetY);
+						column[3] = (float) (top - world.feetY);
+						column[4] = bottom;
+						column[5] = top;
+						if (kind == RAIN) {
+							column[6] = 3 + random.nextFloat();
+							column[7] = x * x * 3121 + x * 45238971 + z * z * 418711 + z * 13761 & 0xFF;
+							// Unlike the game, each column's streaks are moved sideways, or the columns behind each other line up.
+							column[8] = random.nextFloat();
+						} else {
+							column[6] = random.nextFloat();
+							column[7] = (float) random.nextGaussian();
+							column[8] = random.nextFloat();
+							column[9] = (float) random.nextGaussian();
+						}
+						found.get(kind).add(column);
+						tints.get(kind).add(color);
+					}
+				}
+			}
+			for (int kind = 0; kind < 2; kind++) {
+				float[] all = new float[found.get(kind).size() * COLUMN];
+				int[] colors = new int[all.length / COLUMN];
+				for (int i = 0; i < colors.length; i++) {
+					System.arraycopy(found.get(kind).get(i), 0, all, i * COLUMN, COLUMN);
+					colors[i] = tints.get(kind).get(i);
+				}
+				mesh.columns[kind] = all;
+				mesh.columnColors[kind] = colors;
+			}
 		}
 
 		LobbyMesh finish() {
@@ -327,6 +428,46 @@ final class LobbyMesh {
 			matrix.transformPosition(v[at], v[at + 1], v[at + 2], p);
 			out.addVertex(p.x, p.y, p.z, c[i], v[at + 3], v[at + 4], OverlayTexture.NO_OVERLAY, FULL_BRIGHT, 0, 1, 0);
 		}
+	}
+
+	int columns(int kind) {
+		return columnColors[kind] == null ? 0 : columnColors[kind].length;
+	}
+
+	/**
+	 * Writes the rain or snow, at a time in ticks: the same columns as the game's, which fade out towards their tops and
+	 * always face the camera.
+	 */
+	void writeWeather(int kind, double time, PoseStack.Pose pose, VertexConsumer out) {
+		float[] c = columns[kind];
+		int[] tint = columnColors[kind];
+		var matrix = pose.pose();
+		Vector3f p = new Vector3f();
+		for (int i = 0, at = 0; i < tint.length; i++, at += COLUMN) {
+			float u;
+			float v;
+			if (kind == RAIN) {
+				u = c[at + 8];
+				v = (float) (-(time + c[at + 7]) / 32 * c[at + 6] % 32);
+			} else {
+				// Drifts a little sideways while it falls.
+				u = (float) ((c[at + 6] + time * 0.01 * c[at + 7]) % 1);
+				v = (float) ((c[at + 8] + time * 0.001 * c[at + 9] - time % 512 / 512) % 1);
+			}
+			float v0 = c[at + 4] * 0.25F + v;
+			float v1 = c[at + 5] * 0.25F + v;
+			int bottom = tint[i];
+			int top = bottom & 0xFFFFFF;
+			vertex(matrix, p, out, c[at] - halfX, c[at + 3], c[at + 1] - halfZ, top, u, v0);
+			vertex(matrix, p, out, c[at] + halfX, c[at + 3], c[at + 1] + halfZ, top, u + WEATHER_WIDTH, v0);
+			vertex(matrix, p, out, c[at] + halfX, c[at + 2], c[at + 1] + halfZ, bottom, u + WEATHER_WIDTH, v1);
+			vertex(matrix, p, out, c[at] - halfX, c[at + 2], c[at + 1] - halfZ, bottom, u, v1);
+		}
+	}
+
+	private static void vertex(org.joml.Matrix4f matrix, Vector3f p, VertexConsumer out, float x, float y, float z, int color, float u, float v) {
+		matrix.transformPosition(x, y, z, p);
+		out.addVertex(p.x, p.y, p.z, color, u, v, OverlayTexture.NO_OVERLAY, FULL_BRIGHT, 0, 1, 0);
 	}
 
 	@Override

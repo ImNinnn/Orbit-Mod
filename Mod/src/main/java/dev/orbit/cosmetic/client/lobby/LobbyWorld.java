@@ -53,7 +53,7 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	/** Blocks kept under and over the feet. */
 	static final int DOWN = 24;
 	static final int HEIGHT = 48;
-	private static final int FORMAT = 2;
+	private static final int FORMAT = 3;
 	private static final int MOST_BLOCK_ENTITIES = 512;
 	private static final int MOST_STATES = 1 << 14;
 	private static final BlockState AIR = Blocks.AIR.defaultBlockState();
@@ -78,14 +78,22 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	final boolean hasSky;
 	/** How light the dimension is where nothing lights it (the Nether's 0.1, the End's 0.25). */
 	float ambient;
+	/** How hard it rained (0 to 1) and stormed when the world was left, and what falls in each column (0 nothing, 1 rain, 2 snow). */
+	float rain;
+	float thunder;
+	final byte[] precipitation = new byte[SIZE * SIZE];
+	/** The highest block of each column one cannot walk through (rain falls on it), as captured: roofs included. */
+	private int[] tops;
+
 	/** What floats in the air of the biome (ash, spores). */
 	List<AmbientParticle> particles = List.of();
 	final List<Stored> blockEntities = new ArrayList<>();
 	private final BlockState[] states = new BlockState[SIZE * SIZE * HEIGHT];
 	private final byte[] light = new byte[SIZE * SIZE * HEIGHT];
 	private final int[][] tints = new int[RESOLVERS.length][SIZE * SIZE];
-	/** Blocks left out so the players can be seen. */
+	/** Blocks left out so the players can be seen, and whether they stand under a roof (all above their heads is left out). */
 	private BitSet cut = new BitSet();
+	private boolean roofed;
 
 	private LobbyWorld(int x0, int y0, int z0, double feetX, double feetY, double feetZ, int skyDarken, boolean nether, boolean hasSky) {
 		this.x0 = x0;
@@ -109,6 +117,8 @@ public final class LobbyWorld implements BlockAndTintGetter {
 		LobbyWorld world = new LobbyWorld(feet.getX() - SIZE / 2, feet.getY() - DOWN, feet.getZ() - SIZE / 2, player.getX(), player.getY(), player.getZ(), level.getSkyDarken(),
 			level.cardinalLighting().equals(CardinalLighting.NETHER), level.dimensionType().hasSkyLight());
 		world.ambient = level.dimensionType().ambientLight();
+		world.rain = level.getRainLevel(1);
+		world.thunder = level.getThunderLevel(1);
 		world.particles = List.copyOf(level.environmentAttributes().getValue(EnvironmentAttributes.AMBIENT_PARTICLES, feet));
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int y = 0; y < HEIGHT; y++) {
@@ -137,6 +147,12 @@ public final class LobbyWorld implements BlockAndTintGetter {
 				pos.set(world.x0 + x, feet.getY(), world.z0 + z);
 				for (int i = 0; i < RESOLVERS.length; i++) {
 					world.tints[i][z * SIZE + x] = level.getBlockTint(pos, RESOLVERS[i]);
+				}
+				if (world.rain > 0) {
+					int top = world.top(world.x0 + x, world.z0 + z);
+					pos.set(world.x0 + x, top + 1, world.z0 + z);
+					var falls = level.getBiome(pos).value().getPrecipitationAt(pos, level.getSeaLevel());
+					world.precipitation[z * SIZE + x] = (byte) (falls == net.minecraft.world.level.biome.Biome.Precipitation.RAIN ? 1 : falls == net.minecraft.world.level.biome.Biome.Precipitation.SNOW ? 2 : 0);
 				}
 			}
 		}
@@ -188,6 +204,9 @@ public final class LobbyWorld implements BlockAndTintGetter {
 			CompoundTag air = new CompoundTag();
 			AmbientParticle.CODEC.listOf().encodeStart(NbtOps.INSTANCE, particles).result().ifPresent(tag -> air.put("particles", tag));
 			NbtIo.write(air, out);
+			out.writeFloat(rain);
+			out.writeFloat(thunder);
+			out.write(precipitation);
 		}
 		Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
 	}
@@ -238,6 +257,11 @@ public final class LobbyWorld implements BlockAndTintGetter {
 					world.particles = AmbientParticle.CODEC.listOf().parse(NbtOps.INSTANCE, air.get("particles")).result().orElse(List.of());
 				}
 			}
+			if (format >= 3) {
+				world.rain = in.readFloat();
+				world.thunder = in.readFloat();
+				in.readFully(world.precipitation);
+			}
 			return world;
 		} catch (RuntimeException e) {
 			throw new IOException(e);
@@ -245,6 +269,56 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	}
 
 	// ---------------------------------------------------------------- as a level
+
+	/** The highest block of a column that rain stops (roofs left out of the scene still keep it dry); y0 - 1 for none. */
+	int top(int x, int z) {
+		if (tops == null) {
+			int[] found = new int[SIZE * SIZE];
+			for (int cz = 0; cz < SIZE; cz++) {
+				for (int cx = 0; cx < SIZE; cx++) {
+					int at = y0 - 1;
+					for (int y = HEIGHT - 1; y >= 0; y--) {
+						BlockState state = states[index(cx, y, cz)];
+						if (state.isSolid() || !state.getFluidState().isEmpty()) {
+							at = y0 + y;
+							break;
+						}
+					}
+					found[cz * SIZE + cx] = at;
+				}
+			}
+			tops = found;
+		}
+		return contains(x, y0, z) ? tops[(z - z0) * SIZE + x - x0] : y0 - 1;
+	}
+
+	/**
+	 * Where rain or snow stops in a column as the scene is shown: on the highest block left in. Out in the open it falls
+	 * through what was left out (leaves in front of the players); under a roof the column stays dry. MIN_VALUE for none.
+	 */
+	int landing(int x, int z) {
+		int top = top(x, z);
+		if (top < y0) {
+			return Integer.MIN_VALUE;
+		}
+		for (int y = top; y >= y0; y--) {
+			BlockState state = whole(x, y, z);
+			if (state.isSolid() || !state.getFluidState().isEmpty()) {
+				if (!isCut(x, y, z)) {
+					return y;
+				}
+				if (roofed) {
+					return Integer.MIN_VALUE;
+				}
+			}
+		}
+		return Integer.MIN_VALUE;
+	}
+
+	/** What falls on a column: 0 nothing, 1 rain, 2 snow. */
+	int falls(int x, int z) {
+		return contains(x, y0, z) ? precipitation[(z - z0) * SIZE + x - x0] : 0;
+	}
 
 	/** The least light anything has: dimensions without a sky would be black without their own. */
 	float least() {
@@ -302,12 +376,22 @@ public final class LobbyWorld implements BlockAndTintGetter {
 			}
 		}
 		cut = out;
+		roofed = roof;
 	}
 
 	private boolean hides(org.joml.Vector3fc toCamera, double dx, double dy, double dz, int x, int y, int z) {
 		double along = dx * toCamera.x() + dy * toCamera.y() + dz * toCamera.z();
 		// Wide enough for what they wear (wings, hats) and for the walls around them.
-		return along > 0.6 && dx * dx + dy * dy + dz * dz - along * along < 3.2 && (along > 1.2 || blocks(x, y, z));
+		if (along <= 0.6 || along <= 1.2 && !blocks(x, y, z)) {
+			return false;
+		}
+		// Off the line of sight: wider to the sides (across the screen) than up and down.
+		double px = dx - along * toCamera.x();
+		double py = dy - along * toCamera.y();
+		double pz = dz - along * toCamera.z();
+		double side = (px * toCamera.z() - pz * toCamera.x()) / Math.max(1e-4, Math.hypot(toCamera.x(), toCamera.z()));
+		double upDown = px * px + py * py + pz * pz - side * side;
+		return side * side / (2.9 * 2.9) + upDown / (1.9 * 1.9) < 1;
 	}
 
 	/** Whether one cannot walk through the block there. */

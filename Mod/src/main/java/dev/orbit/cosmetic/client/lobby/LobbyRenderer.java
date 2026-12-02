@@ -25,6 +25,8 @@ import org.joml.Vector3f;
 
 /** Draws a {@link LobbyBatch}: the blocks, what stands on them and the players, from above and without perspective. */
 public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
+	private static final net.minecraft.resources.Identifier RAIN = net.minecraft.resources.Identifier.withDefaultNamespace("textures/environment/rain.png");
+	private static final net.minecraft.resources.Identifier SNOW = net.minecraft.resources.Identifier.withDefaultNamespace("textures/environment/snow.png");
 	private final Projection projection = new Projection();
 	private final ProjectionMatrixBuffer projectionBuffer = new ProjectionMatrixBuffer("Orbit lobby");
 
@@ -108,6 +110,13 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 		}
 		if (mesh != null) {
 			layer(mesh, LobbyMesh.TRANSLUCENT, RenderTypes.translucentMovingBlock(), poseStack, collector);
+			double time = dev.orbit.cosmetic.client.OrbitClient.get().menuTime();
+			if (mesh.columns(LobbyMesh.RAIN) > 0) {
+				collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(RAIN), (pose, out) -> mesh.writeWeather(LobbyMesh.RAIN, time, pose, out));
+			}
+			if (mesh.columns(LobbyMesh.SNOW) > 0) {
+				collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(SNOW), (pose, out) -> mesh.writeWeather(LobbyMesh.SNOW, time, pose, out));
+			}
 		}
 		if (batch.particles() != null) {
 			//? if >=26.2 {

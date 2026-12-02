@@ -140,6 +140,8 @@ final class LobbyStage extends ClientLevel {
 	private final RandomSource blockRandom = RandomSource.create();
 	private static final int SPREAD = 14;
 	private static final int TRIES = 500;
+	/** How far from the feet raindrops splash. */
+	private static final int SPLASH = 16;
 
 	/** A tick of the particles: blocks give off theirs (torches, portals, campfires), the air of the biome its own. */
 	void tickParticles(List<BlockEntity> blockEntities) {
@@ -163,6 +165,18 @@ final class LobbyStage extends ClientLevel {
 							addParticle(particle.particle(), pos.getX() + blockRandom.nextDouble(), pos.getY() + blockRandom.nextDouble(), pos.getZ() + blockRandom.nextDouble(), 0, 0, 0);
 						}
 					}
+				}
+			}
+			// Raindrops splash on what they fall on.
+			for (int i = 0; i < Math.round(in.rain * in.rain * 24); i++) {
+				int x = (int) Math.floor(in.feetX) + blockRandom.nextInt(SPLASH * 2 + 1) - SPLASH;
+				int z = (int) Math.floor(in.feetZ) + blockRandom.nextInt(SPLASH * 2 + 1) - SPLASH;
+				int landing = in.falls(x, z) == 1 ? in.landing(x, z) : Integer.MIN_VALUE;
+				if (landing != Integer.MIN_VALUE) {
+					pos.set(x, landing, z);
+					BlockState state = getBlockState(pos);
+					double height = state.getFluidState().isEmpty() ? state.getCollisionShape(this, pos).max(net.minecraft.core.Direction.Axis.Y) : state.getFluidState().getHeight(this, pos);
+					addParticle(net.minecraft.core.particles.ParticleTypes.RAIN, x + blockRandom.nextDouble(), landing + Math.max(0, height) + 0.02, z + blockRandom.nextDouble(), 0, 0, 0);
 				}
 			}
 			for (var each = blockEntities.iterator(); each.hasNext();) {
