@@ -76,8 +76,14 @@ Blocks that would hide a player are left out. Blocks give off their particles (t
 its own. Players keep the models of packs for Entity Model Features. Without a world yet, everyone stands on the grid. While
 it is on, Orbit saves the blocks around you (64x64) to `Orbit/.lobby` when you leave; they stay on your computer.
 Screens opened from it show the scene too. A button beside the settings (beside the Wardrobe in Minecraft's menu)
-switches menus, the buttons sliding to their places, as they do when a party begins. Nothing to stand on: players swim
-in the air. The title (Minecraft's or Orbit's) is a setting of its own, for either menu. The **Orbit look** resource pack (in Minecraft's resource packs, off at
+switches menus, the buttons sliding to their places, as they do when a party begins, and the lobby growing out of
+the panorama (or shrinking back into it). Nothing to stand on: players swim
+in the air. The title (Minecraft's or Orbit's) is a setting of its own, for either menu. The rain and snow are drawn larger than in the game so
+they show from above; with Particle Rain installed, its weather falls in the lobby instead.
+
+**Panorama from your last world** (in the settings, on at first; every version): Minecraft's main menu shows a panorama
+taken where you last left a world, from your eyes, instead of its own. Orbit takes the six pictures (1024x1024) to
+`Orbit/.lobby/panorama` when you leave; they stay on your computer. The **Orbit look** resource pack (in Minecraft's resource packs, off at
 first) gives Minecraft's buttons, sliders, fields and tabs Orbit's look everywhere.
 
 In the main menu, the emote wheel's key plays an emote, which your party sees in its lobby. A click on your player
@@ -178,6 +184,10 @@ World, Social, Media & notes) with a live preview of each and a search, to add a
 * **Battery**: a laptop's battery, from the percentage you choose down.
 * **Chat style**: the game's chat in the look of Orbit's: players' messages in bubbles (yours on the right), everything
   else in the middle like a separator. It stays where the chat is, with its size, scale and fading.
+* **Scoreboard style**: the game's sidebar scoreboard in the look of Orbit's components, where it always is.
+* **Effects style**: the game's status effects in the look of Orbit's components, where they always are, with a
+  **Bar** of the time left (in the effect's colour) or a **Timer**; it blinks in the last ten seconds, and beacon
+  effects have a gold edge.
 * **Discord call**: who is in your call and who is talking, for systems without Discord's own overlay. **Connect** asks
   Discord for permission; it needs the official Discord app. Show only who is talking, names only of who is talking,
   or hide names or profile pictures. Discord only lets an app's testers connect: **Use your own app** asks with a

@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Zoom hides the first-person hand. Recordings take the frame here: the world before the hand, or the whole frame
+ * Zoom and the menu's panorama shot hide the first-person hand. Recordings take the frame here: the world before the hand, or the whole frame
  * once the GUI is drawn, over which Orbit then draws what only the player sees.
  */
 @Mixin(GameRenderer.class)
@@ -50,7 +50,8 @@ abstract class GameRendererMixin {
 	@Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
 	private void orbit$beforeHand(CallbackInfo ci) {
 		Recorder.get().worldDrawn();
-		if (Zoom.isZooming()) {
+		// (Orbit's panorama shot is taken without it too: 26.x draws it there.)
+		if (Zoom.isZooming() || dev.orbit.cosmetic.client.gui.MenuPanorama.capturing()) {
 			ci.cancel();
 		}
 	}

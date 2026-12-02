@@ -53,14 +53,16 @@ final class LobbyMesh {
 	 */
 	private static final int WEATHER_RADIUS = 20;
 	private static final float WEATHER_HEIGHT = 10;
-	private static final float WEATHER_ALPHA = 0.7F;
+	private static final float WEATHER_ALPHA = 0.85F;
 	/**
-	 * How much of the texture's width a column shows (a block is small here, and all of it would lose most streaks), and
-	 * of its height a block: half the game's for snow too, so its flakes keep their shape.
+	 * How much of the texture's width a column shows and of its height a block: a quarter of the game's (an eighth for
+	 * snow), so drops and flakes show twice as big as they would at the game's (the scene is small, seen from afar). Each
+	 * column holds {@link #SHEETS} of them, moved apart on the texture, so the bigger drops are not fewer.
 	 */
-	private static final float WEATHER_WIDTH = 0.5F;
-	private static final float RAIN_HEIGHT = 0.25F;
-	private static final float SNOW_HEIGHT = 0.125F;
+	private static final float WEATHER_WIDTH = 0.25F;
+	private static final float RAIN_HEIGHT = 0.125F;
+	private static final float SNOW_HEIGHT = 0.0625F;
+	private static final int SHEETS = 2;
 	private final float[][] columns = new float[2][];
 	private final int[][] columnColors = new int[2][];
 	/** Half a column's width, across the screen. */
@@ -451,24 +453,27 @@ final class LobbyMesh {
 		for (int i = 0, at = 0; i < tint.length; i++, at += COLUMN) {
 			float u;
 			float v;
+			// (The texture moves slower than the game's by as much as it is taller here: things fall as fast.)
 			if (kind == RAIN) {
 				u = c[at + 8];
-				v = (float) (-(time + c[at + 7]) / 32 * c[at + 6] % 32);
+				v = (float) (-(time + c[at + 7]) / 32 * c[at + 6] % 32 * (RAIN_HEIGHT / 0.25F));
 			} else {
 				// Drifts a little sideways while it falls.
-				u = (float) ((c[at + 6] + time * 0.005 * c[at + 7]) % 1);
-				// (Half as fast on the texture: it is twice as tall here.)
-				v = (float) ((c[at + 8] + (time * 0.001 * c[at + 9] - time % 1024 / 512) * 0.5) % 1);
+				u = (float) ((c[at + 6] + time * 0.0025 * c[at + 7]) % 1);
+				v = (float) ((c[at + 8] + (time * 0.001 * c[at + 9] - time % 2048 / 512) * 0.25) % 1);
 			}
 			float height = kind == RAIN ? RAIN_HEIGHT : SNOW_HEIGHT;
-			float v0 = c[at + 4] * height + v;
-			float v1 = c[at + 5] * height + v;
 			int bottom = tint[i];
 			int top = bottom & 0xFFFFFF;
-			vertex(matrix, p, out, c[at] - halfX, c[at + 3], c[at + 1] - halfZ, top, u, v0);
-			vertex(matrix, p, out, c[at] + halfX, c[at + 3], c[at + 1] + halfZ, top, u + WEATHER_WIDTH, v0);
-			vertex(matrix, p, out, c[at] + halfX, c[at + 2], c[at + 1] + halfZ, bottom, u + WEATHER_WIDTH, v1);
-			vertex(matrix, p, out, c[at] - halfX, c[at + 2], c[at + 1] - halfZ, bottom, u, v1);
+			for (int sheet = 0; sheet < SHEETS; sheet++) {
+				float su = u + sheet * 0.37F;
+				float v0 = c[at + 4] * height + v + sheet * 0.5F;
+				float v1 = c[at + 5] * height + v + sheet * 0.5F;
+				vertex(matrix, p, out, c[at] - halfX, c[at + 3], c[at + 1] - halfZ, top, su, v0);
+				vertex(matrix, p, out, c[at] + halfX, c[at + 3], c[at + 1] + halfZ, top, su + WEATHER_WIDTH, v0);
+				vertex(matrix, p, out, c[at] + halfX, c[at + 2], c[at + 1] + halfZ, bottom, su + WEATHER_WIDTH, v1);
+				vertex(matrix, p, out, c[at] - halfX, c[at + 2], c[at + 1] - halfZ, bottom, su, v1);
+			}
 		}
 	}
 

@@ -229,7 +229,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		List<LinkSpot> spots = new ArrayList<>();
 		List<HudComponent> components = new ArrayList<>();
 		for (HudComponent component : HudLayout.components()) {
-			if (visible(component) && component.dock == HudComponent.DOCK_NONE && component.type != HudComponent.Type.CHAT_STYLE) {
+			if (visible(component) && component.dock == HudComponent.DOCK_NONE && !component.isRestyle()) {
 				components.add(component);
 			}
 		}
@@ -371,7 +371,7 @@ public final class HudEditorScreen extends OrbitScreen {
 	private enum Category {
 		ALL("all"),
 		INFO("hud", HudComponent.Type.FPS, HudComponent.Type.COORDINATES, HudComponent.Type.ROTATION, HudComponent.Type.COMPASS, HudComponent.Type.TIME,
-			HudComponent.Type.BATTERY),
+			HudComponent.Type.BATTERY, HudComponent.Type.SCOREBOARD, HudComponent.Type.EFFECTS),
 		PLAYER("player", HudComponent.Type.ARMOR, HudComponent.Type.ITEM, HudComponent.Type.ITEM_COUNT, HudComponent.Type.INVENTORY, HudComponent.Type.PAPERDOLL,
 			HudComponent.Type.PLAYER_NAME, HudComponent.Type.KEYSTROKES, HudComponent.Type.CPS_MOUSE),
 		WORLD("web", HudComponent.Type.LOOKING_AT, HudComponent.Type.LAST_HIT, HudComponent.Type.ENTITIES, HudComponent.Type.LOCATIONS),
@@ -522,8 +522,9 @@ public final class HudEditorScreen extends OrbitScreen {
 
 	/** Adds a component and picks it (a conversation is asked for first). */
 	private void addComponent(HudComponent.Type type) {
-		HudComponent there = type != HudComponent.Type.CHAT_STYLE ? null
-			: HudLayout.components().stream().filter(component -> component.type == HudComponent.Type.CHAT_STYLE).findFirst().orElse(null);
+		// One of each restyle is enough.
+		HudComponent there = type != HudComponent.Type.CHAT_STYLE && type != HudComponent.Type.SCOREBOARD && type != HudComponent.Type.EFFECTS ? null
+			: HudLayout.components().stream().filter(component -> component.type == type).findFirst().orElse(null);
 		if (there != null) {
 			// One is enough.
 			mode = Mode.EDIT;
@@ -1033,7 +1034,7 @@ public final class HudEditorScreen extends OrbitScreen {
 			HudComponent item = items.get(i);
 			int[] b = bounds(item);
 			if (visible(item) && Theme.inside(mouseX, mouseY, b[0], b[1], b[2], b[3])) {
-				if (item.type != HudComponent.Type.CHAT_STYLE) {
+				if (!item.isRestyle()) {
 					return item;
 				}
 				// The chat's style is large and cannot be moved: what lies over it goes first.

@@ -53,7 +53,7 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	/** Blocks kept under and over the feet. */
 	static final int DOWN = 24;
 	static final int HEIGHT = 48;
-	private static final int FORMAT = 3;
+	private static final int FORMAT = 4;
 	private static final int MOST_BLOCK_ENTITIES = 512;
 	private static final int MOST_STATES = 1 << 14;
 	private static final BlockState AIR = Blocks.AIR.defaultBlockState();
@@ -82,6 +82,9 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	float rain;
 	float thunder;
 	final byte[] precipitation = new byte[SIZE * SIZE];
+	/** Each column's biome (at its top), as an index in {@link #biomes}: for weather mods, which ask the biome. */
+	final List<String> biomes = new ArrayList<>();
+	final byte[] biomeAt = new byte[SIZE * SIZE];
 	/** The highest block of each column one cannot walk through (rain falls on it), as captured: roofs included. */
 	private int[] tops;
 
@@ -148,10 +151,18 @@ public final class LobbyWorld implements BlockAndTintGetter {
 				for (int i = 0; i < RESOLVERS.length; i++) {
 					world.tints[i][z * SIZE + x] = level.getBlockTint(pos, RESOLVERS[i]);
 				}
+				int top = world.top(world.x0 + x, world.z0 + z);
+				pos.set(world.x0 + x, Math.max(top + 1, world.y0), world.z0 + z);
+				var biome = level.getBiome(pos);
+				String biomeId = biome.unwrapKey().map(key -> key.identifier().toString()).orElse("minecraft:plains");
+				int known = world.biomes.indexOf(biomeId);
+				if (known < 0 && world.biomes.size() < 255) {
+					known = world.biomes.size();
+					world.biomes.add(biomeId);
+				}
+				world.biomeAt[z * SIZE + x] = (byte) Math.max(0, known);
 				if (world.rain > 0) {
-					int top = world.top(world.x0 + x, world.z0 + z);
-					pos.set(world.x0 + x, top + 1, world.z0 + z);
-					var falls = level.getBiome(pos).value().getPrecipitationAt(pos, level.getSeaLevel());
+					var falls = biome.value().getPrecipitationAt(pos, level.getSeaLevel());
 					world.precipitation[z * SIZE + x] = (byte) (falls == net.minecraft.world.level.biome.Biome.Precipitation.RAIN ? 1 : falls == net.minecraft.world.level.biome.Biome.Precipitation.SNOW ? 2 : 0);
 				}
 			}
@@ -207,6 +218,11 @@ public final class LobbyWorld implements BlockAndTintGetter {
 			out.writeFloat(rain);
 			out.writeFloat(thunder);
 			out.write(precipitation);
+			out.writeByte(biomes.size());
+			for (String biome : biomes) {
+				out.writeUTF(biome);
+			}
+			out.write(biomeAt);
 		}
 		Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
 	}
@@ -262,6 +278,13 @@ public final class LobbyWorld implements BlockAndTintGetter {
 				world.thunder = in.readFloat();
 				in.readFully(world.precipitation);
 			}
+			if (format >= 4) {
+				int kinds = in.readUnsignedByte();
+				for (int i = 0; i < kinds; i++) {
+					world.biomes.add(in.readUTF());
+				}
+				in.readFully(world.biomeAt);
+			}
 			return world;
 		} catch (RuntimeException e) {
 			throw new IOException(e);
@@ -313,6 +336,15 @@ public final class LobbyWorld implements BlockAndTintGetter {
 			}
 		}
 		return Integer.MIN_VALUE;
+	}
+
+	/** A column's biome (its ID), or null when it is not known (a world saved before Orbit 3.0.5). */
+	@Nullable String biome(int x, int z) {
+		if (!contains(x, y0, z) || biomes.isEmpty()) {
+			return null;
+		}
+		int at = biomeAt[(z - z0) * SIZE + x - x0] & 255;
+		return at < biomes.size() ? biomes.get(at) : null;
 	}
 
 	/** What falls on a column: 0 nothing, 1 rain, 2 snow. */

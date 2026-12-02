@@ -131,6 +131,129 @@ final class LobbyStage extends ClientLevel {
 
 	void setWorld(@Nullable LobbyWorld world) {
 		this.world = world;
+		// As it was when the world was left: weather mods ask the world itself.
+		setRainLevel(world == null ? 0 : world.rain);
+		setThunderLevel(world == null ? 0 : world.thunder);
+	}
+
+	// ---------------------------------------------------------------- what weather mods ask
+
+	@Override
+	public int getHeight(net.minecraft.world.level.levelgen.Heightmap.Types type, int x, int z) {
+		LobbyWorld in = world;
+		if (in == null) {
+			return getMinY();
+		}
+		// Where rain lands as the scene is shown (through what was left out for the players).
+		int landing = in.landing(x, z);
+		return landing == Integer.MIN_VALUE ? in.y0 : landing + 1;
+	}
+
+	@Override
+	public boolean isLoaded(BlockPos pos) {
+		LobbyWorld in = world;
+		return in != null && in.contains(pos.getX(), in.y0, pos.getZ());
+	}
+
+	@Override
+	public Holder<net.minecraft.world.level.biome.Biome> getBiome(BlockPos pos) {
+		LobbyWorld in = world;
+		String id = in == null ? null : in.biome(pos.getX(), pos.getZ());
+		var parsed = id == null ? null : net.minecraft.resources.Identifier.tryParse(id);
+		if (parsed != null) {
+			var found = registryAccess().lookupOrThrow(Registries.BIOME).get(net.minecraft.resources.ResourceKey.create(Registries.BIOME, parsed));
+			if (found.isPresent()) {
+				return found.get();
+			}
+		}
+		return super.getBiome(pos);
+	}
+
+	// ---------------------------------------------------------------- Particle Rain
+
+	/**
+	 * Particle Rain (when installed) makes its weather here as it does in a world: its spawner is run on this world,
+	 * with the game's world, particle engine and camera entity standing in for this one's while it runs (it asks the
+	 * game for them). Off for good after its first failure (another version of it).
+	 */
+	private static boolean modWeatherFailed;
+	private static boolean modWeather;
+	/** Nobody: what the game's camera follows while Particle Rain runs here (it asks how fast it moves). */
+	private net.minecraft.world.entity.@Nullable Entity watcher;
+	/** While Particle Rain runs here: who the game's camera follows then (see LobbyMinecraftMixin). */
+	private static net.minecraft.world.entity.@Nullable Entity camera;
+
+	/** Whether Particle Rain makes the weather here (then the scene draws none of its own). */
+	static boolean modWeather() {
+		return modWeather;
+	}
+
+	public static net.minecraft.world.entity.@Nullable Entity cameraStandIn() {
+		return camera;
+	}
+
+	private static final boolean PARTICLE_RAIN = dev.orbit.cosmetic.client.platform.OrbitPlatform.isModLoaded("particlerain");
+
+	/** Runs something with the game's world, particle engine and camera entity standing in for this world's. */
+	private void asTheGame(Runnable run) {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.level != null) {
+			return;
+		}
+		if (watcher == null) {
+			//? if >=26.2 {
+			watcher = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityTypes.MARKER, this);
+			//?} else
+			/*watcher = new net.minecraft.world.entity.Marker(net.minecraft.world.entity.EntityType.MARKER, this);*/
+		}
+		LobbyWorld in = world;
+		if (in != null) {
+			watcher.setPos(in.feetX, in.feetY + 1.6, in.feetZ);
+		}
+		ParticleEngine before = minecraft.particleEngine;
+		var game = (dev.orbit.cosmetic.client.mixin.MinecraftParticlesAccessor) minecraft;
+		try {
+			minecraft.level = this;
+			game.orbit$setParticleEngine(engine);
+			camera = watcher;
+			run.run();
+		} finally {
+			minecraft.level = null;
+			game.orbit$setParticleEngine(before);
+			camera = null;
+		}
+	}
+
+	private void tickModWeather() {
+		LobbyWorld in = world;
+		if (!PARTICLE_RAIN || modWeatherFailed || in == null) {
+			modWeather = false;
+			return;
+		}
+		try {
+			Class<?> spawner = Class.forName("pigcart.particlerain.ParticleSpawner");
+			Class<?> wind = Class.forName("pigcart.particlerain.WindManager");
+			var tick = spawner.getMethod("tick", ClientLevel.class, net.minecraft.world.phys.Vec3.class);
+			var windTick = wind.getMethod("tick", ClientLevel.class);
+			net.minecraft.world.phys.Vec3 eyes = new net.minecraft.world.phys.Vec3(in.feetX, in.feetY + 1.6, in.feetZ);
+			RuntimeException[] failed = new RuntimeException[1];
+			asTheGame(() -> {
+				try {
+					tick.invoke(null, this, eyes);
+					windTick.invoke(null, this);
+				} catch (ReflectiveOperationException e) {
+					failed[0] = new IllegalStateException(e);
+				}
+			});
+			if (failed[0] != null) {
+				throw failed[0];
+			}
+			modWeather = true;
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			modWeatherFailed = true;
+			modWeather = false;
+			log("Particle Rain's weather is not shown", e);
+		}
 	}
 
 	// ---------------------------------------------------------------- particles
@@ -167,8 +290,8 @@ final class LobbyStage extends ClientLevel {
 					}
 				}
 			}
-			// Raindrops splash on what they fall on.
-			for (int i = 0; i < Math.round(in.rain * in.rain * 24); i++) {
+			// Raindrops splash on what they fall on (Particle Rain makes its own).
+			for (int i = 0; i < (modWeather ? 0 : Math.round(in.rain * in.rain * 24)); i++) {
 				int x = (int) Math.floor(in.feetX) + blockRandom.nextInt(SPLASH * 2 + 1) - SPLASH;
 				int z = (int) Math.floor(in.feetZ) + blockRandom.nextInt(SPLASH * 2 + 1) - SPLASH;
 				int landing = in.falls(x, z) == 1 ? in.landing(x, z) : Integer.MIN_VALUE;
@@ -189,7 +312,15 @@ final class LobbyStage extends ClientLevel {
 				}
 			}
 		}
-		engine.tick();
+		// The game's time goes on here too (weather mods spawn once a tick of it).
+		getLevelData().setGameTime(getGameTime() + 1);
+		tickModWeather();
+		if (modWeather) {
+			// Its particles make more of their own as they move, through the game's engine.
+			asTheGame(engine::tick);
+		} else {
+			engine.tick();
+		}
 	}
 
 	/** What a block entity does by itself (a campfire smokes, an enchanting table's book turns). */
@@ -208,14 +339,23 @@ final class LobbyStage extends ClientLevel {
 		// The groups keep their states: emptied first, or the last frames' particles stay in them.
 		particleState.reset();
 		//? if >=26.3 {
-		engine.extract(particleState, EVERYTHING, camera, partialTick);
+		if (modWeather) {
+			// Its particles ask the game's camera how it moves as they are drawn.
+			asTheGame(() -> engine.extract(particleState, EVERYTHING, camera, partialTick));
+		} else {
+			engine.extract(particleState, EVERYTHING, camera, partialTick);
+		}
 		//?} else {
 		/*// Before 26.3 the game draws its particles apart from the picture they are in: drawn as shapes of it here.
 		LobbyParticles quads = new LobbyParticles();
 		for (var group : ((ParticleEngineAccessor) engine).orbit$particles().values()) {
 			for (Object particle : ((dev.orbit.cosmetic.client.mixin.ParticleGroupAccessor) group).orbit$all()) {
 				if (particle instanceof net.minecraft.client.particle.SingleQuadParticle quad) {
-					quad.extract(quads, camera, partialTick);
+					if (modWeather) {
+						asTheGame(() -> quad.extract(quads, camera, partialTick));
+					} else {
+						quad.extract(quads, camera, partialTick);
+					}
 				}
 			}
 		}

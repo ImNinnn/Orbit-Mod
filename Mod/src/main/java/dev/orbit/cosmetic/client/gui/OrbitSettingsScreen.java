@@ -366,6 +366,7 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 				rows.add(new Toggle("chat_bubbles", () -> config.chatBubbles, v -> config.chatBubbles = v));
 				rows.add(new Toggle("waypoints_in_world", () -> config.waypointsInWorld, v -> config.waypointsInWorld = v));
 				rows.add(new Toggle("menu_player", () -> config.menuPlayer, v -> config.menuPlayer = v));
+				rows.add(new Toggle("custom_panorama", () -> config.customPanorama, v -> config.customPanorama = v));
 				rows.add(new Toggle("grid_background", () -> config.gridBackground, v -> config.gridBackground = v));
 				if (dev.orbit.cosmetic.client.lobby.Lobby.available()) {
 					rows.add(new Choice<>("lobby", ClientConfig.LobbyMode.values(), () -> config.lobby, v -> config.lobby = v));

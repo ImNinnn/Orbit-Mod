@@ -74,7 +74,10 @@ public final class HudComponent {
 		ENTITIES(true, "all", "players"),
 		BATTERY(false),
 		/** Not placed: the game's chat in Orbit's look (see ChatStyle). */
-		CHAT_STYLE(true);
+		CHAT_STYLE(true),
+		/** Not placed: the game's scoreboard and status effects in Orbit's look (see VanillaHud). */
+		SCOREBOARD(true),
+		EFFECTS(true, "bar", "timer");
 
 		/** Needs a world (shown only in one). */
 		final boolean world;
@@ -270,7 +273,7 @@ public final class HudComponent {
 		return is(variantId);
 	}
 
-	private boolean is(String variantId) {
+	boolean is(String variantId) {
 		return variantId().equals(variantId);
 	}
 
@@ -285,7 +288,12 @@ public final class HudComponent {
 
 	/** Held to its place in the game's own HUD: not moved and not scaled. */
 	public boolean isAttached() {
-		return isItemCountHotbar() || type == Type.CHAT_STYLE;
+		return isItemCountHotbar() || isRestyle();
+	}
+
+	/** Not placed: one of the game's own HUD parts (the chat, scoreboard, effects) drawn in Orbit's look where it is. */
+	public boolean isRestyle() {
+		return type == Type.CHAT_STYLE || type == Type.SCOREBOARD || type == Type.EFFECTS;
 	}
 
 	public boolean isArmorHotbar() {
@@ -368,6 +376,7 @@ public final class HudComponent {
 			case ENTITIES -> 120;
 			case BATTERY -> Math.max(40, font.width(batteryText()) + 30);
 			case CHAT_STYLE -> sample ? 120 : chatBounds()[2];
+			case SCOREBOARD, EFFECTS -> sample ? VanillaHud.sampleSize(this)[0] : restyleBounds()[2];
 		};
 	}
 
@@ -400,6 +409,7 @@ public final class HudComponent {
 			case ENTITIES -> Math.max(1, nearEntities().size()) * 17 + 3;
 			case BATTERY -> 14;
 			case CHAT_STYLE -> sample ? 60 : chatBounds()[3];
+			case SCOREBOARD, EFFECTS -> sample ? VanillaHud.sampleSize(this)[1] : restyleBounds()[3];
 		};
 	}
 
@@ -455,7 +465,7 @@ public final class HudComponent {
 
 	/** Puts its top left corner at this place on a screen of this size (undocking it). */
 	public void place(int x, int y, int screenWidth, int screenHeight) {
-		if (type == Type.CHAT_STYLE) {
+		if (isRestyle()) {
 			return;
 		}
 		legacyX = -1;
@@ -513,7 +523,7 @@ public final class HudComponent {
 			case ENTITIES -> !nearEntities().isEmpty();
 			case BATTERY -> Battery.state().percent() >= 0 && Battery.state().percent() <= batteryMost;
 			// The chat itself is drawn in its place.
-			case CHAT_STYLE -> false;
+			case CHAT_STYLE, SCOREBOARD, EFFECTS -> false;
 			case DISCORD -> dev.orbit.cosmetic.client.DiscordVoice.inCall() && !discordMembers().isEmpty();
 			case CHAT -> chat != null && dev.orbit.cosmetic.client.social.FloatingChats.shows(chat);
 			case ARMOR -> !(hideEmpty || hideEmptySlots) || !armorSlots().isEmpty() && armorSlots().stream().anyMatch(slot -> {
@@ -719,6 +729,16 @@ public final class HudComponent {
 					dev.orbit.cosmetic.client.chat.ChatStyle.drawSample(graphics, font, this, w, h);
 				}
 			}
+			case SCOREBOARD, EFFECTS -> {
+				// In a world the game's own are there, in this look; an example where there are none.
+				if (sample || Minecraft.getInstance().level == null || !VanillaHud.drawn(type)) {
+					if (type == Type.SCOREBOARD) {
+						VanillaHud.drawScoreboardSample(graphics, this, 0, 0);
+					} else {
+						VanillaHud.drawEffectsSample(graphics, this, 0, 0);
+					}
+				}
+			}
 			case MEDIA -> drawMedia(graphics, font, screenX, screenY, scale);
 			case RECORDING -> {
 				drawFrame(graphics, 0, 0, w, h, 1);
@@ -799,6 +819,12 @@ public final class HudComponent {
 	}
 
 	// ---------------------------------------------------------------- notes, locations, entities, battery
+
+	/** Where the game's scoreboard or effects are, in this look. */
+	private int[] restyleBounds() {
+		var window = Minecraft.getInstance().getWindow();
+		return VanillaHud.bounds(this, window.getGuiScaledWidth(), window.getGuiScaledHeight());
+	}
 
 	private static int[] chatBounds() {
 		var window = Minecraft.getInstance().getWindow();

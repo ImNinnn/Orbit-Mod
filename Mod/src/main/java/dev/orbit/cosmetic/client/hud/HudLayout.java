@@ -285,6 +285,10 @@ public final class HudLayout {
 			int[] chat = dev.orbit.cosmetic.client.chat.ChatStyle.bounds(screenWidth, screenHeight);
 			return new int[] {chat[0], chat[1]};
 		}
+		if (component.type == HudComponent.Type.SCOREBOARD || component.type == HudComponent.Type.EFFECTS) {
+			int[] at = VanillaHud.bounds(component, screenWidth, screenHeight);
+			return new int[] {at[0], at[1]};
+		}
 		if (component.isItemCountHotbar()) {
 			// On the game's hotbar.
 			return new int[] {screenWidth / 2 - 91, screenHeight - 22};
@@ -321,7 +325,11 @@ public final class HudLayout {
 		}
 		// What is in the way: {left, top, right, bottom}.
 		List<int[]> taken = new ArrayList<>();
-		if ((wanted & HudComponent.AVOID_EFFECTS) != 0) {
+		int[] styled = VanillaHud.effects() == null || !VanillaHud.drawn(HudComponent.Type.EFFECTS) ? null : VanillaHud.bounds(VanillaHud.effects(), screenWidth, screenHeight);
+		if ((wanted & HudComponent.AVOID_EFFECTS) != 0 && styled != null) {
+			// In Orbit's look (see VanillaHud): where they were drawn.
+			taken.add(new int[] {styled[0], styled[1], styled[0] + styled[2], styled[1] + styled[3] + 1, HudComponent.AVOID_EFFECTS});
+		} else if ((wanted & HudComponent.AVOID_EFFECTS) != 0) {
 			// Minecraft's effect icons: good ones in a row along the top right, bad ones in a row under it.
 			int good = 0;
 			int bad = 0;

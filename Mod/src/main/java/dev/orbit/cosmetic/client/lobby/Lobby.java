@@ -51,8 +51,28 @@ public final class Lobby {
 	/** Switches between Minecraft's main menu and the lobby (the lobby in parties, or always when not in one). */
 	public static void switchMenu() {
 		OrbitClient orbit = OrbitClient.get();
+		switchedAt = System.currentTimeMillis();
+		toLobby = !on();
 		orbit.config().lobby = on() ? ClientConfig.LobbyMode.NEVER : orbit.social().party() != null ? ClientConfig.LobbyMode.PARTY : ClientConfig.LobbyMode.ALWAYS;
 		orbit.config().save();
+	}
+
+	/** How long the backgrounds take to change places when the menus switch. */
+	private static final long SWITCH_MS = 700;
+	private static long switchedAt;
+	private static boolean toLobby;
+
+	/**
+	 * While the menus switch, how much of the screen the lobby covers (0 to 1): it grows out of the middle of
+	 * Minecraft's panorama, or shrinks back into it. -1 when they are not switching.
+	 */
+	public static float switching() {
+		float t = (System.currentTimeMillis() - switchedAt) / (float) SWITCH_MS;
+		if (t >= 1 || t < 0 || !(Compat.screen() instanceof TitleScreen)) {
+			return -1;
+		}
+		float eased = t < 0.5F ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2;
+		return toLobby ? eased : 1 - eased;
 	}
 
 	/** Whether a player is one of those standing in the lobby. */
@@ -63,15 +83,17 @@ public final class Lobby {
 		/*return false;*/
 	}
 
-	/** The player is about to leave a world: what is around them is kept for the lobby. */
+	/** The player is about to leave a world: what is around them is kept for the lobby, and the panorama taken there. */
 	public static void leaving() {
 		//? if >=26.1
 		LobbyScene.leaving();
+		dev.orbit.cosmetic.client.gui.MenuPanorama.capture();
 	}
 
 	private static java.util.@org.jspecify.annotations.Nullable UUID viewing;
 
 	public static void tick() {
+		dev.orbit.cosmetic.client.gui.MenuPanorama.tick();
 		//? if >=26.1 {
 		LobbyScene.tick();
 		// The party's messages show in the lobby: they are seen there, and need no popups.
@@ -138,5 +160,13 @@ public final class Lobby {
 			graphics.fillGradient(0, height * 7 / 10, width, height, 0x00000000, 0x80000000);
 		}
 		//?}
+	}
+
+	/** Who the game's camera follows while a weather mod runs in the lobby (see LobbyStage), or null. */
+	public static net.minecraft.world.entity.@org.jspecify.annotations.Nullable Entity cameraStandIn() {
+		//? if >=26.1 {
+		return LobbyStage.cameraStandIn();
+		//?} else
+		/*return null;*/
 	}
 }

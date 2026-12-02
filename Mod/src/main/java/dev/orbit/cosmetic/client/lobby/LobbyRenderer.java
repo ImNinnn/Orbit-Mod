@@ -140,10 +140,11 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 		if (mesh != null) {
 			layer(mesh, LobbyMesh.TRANSLUCENT, RenderTypes.translucentMovingBlock(), poseStack, collector);
 			double time = dev.orbit.cosmetic.client.OrbitClient.get().menuTime();
-			if (mesh.columns(LobbyMesh.RAIN) > 0) {
+			// (A weather mod's own, as particles, replaces it.)
+			if (mesh.columns(LobbyMesh.RAIN) > 0 && !LobbyStage.modWeather()) {
 				collector.submitCustomGeometry(poseStack, weather(RAIN), (pose, out) -> mesh.writeWeather(LobbyMesh.RAIN, time, pose, out));
 			}
-			if (mesh.columns(LobbyMesh.SNOW) > 0) {
+			if (mesh.columns(LobbyMesh.SNOW) > 0 && !LobbyStage.modWeather()) {
 				collector.submitCustomGeometry(poseStack, weather(SNOW), (pose, out) -> mesh.writeWeather(LobbyMesh.SNOW, time, pose, out));
 			}
 		}

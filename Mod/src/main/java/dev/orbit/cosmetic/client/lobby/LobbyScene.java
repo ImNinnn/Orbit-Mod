@@ -644,6 +644,20 @@ final class LobbyScene {
 		return height * 0.085F;
 	}
 
+	/** The stage's particles to draw; none for good after one could not be drawn (a mod's that needs a real world). */
+	private static net.minecraft.client.renderer.state.level.@Nullable ParticlesRenderState particles(StageCamera camera, float partialTick) {
+		if (stage == null || particlesFailed) {
+			return null;
+		}
+		try {
+			return stage.particles(camera, partialTick);
+		} catch (RuntimeException e) {
+			particlesFailed = true;
+			LobbyStage.log("there are no particles", e);
+			return null;
+		}
+	}
+
 	private static float down(int height) {
 		return height * 0.1F;
 	}
@@ -680,7 +694,7 @@ final class LobbyScene {
 		camera.face(facing(rotation));
 		((GuiGraphicsExtractorAccessor) graphics.raw()).orbit$guiRenderState().addPicturesInPictureState(
 			new LobbyBatch(0, 0, width, height, drawn, List.copyOf(players), blockEntities(partialTick),
-				stage == null || particlesFailed ? null : stage.particles(camera, partialTick), standing.stream().map(member -> member.wearer.particles()).filter(java.util.Objects::nonNull).toList(),
+				particles(camera, partialTick), standing.stream().map(member -> member.wearer.particles()).filter(java.util.Objects::nonNull).toList(),
 				camera.position().x, camera.position().y, camera.position().z, size(height), new Quaternionf(rotation), down(height)));
 	}
 }

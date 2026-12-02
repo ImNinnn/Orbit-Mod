@@ -123,6 +123,9 @@ public final class ClientConfig {
 
 	public LobbyMode lobby = LobbyMode.PARTY;
 
+	/** Minecraft's main menu shows a panorama taken where the player last left a world (instead of its own). */
+	public boolean customPanorama = true;
+
 	/** The title of the main menu (either menu). */
 	public enum TitleStyle {
 		MINECRAFT,
