@@ -190,6 +190,10 @@ final class LobbyStage extends ClientLevel {
 	 * game for them). Off for good after its first failure (another version of it).
 	 */
 	private static boolean modWeatherFailed;
+	/** Errors so far: one may come from a moment the mod was not ready, so it is tried again (a while later) a few times. */
+	private static int modWeatherErrors;
+	private static long modWeatherRetryAt;
+	private static final int MOD_WEATHER_TRIES = 3;
 	private static boolean modWeather;
 	/** Nobody: what the game's camera follows while Particle Rain runs here (it asks how fast it moves). */
 	private net.minecraft.world.entity.@Nullable Entity watcher;
@@ -245,9 +249,42 @@ final class LobbyStage extends ClientLevel {
 		}
 	}
 
+	/**
+	 * Whether Particle Rain can run: the game has finished loading (the mod reads its weather while resources load,
+	 * which takes a while with many mods) and no earlier error asks to wait.
+	 */
+	private static boolean modWeatherReady() {
+		//? if >=26.2 {
+		boolean loading = Minecraft.getInstance().gui.overlay() != null;
+		//?} else
+		/*boolean loading = Minecraft.getInstance().getOverlay() != null;*/
+		if (loading || System.currentTimeMillis() < modWeatherRetryAt) {
+			return false;
+		}
+		try {
+			var particles = Class.forName("pigcart.particlerain.ParticleLoader").getField("particles");
+			return particles.get(null) != null;
+		} catch (ReflectiveOperationException | LinkageError e) {
+			// Another version of the mod: tried as it is.
+			return true;
+		}
+	}
+
+	private void modWeatherError(Throwable e) {
+		modWeather = false;
+		modWeatherErrors++;
+		if (modWeatherErrors >= MOD_WEATHER_TRIES) {
+			modWeatherFailed = true;
+			log("Particle Rain's weather is not shown", e);
+		} else {
+			modWeatherRetryAt = System.currentTimeMillis() + 10_000;
+			OrbitClient.LOGGER.info("Lobby: Particle Rain's weather failed, tried again in 10 seconds ({})", e.toString());
+		}
+	}
+
 	private void tickModWeather() {
 		LobbyWorld in = world;
-		if (!PARTICLE_RAIN || modWeatherFailed || in == null) {
+		if (!PARTICLE_RAIN || modWeatherFailed || in == null || !modWeatherReady()) {
 			modWeather = false;
 			return;
 		}
@@ -271,9 +308,7 @@ final class LobbyStage extends ClientLevel {
 			}
 			modWeather = true;
 		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-			modWeatherFailed = true;
-			modWeather = false;
-			log("Particle Rain's weather is not shown", e);
+			modWeatherError(e);
 		}
 	}
 
@@ -308,9 +343,7 @@ final class LobbyStage extends ClientLevel {
 				throw failed[0];
 			}
 		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-			modWeatherFailed = true;
-			modWeather = false;
-			log("Particle Rain's weather is not shown", e);
+			modWeatherError(e);
 		} finally {
 			modBlocks.clear();
 			modStates.clear();
@@ -355,8 +388,10 @@ final class LobbyStage extends ClientLevel {
 					}
 				}
 			}
-			// Raindrops splash on what they fall on (Particle Rain makes its own).
-			for (int i = 0; i < (modWeather ? 0 : Math.round(in.rain * in.rain * 24)); i++) {
+			// Raindrops splash on what they fall on. Particle Rain makes its own (and changes the game's splashes, which
+			// fail before it is ready): none from here while it is installed and works.
+			boolean splashes = !PARTICLE_RAIN || modWeatherFailed;
+			for (int i = 0; i < (splashes ? Math.round(in.rain * in.rain * 24) : 0); i++) {
 				int x = (int) Math.floor(in.feetX) + blockRandom.nextInt(SPLASH * 2 + 1) - SPLASH;
 				int z = (int) Math.floor(in.feetZ) + blockRandom.nextInt(SPLASH * 2 + 1) - SPLASH;
 				int landing = in.falls(x, z) == 1 ? in.landing(x, z) : Integer.MIN_VALUE;
