@@ -79,7 +79,8 @@ Screens opened from it show the scene too. A button beside the settings (beside 
 switches menus, the buttons sliding to their places, as they do when a party begins, and the lobby growing out of
 the panorama (or shrinking back into it). Nothing to stand on: players swim
 in the air. The title (Minecraft's or Orbit's) is a setting of its own, for either menu. The rain and snow are drawn larger than in the game so
-they show from above; with Particle Rain installed, its weather falls in the lobby instead.
+they show from above; with Particle Rain installed, its weather is in the lobby instead (its rain
+and snow, sandstorms in deserts, fog, ripples on water).
 
 **Panorama from your last world** (in the settings, on at first; every version): Minecraft's main menu shows a panorama
 taken where you last left a world, from your eyes, instead of its own. Orbit takes the six pictures (1024x1024) to

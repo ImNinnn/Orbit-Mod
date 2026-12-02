@@ -61,6 +61,8 @@ import java.util.concurrent.CompletableFuture;
  */
 final class LobbyStage extends ClientLevel {
 	private static @Nullable CompletableFuture<RegistryAccess.Frozen> registries;
+	/** The tags of the game's own registries (blocks, items...), read with them (see create). */
+	private static @Nullable List<net.minecraft.core.Registry.PendingTags<?>> builtInTags;
 	/** The last server's: kept, so nothing has to be read from the packs. */
 	private static RegistryAccess.@Nullable Frozen lastRegistries;
 
@@ -92,6 +94,14 @@ final class LobbyStage extends ClientLevel {
 				return null;
 			}
 			access = registries.join();
+			// Before any world was joined, blocks have no tags yet, and weather mods ask for them (sand for
+			// sandstorms): given the ones a world would give them (a world joined later gives its own).
+			List<net.minecraft.core.Registry.PendingTags<?>> tags = builtInTags;
+			builtInTags = null;
+			if (tags != null && Minecraft.getInstance().level == null
+				&& !net.minecraft.world.level.block.Blocks.SAND.builtInRegistryHolder().is(net.minecraft.tags.BlockTags.SAND)) {
+				tags.forEach(net.minecraft.core.Registry.PendingTags::apply);
+			}
 		}
 		Minecraft minecraft = Minecraft.getInstance();
 		CommonListenerCookie cookie = new CommonListenerCookie(new LevelLoadTracker(), minecraft.getGameProfile(), telemetry(minecraft),
@@ -109,12 +119,15 @@ final class LobbyStage extends ClientLevel {
 
 	/** The registries a world has (dimensions, biomes...), read from the game's and the mods' data as a new world would. */
 	private static CompletableFuture<RegistryAccess.Frozen> load() {
-		PackRepository packs = new PackRepository(new ServerPacksSource(Minecraft.getInstance().directoryValidator()));
+		// As a world's: with a datapack folder (none here), so the mod loader adds the mods' data (their tags) too.
+		java.nio.file.Path folder = dev.orbit.cosmetic.client.OrbitClient.get().paths().lobbyWorld().resolveSibling("datapacks");
+		PackRepository packs = ServerPacksSource.createPackRepository(folder, Minecraft.getInstance().directoryValidator());
 		return CompletableFuture.supplyAsync(() -> {
 			var resources = new WorldLoader.PackConfig(packs, WorldDataConfiguration.DEFAULT, false, true).createResourceManager().getSecond();
 			try (resources) {
 				LayeredRegistryAccess<RegistryLayer> layers = RegistryLayer.createRegistryAccess();
 				var tags = TagLoader.loadTagsForExistingRegistries(resources, layers.getLayer(RegistryLayer.STATIC));
+				builtInTags = tags;
 				//? if >=26.3 {
 				RegistryLayer layer = RegistryLayer.WORLD;
 				var wanted = RegistryDataLoader.WORLD_REGISTRIES;
@@ -194,7 +207,7 @@ final class LobbyStage extends ClientLevel {
 
 	private static final boolean PARTICLE_RAIN = dev.orbit.cosmetic.client.platform.OrbitPlatform.isModLoaded("particlerain");
 
-	/** Runs something with the game's world, particle engine and camera entity standing in for this world's. */
+	/** Runs something with the game's world, particle engine, camera entity and camera standing in for this world's. */
 	private void asTheGame(Runnable run) {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft.level != null) {
@@ -212,15 +225,23 @@ final class LobbyStage extends ClientLevel {
 		}
 		ParticleEngine before = minecraft.particleEngine;
 		var game = (dev.orbit.cosmetic.client.mixin.MinecraftParticlesAccessor) minecraft;
+		// The game's camera too: Particle Rain's particles go away when they are far from it.
+		//? if >=26.2 {
+		var view = (dev.orbit.cosmetic.client.mixin.CameraPositionAccessor) minecraft.gameRenderer.mainCamera();
+		//?} else
+		/*var view = (dev.orbit.cosmetic.client.mixin.CameraPositionAccessor) minecraft.gameRenderer.getMainCamera();*/
+		net.minecraft.world.phys.Vec3 viewBefore = view.orbit$position();
 		try {
 			minecraft.level = this;
 			game.orbit$setParticleEngine(engine);
 			camera = watcher;
+			view.orbit$setPosition(watcher.position());
 			run.run();
 		} finally {
 			minecraft.level = null;
 			game.orbit$setParticleEngine(before);
 			camera = null;
+			view.orbit$setPosition(viewBefore);
 		}
 	}
 
@@ -256,6 +277,46 @@ final class LobbyStage extends ClientLevel {
 		}
 	}
 
+	/** The blocks given a tick of particles this tick, for Particle Rain (dust along sand, ripples on water...). */
+	private final List<BlockPos.MutableBlockPos> modBlocks = new java.util.ArrayList<>();
+	private final List<BlockState> modStates = new java.util.ArrayList<>();
+	private java.lang.reflect.@Nullable Method blockFx;
+
+	/** Particle Rain's particles of blocks, as the game's world gives it the blocks it ticks. */
+	private void tickModBlocks() {
+		if (modBlocks.isEmpty() || !modWeather) {
+			modBlocks.clear();
+			modStates.clear();
+			return;
+		}
+		try {
+			if (blockFx == null) {
+				blockFx = Class.forName("pigcart.particlerain.ParticleSpawner").getMethod("tickBlockFX", BlockPos.MutableBlockPos.class, BlockState.class, RandomSource.class);
+			}
+			java.lang.reflect.Method fx = blockFx;
+			RuntimeException[] failed = new RuntimeException[1];
+			asTheGame(() -> {
+				try {
+					for (int i = 0; i < modBlocks.size(); i++) {
+						fx.invoke(null, modBlocks.get(i), modStates.get(i), blockRandom);
+					}
+				} catch (ReflectiveOperationException e) {
+					failed[0] = new IllegalStateException(e);
+				}
+			});
+			if (failed[0] != null) {
+				throw failed[0];
+			}
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			modWeatherFailed = true;
+			modWeather = false;
+			log("Particle Rain's weather is not shown", e);
+		} finally {
+			modBlocks.clear();
+			modStates.clear();
+		}
+	}
+
 	// ---------------------------------------------------------------- particles
 
 	/** The particles here: the game's own engine, with the game's particle types, apart from the one of worlds. */
@@ -281,6 +342,10 @@ final class LobbyStage extends ClientLevel {
 					state.getBlock().animateTick(state, this, pos, blockRandom);
 				} catch (RuntimeException e) {
 					OrbitClient.LOGGER.debug("Lobby: {} gives off no particles", state, e);
+				}
+				if (modWeather) {
+					modBlocks.add(new BlockPos.MutableBlockPos(pos.getX(), pos.getY(), pos.getZ()));
+					modStates.add(state);
 				}
 				if (!state.isCollisionShapeFullBlock(this, pos)) {
 					for (var particle : in.particles) {
@@ -315,6 +380,7 @@ final class LobbyStage extends ClientLevel {
 		// The game's time goes on here too (weather mods spawn once a tick of it).
 		getLevelData().setGameTime(getGameTime() + 1);
 		tickModWeather();
+		tickModBlocks();
 		if (modWeather) {
 			// Its particles make more of their own as they move, through the game's engine.
 			asTheGame(engine::tick);
