@@ -13,6 +13,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.attribute.AmbientParticle;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ColorResolver;
@@ -50,7 +53,7 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	/** Blocks kept under and over the feet. */
 	static final int DOWN = 24;
 	static final int HEIGHT = 48;
-	private static final int FORMAT = 1;
+	private static final int FORMAT = 2;
 	private static final int MOST_BLOCK_ENTITIES = 512;
 	private static final int MOST_STATES = 1 << 14;
 	private static final BlockState AIR = Blocks.AIR.defaultBlockState();
@@ -73,6 +76,10 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	final int skyDarken;
 	final boolean nether;
 	final boolean hasSky;
+	/** How light the dimension is where nothing lights it (the Nether's 0.1, the End's 0.25). */
+	float ambient;
+	/** What floats in the air of the biome (ash, spores). */
+	List<AmbientParticle> particles = List.of();
 	final List<Stored> blockEntities = new ArrayList<>();
 	private final BlockState[] states = new BlockState[SIZE * SIZE * HEIGHT];
 	private final byte[] light = new byte[SIZE * SIZE * HEIGHT];
@@ -101,6 +108,8 @@ public final class LobbyWorld implements BlockAndTintGetter {
 		BlockPos feet = player.blockPosition();
 		LobbyWorld world = new LobbyWorld(feet.getX() - SIZE / 2, feet.getY() - DOWN, feet.getZ() - SIZE / 2, player.getX(), player.getY(), player.getZ(), level.getSkyDarken(),
 			level.cardinalLighting().equals(CardinalLighting.NETHER), level.dimensionType().hasSkyLight());
+		world.ambient = level.dimensionType().ambientLight();
+		world.particles = List.copyOf(level.environmentAttributes().getValue(EnvironmentAttributes.AMBIENT_PARTICLES, feet));
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int y = 0; y < HEIGHT; y++) {
 			for (int z = 0; z < SIZE; z++) {
@@ -175,6 +184,10 @@ public final class LobbyWorld implements BlockAndTintGetter {
 				out.writeLong(stored.pos().asLong());
 				NbtIo.write(stored.data(), out);
 			}
+			out.writeFloat(ambient);
+			CompoundTag air = new CompoundTag();
+			AmbientParticle.CODEC.listOf().encodeStart(NbtOps.INSTANCE, particles).result().ifPresent(tag -> air.put("particles", tag));
+			NbtIo.write(air, out);
 		}
 		Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
 	}
@@ -185,7 +198,8 @@ public final class LobbyWorld implements BlockAndTintGetter {
 			return null;
 		}
 		try (DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(file))))) {
-			if (in.readInt() != FORMAT) {
+			int format = in.readInt();
+			if (format < 1 || format > FORMAT) {
 				return null;
 			}
 			LobbyWorld world = new LobbyWorld(in.readInt(), in.readInt(), in.readInt(), in.readDouble(), in.readDouble(), in.readDouble(), in.readInt(), in.readBoolean(), in.readBoolean());
@@ -217,6 +231,13 @@ public final class LobbyWorld implements BlockAndTintGetter {
 				BlockPos pos = BlockPos.of(in.readLong());
 				world.blockEntities.add(new Stored(pos, NbtIo.read(in, NbtAccounter.create(1 << 20))));
 			}
+			if (format >= 2) {
+				world.ambient = in.readFloat();
+				CompoundTag air = NbtIo.read(in, NbtAccounter.create(1 << 20));
+				if (air.get("particles") != null) {
+					world.particles = AmbientParticle.CODEC.listOf().parse(NbtOps.INSTANCE, air.get("particles")).result().orElse(List.of());
+				}
+			}
 			return world;
 		} catch (RuntimeException e) {
 			throw new IOException(e);
@@ -224,6 +245,11 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	}
 
 	// ---------------------------------------------------------------- as a level
+
+	/** The least light anything has: dimensions without a sky would be black without their own. */
+	float least() {
+		return hasSky ? Math.max(0.14F, Math.min(0.5F, ambient * 1.6F)) : 0.46F;
+	}
 
 	boolean contains(int x, int y, int z) {
 		return x >= x0 && x < x0 + SIZE && y >= y0 && y < y0 + HEIGHT && z >= z0 && z < z0 + SIZE;

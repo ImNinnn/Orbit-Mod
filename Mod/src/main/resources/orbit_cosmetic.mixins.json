@@ -48,6 +48,8 @@
 		"ModelPartAccessor",
 		"ModelPartCubeAccessor",
 		"NativeImageAccessor",
+		"ParticleEngineAccessor",
+		"ParticleGroupAccessor",
 		"PlayerInfoMixin",
 		"PlayerModelMixin",
 		"ScreenshotMixin",

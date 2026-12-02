@@ -86,6 +86,10 @@ final class LobbyScene {
 		void at(double x, double y, double z) {
 			setPosition(new Vec3(x, y, z));
 		}
+
+		void face(Quaternionf orientation) {
+			rotation().set(orientation);
+		}
 	}
 
 	private static final java.util.Random RANDOM = new java.util.Random();
@@ -100,6 +104,7 @@ final class LobbyScene {
 	private static @Nullable LobbyStage stage;
 	private static boolean stageFailed;
 	private static boolean modelsFailed;
+	private static boolean particlesFailed;
 	private static @Nullable List<BlockEntity> blockEntities;
 	private static float shiftX;
 	private static float shiftY;
@@ -147,6 +152,11 @@ final class LobbyScene {
 
 	private static Quaternionf rotation(float yaw, float pitch) {
 		return new Quaternionf().rotateZ((float) Math.PI).rotateX((float) Math.toRadians(-pitch)).rotateY((float) Math.toRadians(yaw));
+	}
+
+	/** What faces the camera: as the game keeps a camera's turn. */
+	static Quaternionf facing(Quaternionf scene) {
+		return scene.conjugate(new Quaternionf()).rotateX((float) Math.PI);
 	}
 
 	/** From the scene towards the camera. */
@@ -235,6 +245,16 @@ final class LobbyScene {
 				member.actor.pass();
 			}
 		});
+		if (stage != null && Compat.screen() != null) {
+			try {
+				stage.tickParticles(blockEntities == null ? List.of() : blockEntities);
+			} catch (Throwable e) {
+				if (!particlesFailed) {
+					particlesFailed = true;
+					LobbyStage.log("there are no particles", e);
+				}
+			}
+		}
 		Member me = MEMBERS.get(Minecraft.getInstance().getUser().getProfileId());
 		move(me);
 		long now = System.currentTimeMillis();
@@ -436,7 +456,7 @@ final class LobbyScene {
 				double bx = in == null ? 0 : in.feetX;
 				double by = in == null ? 0 : in.feetY;
 				double bz = in == null ? 0 : in.feetZ;
-				member.actor.stand(bx + member.x, by + member.y, bz + member.z, yaw, head, member.headPitch);
+				member.actor.stand(bx + member.x, by + member.y + member.air, bz + member.z, yaw, head, member.headPitch);
 				member.actor.act(member.sneaking, member.jump > 0);
 				StageCamera camera = new StageCamera();
 				camera.at(bx + member.x + 3, by + member.y + 3, bz + member.z + 3);
@@ -635,8 +655,14 @@ final class LobbyScene {
 			member.air = member.jumpBefore + (member.jump - member.jumpBefore) * partialTick;
 			players.add(new LobbyBatch.Standing(state(member, yaw, partialTick), member.x, member.y + member.air, member.z));
 		}
+		LobbyWorld in = world;
+		StageCamera camera = new StageCamera();
+		camera.at(in == null ? 0 : in.feetX, in == null ? 0 : in.feetY, in == null ? 0 : in.feetZ);
+		camera.face(facing(rotation));
 		((GuiGraphicsExtractorAccessor) graphics.raw()).orbit$guiRenderState().addPicturesInPictureState(
-			new LobbyBatch(0, 0, width, height, mesh(standing.size()), List.copyOf(players), blockEntities(partialTick), size(height), new Quaternionf(rotation), down(height)));
+			new LobbyBatch(0, 0, width, height, mesh(standing.size()), List.copyOf(players), blockEntities(partialTick),
+				stage == null || particlesFailed ? null : stage.particles(camera, partialTick), standing.stream().map(member -> member.wearer.particles()).filter(java.util.Objects::nonNull).toList(),
+				camera.position().x, camera.position().y, camera.position().z, size(height), new Quaternionf(rotation), down(height)));
 	}
 }
 //?}

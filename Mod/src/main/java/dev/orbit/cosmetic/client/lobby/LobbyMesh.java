@@ -216,9 +216,10 @@ final class LobbyMesh {
 			float block = curve(light >> 4 & 15);
 			float night = world.skyDarken / 11F;
 			// Torches glow warm, the night is blue.
-			float red = Math.min(1, Math.max(sky * (1 - night * 0.35F), block) * 0.92F + 0.08F);
-			float green = Math.min(1, Math.max(sky * (1 - night * 0.2F), block * 0.9F) * 0.92F + 0.08F);
-			float blue = Math.min(1, Math.max(sky, block * 0.74F) * 0.9F + 0.1F);
+			float least = world.least();
+			float red = least + (1 - least) * Math.min(1, Math.max(sky * (1 - night * 0.35F), block));
+			float green = least * 0.97F + (1 - least) * Math.min(1, Math.max(sky * (1 - night * 0.2F), block * 0.9F));
+			float blue = least + (1 - least) * Math.min(1, Math.max(sky, block * 0.74F));
 			int alpha = Math.round((color >>> 24) * Math.max(0, fade(x, z)));
 			return alpha << 24 | Math.round((color >> 16 & 255) * red) << 16 | Math.round((color >> 8 & 255) * green) << 8 | Math.round((color & 255) * blue);
 		}

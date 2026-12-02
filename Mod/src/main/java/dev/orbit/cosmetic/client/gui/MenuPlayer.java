@@ -90,7 +90,8 @@ public final class MenuPlayer {
 						PlayerMenu.draw(screen, graphics, mouseX, mouseY);
 					}
 				});
-				hooks.onClick((mouseX, mouseY) -> lobby ? LobbyMenu.click(screen, mouseX, mouseY) : clickPlayer(screen, hooks.widgets(), mouseX, mouseY));
+				// Only the left button: another may be the sneak or jump key.
+				hooks.onClick((mouseX, mouseY) -> dev.orbit.cosmetic.client.hud.HudInput.mouseDown(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) && (lobby ? LobbyMenu.click(screen, mouseX, mouseY) : clickPlayer(screen, hooks.widgets(), mouseX, mouseY)));
 			}
 		});
 	}
@@ -423,9 +424,12 @@ public final class MenuPlayer {
 		return true;
 	}
 
-	/** Whether a key mapping's key is held, in menus too (where key mappings hear nothing). Keyboard keys only. */
+	/** Whether a key mapping's key is held, in menus too (where key mappings hear nothing): a key or a mouse button. */
 	public static boolean held(net.minecraft.client.KeyMapping mapping) {
 		var key = ((dev.orbit.cosmetic.client.mixin.KeyMappingAccessor) mapping).orbit$key();
+		if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) {
+			return dev.orbit.cosmetic.client.hud.HudInput.mouseDown(key.getValue());
+		}
 		//? if >=26.3 {
 		boolean keyboard = key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD;
 		//?} else

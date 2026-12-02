@@ -70,7 +70,8 @@ sit on Minecraft's blurred background.
 party**. You and your party stand in the world or server you last left, seen from above, with the light it had; a
 member who is playing shows where (click it to join them). Click a player for their menu, yourself to play an emote,
 and the **+** to invite a friend. Party messages are written and shown right there, and as bubbles over the players.
-Players keep the models of packs for Entity Model Features. Without a world yet, everyone stands on the grid. While
+Blocks give off their particles (torches, portals, campfire smoke, the biome's ash), and what players wear
+its own. Players keep the models of packs for Entity Model Features. Without a world yet, everyone stands on the grid. While
 it is on, Orbit saves the blocks around you (64x64) to `Orbit/.lobby` when you leave; they stay on your computer.
 Screens opened from it show the scene too. The **Orbit look** resource pack (in Minecraft's resource packs, off at
 first) gives Minecraft's buttons, sliders, fields and tabs Orbit's look everywhere.

@@ -10,7 +10,16 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.CommonListenerCookie;
 import net.minecraft.client.multiplayer.LevelLoadTracker;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.state.level.ParticlesRenderState;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import dev.orbit.cosmetic.client.mixin.ParticleEngineAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -122,6 +131,135 @@ final class LobbyStage extends ClientLevel {
 
 	void setWorld(@Nullable LobbyWorld world) {
 		this.world = world;
+	}
+
+	// ---------------------------------------------------------------- particles
+
+	/** The particles here: the game's own engine, with the game's particle types, apart from the one of worlds. */
+	private final ParticleEngine engine = new ParticleEngine(this, ((ParticleEngineAccessor) Minecraft.getInstance().particleEngine).orbit$resources());
+	private final RandomSource blockRandom = RandomSource.create();
+	private static final int SPREAD = 14;
+	private static final int TRIES = 500;
+
+	/** A tick of the particles: blocks give off theirs (torches, portals, campfires), the air of the biome its own. */
+	void tickParticles(List<BlockEntity> blockEntities) {
+		LobbyWorld in = world;
+		if (in != null) {
+			BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+			for (int i = 0; i < TRIES; i++) {
+				pos.set(in.feetX + blockRandom.nextInt(SPREAD * 2) - SPREAD, in.feetY + blockRandom.nextInt(SPREAD * 2) - SPREAD + 2, in.feetZ + blockRandom.nextInt(SPREAD * 2) - SPREAD);
+				if (in.isCut(pos.getX(), pos.getY(), pos.getZ())) {
+					continue;
+				}
+				BlockState state = getBlockState(pos);
+				try {
+					state.getBlock().animateTick(state, this, pos, blockRandom);
+				} catch (RuntimeException e) {
+					OrbitClient.LOGGER.debug("Lobby: {} gives off no particles", state, e);
+				}
+				if (!state.isCollisionShapeFullBlock(this, pos)) {
+					for (var particle : in.particles) {
+						if (particle.canSpawn(blockRandom)) {
+							addParticle(particle.particle(), pos.getX() + blockRandom.nextDouble(), pos.getY() + blockRandom.nextDouble(), pos.getZ() + blockRandom.nextDouble(), 0, 0, 0);
+						}
+					}
+				}
+			}
+			for (var each = blockEntities.iterator(); each.hasNext();) {
+				BlockEntity entity = each.next();
+				try {
+					tick(entity);
+				} catch (RuntimeException e) {
+					OrbitClient.LOGGER.debug("Lobby: a block entity does not move", e);
+					each.remove();
+				}
+			}
+		}
+		engine.tick();
+	}
+
+	/** What a block entity does by itself (a campfire smokes, an enchanting table's book turns). */
+	@SuppressWarnings("unchecked")
+	private <T extends BlockEntity> void tick(T entity) {
+		BlockState state = entity.getBlockState();
+		if (state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock block) {
+			var ticker = (net.minecraft.world.level.block.entity.BlockEntityTicker<T>) block.getTicker(this, state, entity.getType());
+			if (ticker != null) {
+				ticker.tick(this, entity.getBlockPos(), state, entity);
+			}
+		}
+	}
+
+	ParticlesRenderState particles(net.minecraft.client.Camera camera, float partialTick) {
+		// The groups keep their states: emptied first, or the last frames' particles stay in them.
+		particleState.reset();
+		//? if >=26.3 {
+		engine.extract(particleState, EVERYTHING, camera, partialTick);
+		//?} else {
+		/*// Before 26.3 the game draws its particles apart from the picture they are in: drawn as shapes of it here.
+		LobbyParticles quads = new LobbyParticles();
+		for (var group : ((ParticleEngineAccessor) engine).orbit$particles().values()) {
+			for (Object particle : ((dev.orbit.cosmetic.client.mixin.ParticleGroupAccessor) group).orbit$all()) {
+				if (particle instanceof net.minecraft.client.particle.SingleQuadParticle quad) {
+					quad.extract(quads, camera, partialTick);
+				}
+			}
+		}
+		particleState.add(quads);
+		*///?}
+		return particleState;
+	}
+
+	private final ParticlesRenderState particleState = new ParticlesRenderState();
+
+	/** Sees everything: what is off the screen is cheap. */
+	private static final Frustum EVERYTHING = new Frustum(new org.joml.Matrix4f(), new org.joml.Matrix4f()) {
+		@Override
+		public boolean pointInFrustum(double x, double y, double z) {
+			return true;
+		}
+
+		@Override
+		public boolean isVisible(net.minecraft.world.phys.AABB box) {
+			return true;
+		}
+	};
+
+	@Override
+	public void addParticle(ParticleOptions particle, double x, double y, double z, double xd, double yd, double zd) {
+		addParticle(particle, false, false, x, y, z, xd, yd, zd);
+	}
+
+	@Override
+	public void addParticle(ParticleOptions particle, boolean overrideLimiter, boolean alwaysShow, double x, double y, double z, double xd, double yd, double zd) {
+		ParticleStatus shown = Minecraft.getInstance().options.particles().get();
+		boolean always = overrideLimiter || particle.getType().getOverrideLimiter();
+		if (always || shown == ParticleStatus.ALL || shown == ParticleStatus.DECREASED && blockRandom.nextInt(3) != 0) {
+			engine.createParticle(particle, x, y, z, xd, yd, zd);
+		}
+	}
+
+	@Override
+	public void addAlwaysVisibleParticle(ParticleOptions particle, double x, double y, double z, double xd, double yd, double zd) {
+		addParticle(particle, true, true, x, y, z, xd, yd, zd);
+	}
+
+	@Override
+	public void addAlwaysVisibleParticle(ParticleOptions particle, boolean overrideLimiter, double x, double y, double z, double xd, double yd, double zd) {
+		addParticle(particle, true, true, x, y, z, xd, yd, zd);
+	}
+
+	// The blocks that give off particles also make sounds (portals, campfires): the menu stays quiet.
+	@Override
+	public void playLocalSound(double x, double y, double z, SoundEvent sound, SoundSource source, float volume, float pitch, boolean distanceDelay) {
+	}
+
+	@Override
+	public void playLocalSound(net.minecraft.world.entity.Entity entity, SoundEvent sound, SoundSource source, float volume, float pitch) {
+	}
+
+	@Override
+	public void playSeededSound(net.minecraft.world.entity.@Nullable Entity except, double x, double y, double z, Holder<SoundEvent> sound, SoundSource source, float volume, float pitch, long seed) {
 	}
 
 	@Override

@@ -15,7 +15,13 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.world.level.CardinalLighting;
+import dev.orbit.cosmetic.client.anim.ParticleSystem;
+import dev.orbit.cosmetic.client.gfx.OrbitCanvas;
+import dev.orbit.cosmetic.client.render.ParticleRenderer;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /** Draws a {@link LobbyBatch}: the blocks, what stands on them and the players, from above and without perspective. */
 public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
@@ -45,8 +51,12 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 	/*@Override
 	protected void renderToTexture(LobbyBatch batch, PoseStack poseStack) {
 		var features = Minecraft.getInstance().gameRenderer.getFeatureRenderDispatcher();
+		// (Before 26.2 the game does not keep the model-view matrix apart for a picture.)
+		RenderSystem.getModelViewStack().pushMatrix();
 		draw(batch, poseStack, features.getSubmitNodeStorage());
 		features.renderAllFeatures();
+		bufferSource.endBatch();
+		RenderSystem.getModelViewStack().popMatrix();
 	}
 	*///?}
 
@@ -56,10 +66,14 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 		// Deeper than the game's own pictures, which would cut the scene off in front and behind.
 		projection.setupOrtho(-20000, 20000, (batch.x1() - batch.x0()) * scale, (batch.y1() - batch.y0()) * scale, true);
 		RenderSystem.setProjectionMatrix(projectionBuffer.getBuffer(projection), ProjectionType.ORTHOGRAPHIC);
+		// Lit as in a world (the game sets these lights when it draws one).
 		//? if >=26.2 {
-		minecraft.gameRenderer.lighting().setupFor(Lighting.Entry.ENTITY_IN_UI);
-		//?} else
-		/*minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.ENTITY_IN_UI);*/
+		minecraft.gameRenderer.lighting().updateLevel(CardinalLighting.Type.DEFAULT);
+		minecraft.gameRenderer.lighting().setupFor(Lighting.Entry.LEVEL);
+		//?} else {
+		/*minecraft.gameRenderer.getLighting().updateLevel(CardinalLighting.Type.DEFAULT);
+		minecraft.gameRenderer.getLighting().setupFor(Lighting.Entry.LEVEL);
+		*///?}
 		poseStack.pushPose();
 		poseStack.translate(0, batch.down(), 0);
 		poseStack.scale(batch.size(), batch.size(), batch.size());
@@ -67,13 +81,22 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 		poseStack.rotate(batch.rotation());
 		//?} else
 		/*poseStack.mulPose(batch.rotation());*/
+		// As in a world, the camera is in the model-view matrix and everything else in the world's own axes: particles
+		// are drawn with nothing but that matrix, and the light stays where it is.
+		RenderSystem.getModelViewStack().mul(poseStack.last().pose());
+		poseStack.popPose();
+		draw(batch, collector, new PoseStack());
+	}
+
+	private static void draw(LobbyBatch batch, SubmitNodeCollector collector, PoseStack poseStack) {
+		Minecraft minecraft = Minecraft.getInstance();
 		LobbyMesh mesh = batch.mesh();
 		if (mesh != null) {
 			layer(mesh, LobbyMesh.SOLID, RenderTypes.solidMovingBlock(), poseStack, collector);
 			layer(mesh, LobbyMesh.CUTOUT, RenderTypes.cutoutMovingBlock(), poseStack, collector);
 		}
 		CameraRenderState camera = new CameraRenderState();
-		camera.orientation = batch.rotation().conjugate(new Quaternionf());
+		camera.orientation = LobbyScene.facing(batch.rotation());
 		for (LobbyBatch.Placed placed : batch.blockEntities()) {
 			poseStack.pushPose();
 			poseStack.translate(placed.x(), placed.y(), placed.z());
@@ -86,7 +109,19 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 		if (mesh != null) {
 			layer(mesh, LobbyMesh.TRANSLUCENT, RenderTypes.translucentMovingBlock(), poseStack, collector);
 		}
-		poseStack.popPose();
+		if (batch.particles() != null) {
+			//? if >=26.2 {
+			batch.particles().submit(collector, camera);
+			//?} else
+			/*batch.particles().submit((net.minecraft.client.renderer.SubmitNodeStorage) collector, camera);*/
+		}
+		Quaternionf back = batch.rotation().conjugate(new Quaternionf());
+		Vector3f right = back.transform(new Vector3f(1, 0, 0));
+		Vector3f up = back.transform(new Vector3f(0, -1, 0));
+		for (ParticleSystem system : batch.emitted()) {
+			system.update();
+			ParticleRenderer.submit(system, batch.originX(), batch.originY(), batch.originZ(), new Matrix4f(), right, up, new Vector3f(0, 1, 0), poseStack, OrbitCanvas.of(collector));
+		}
 	}
 
 	private static void layer(LobbyMesh mesh, int layer, RenderType type, PoseStack poseStack, SubmitNodeCollector collector) {

@@ -4,6 +4,8 @@ package dev.orbit.cosmetic.client.lobby;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import dev.orbit.cosmetic.client.anim.ParticleSystem;
+import net.minecraft.client.renderer.state.level.ParticlesRenderState;
 import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
@@ -16,11 +18,15 @@ import java.util.List;
  * @param mesh the blocks, or null for none
  * @param players who stands there
  * @param blockEntities chests, signs and the like
+ * @param particles the blocks' particles, from the scene's feet; null for none
+ * @param emitted the particles of what the players wear, in the captured world's coordinates ({@code originX}... is the
+ *                scene's feet)
  * @param size GUI pixels a block
  * @param rotation how the scene is turned for the camera
  * @param down how far under the picture's middle the feet are (GUI pixels)
  */
-public record LobbyBatch(int x0, int y0, int x1, int y1, @Nullable LobbyMesh mesh, List<Standing> players, List<Placed> blockEntities, float size, Quaternionf rotation, float down)
+public record LobbyBatch(int x0, int y0, int x1, int y1, @Nullable LobbyMesh mesh, List<Standing> players, List<Placed> blockEntities,
+	@Nullable ParticlesRenderState particles, List<ParticleSystem> emitted, double originX, double originY, double originZ, float size, Quaternionf rotation, float down)
 	implements PictureInPictureRenderState {
 	/** A player, from the feet of the scene (blocks). */
 	record Standing(AvatarRenderState state, float x, float y, float z) {

@@ -142,6 +142,11 @@ public final class HudInput {
 		}
 	}
 
+	/** Whether a mouse button (as key mappings number them) is held, in menus too. */
+	public static boolean mouseDown(int button) {
+		return button >= 0 && button < BUTTONS.length && BUTTONS[button];
+	}
+
 	static float sway() {
 		return sway;
 	}
