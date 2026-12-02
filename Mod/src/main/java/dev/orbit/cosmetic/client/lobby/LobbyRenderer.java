@@ -112,10 +112,10 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 			layer(mesh, LobbyMesh.TRANSLUCENT, RenderTypes.translucentMovingBlock(), poseStack, collector);
 			double time = dev.orbit.cosmetic.client.OrbitClient.get().menuTime();
 			if (mesh.columns(LobbyMesh.RAIN) > 0) {
-				collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(RAIN), (pose, out) -> mesh.writeWeather(LobbyMesh.RAIN, time, pose, out));
+				collector.submitCustomGeometry(poseStack, weather(RAIN), (pose, out) -> mesh.writeWeather(LobbyMesh.RAIN, time, pose, out));
 			}
 			if (mesh.columns(LobbyMesh.SNOW) > 0) {
-				collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(SNOW), (pose, out) -> mesh.writeWeather(LobbyMesh.SNOW, time, pose, out));
+				collector.submitCustomGeometry(poseStack, weather(SNOW), (pose, out) -> mesh.writeWeather(LobbyMesh.SNOW, time, pose, out));
 			}
 		}
 		if (batch.particles() != null) {
@@ -131,6 +131,15 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 			system.update();
 			ParticleRenderer.submit(system, batch.originX(), batch.originY(), batch.originZ(), new Matrix4f(), right, up, new Vector3f(0, 1, 0), poseStack, OrbitCanvas.of(collector));
 		}
+	}
+
+	/**
+	 * Rain or snow: see-through without hiding what is drawn after it (an entity's see-through type would hide the
+	 * water and the players' see-through layers behind every flake). The game's own weather type draws nothing in a
+	 * picture before 26.3.
+	 */
+	private static RenderType weather(net.minecraft.resources.Identifier texture) {
+		return RenderTypes.entityTranslucentEmissive(texture);
 	}
 
 	private static void layer(LobbyMesh mesh, int layer, RenderType type, PoseStack poseStack, SubmitNodeCollector collector) {

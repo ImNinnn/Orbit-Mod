@@ -54,8 +54,13 @@ final class LobbyMesh {
 	private static final int WEATHER_RADIUS = 20;
 	private static final float WEATHER_HEIGHT = 10;
 	private static final float WEATHER_ALPHA = 0.7F;
-	/** How much of the texture's width a column shows: a block is small here, and all of it would lose most streaks. */
+	/**
+	 * How much of the texture's width a column shows (a block is small here, and all of it would lose most streaks), and
+	 * of its height a block: half the game's for snow too, so its flakes keep their shape.
+	 */
 	private static final float WEATHER_WIDTH = 0.5F;
+	private static final float RAIN_HEIGHT = 0.25F;
+	private static final float SNOW_HEIGHT = 0.125F;
 	private final float[][] columns = new float[2][];
 	private final int[][] columnColors = new int[2][];
 	/** Half a column's width, across the screen. */
@@ -451,11 +456,13 @@ final class LobbyMesh {
 				v = (float) (-(time + c[at + 7]) / 32 * c[at + 6] % 32);
 			} else {
 				// Drifts a little sideways while it falls.
-				u = (float) ((c[at + 6] + time * 0.01 * c[at + 7]) % 1);
-				v = (float) ((c[at + 8] + time * 0.001 * c[at + 9] - time % 512 / 512) % 1);
+				u = (float) ((c[at + 6] + time * 0.005 * c[at + 7]) % 1);
+				// (Half as fast on the texture: it is twice as tall here.)
+				v = (float) ((c[at + 8] + (time * 0.001 * c[at + 9] - time % 1024 / 512) * 0.5) % 1);
 			}
-			float v0 = c[at + 4] * 0.25F + v;
-			float v1 = c[at + 5] * 0.25F + v;
+			float height = kind == RAIN ? RAIN_HEIGHT : SNOW_HEIGHT;
+			float v0 = c[at + 4] * height + v;
+			float v1 = c[at + 5] * height + v;
 			int bottom = tint[i];
 			int top = bottom & 0xFFFFFF;
 			vertex(matrix, p, out, c[at] - halfX, c[at + 3], c[at + 1] - halfZ, top, u, v0);
