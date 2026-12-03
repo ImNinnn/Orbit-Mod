@@ -66,6 +66,20 @@ public final class OrbitPlatform {
 
 	/** Listens to Forge's registration events and to the screens (called once, when Forge makes Orbit). */
 	static void listen(IEventBus modBus) {
+		// Minecraft's widgets in Orbit's look: in the resource pack list, off until it is chosen (as on Fabric).
+		modBus.addListener(EventPriority.NORMAL, false, net.minecraftforge.event.AddPackFindersEvent.class, event -> {
+			if (event.getPackType() != net.minecraft.server.packs.PackType.CLIENT_RESOURCES) {
+				return;
+			}
+			Path folder = net.minecraftforge.fml.ModList.get().getModFileById(OrbitClient.MOD_ID).getFile().findResource("resourcepacks", "orbit_look");
+			net.minecraft.server.packs.repository.Pack pack = net.minecraft.server.packs.repository.Pack.readMetaAndCreate(
+				"orbit_cosmetic:orbit_look", net.minecraft.network.chat.Component.translatable("orbit_cosmetic.look_pack"), false,
+				id -> new net.minecraft.server.packs.PathPackResources(id, folder, true), net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
+				net.minecraft.server.packs.repository.Pack.Position.TOP, net.minecraft.server.packs.repository.PackSource.BUILT_IN);
+			if (pack != null) {
+				event.addRepositorySource(packs -> packs.accept(pack));
+			}
+		});
 		modBus.addListener(EventPriority.NORMAL, false, RegisterKeyMappingsEvent.class, event -> {
 			KEYS.forEach(event::register);
 			keysRegistered = true;

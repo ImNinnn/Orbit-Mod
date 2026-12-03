@@ -303,7 +303,11 @@ public final class OrbitPlatform {
 		net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(OrbitClient.MOD_ID).ifPresent(mod -> net.fabricmc.fabric.api.resource.v1.ResourceLoader.registerBuiltinPack(
 			Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "orbit_look"), mod, net.minecraft.network.chat.Component.translatable("orbit_cosmetic.look_pack"),
 			net.fabricmc.fabric.api.resource.v1.pack.PackActivationType.NORMAL));
-		//?}
+		//?} else {
+		/*net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(OrbitClient.MOD_ID).ifPresent(mod -> net.fabricmc.fabric.api.resource.ResourceManagerHelper.registerBuiltinResourcePack(
+			Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "orbit_look"), mod, net.minecraft.network.chat.Component.translatable("orbit_cosmetic.look_pack"),
+			net.fabricmc.fabric.api.resource.ResourcePackActivationType.NORMAL));
+		*///?}
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
 			// Player and mannequin renderers; only players ever get cosmetic data. Guard against double registration.
 			if (renderer instanceof AvatarRenderer<?> avatar && LAYERED_RENDERERS.add(avatar)) {

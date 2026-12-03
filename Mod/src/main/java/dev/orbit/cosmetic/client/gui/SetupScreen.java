@@ -34,7 +34,8 @@ public final class SetupScreen extends OrbitScreen {
 	private static final int TOGGLE_ROW = 22;
 	private static final Identifier MINECRAFT_LOGO = Identifier.withDefaultNamespace("textures/gui/title/minecraft.png");
 	private static final Identifier ORBIT_LOGO = Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "textures/gui/lobby/logo.png");
-	private static final String LOOK_PACK = "orbit_cosmetic:orbit_look";
+	/** Orbit's look pack, as the game's pack list names it (every loader). */
+	public static final String LOOK_PACK = "orbit_cosmetic:orbit_look";
 
 	/** Draws a choice's picture in its card. */
 	private interface Picture {
@@ -59,28 +60,24 @@ public final class SetupScreen extends OrbitScreen {
 
 	public SetupScreen(@Nullable Screen parent) {
 		super(Component.translatable("orbit_cosmetic.setup.screen"), parent);
-		packWas = Lobby.available() && Minecraft.getInstance().getResourcePackRepository().getSelectedIds().contains(LOOK_PACK);
+		packWas = Minecraft.getInstance().getResourcePackRepository().getSelectedIds().contains(LOOK_PACK);
 		pack = packWas;
 		ClientConfig config = orbit().config();
 		List<Object> menu = new ArrayList<>();
+		// The lobby is 26.1 and later; the title and the menu's player are everywhere.
 		if (Lobby.available()) {
 			menu.add(new Cards("menu", 3, () -> config.lobby.ordinal(), i -> config.lobby = ClientConfig.LobbyMode.values()[i], SetupScreen::drawMenu));
-			menu.add(new Cards("title", 2, () -> config.title.ordinal(), i -> config.title = ClientConfig.TitleStyle.values()[i], SetupScreen::drawTitle));
 		}
-		Toggle menuPlayer = new Toggle("menu_player", () -> config.menuPlayer, v -> config.menuPlayer = v);
-		if (Lobby.available()) {
-			menu.add(menuPlayer);
-			pages.add(new Page("menu", menu));
-		}
+		menu.add(new Cards("title", 2, () -> config.title.ordinal(), i -> config.title = ClientConfig.TitleStyle.values()[i], SetupScreen::drawTitle));
+		menu.add(new Toggle("menu_player", () -> config.menuPlayer, v -> config.menuPlayer = v));
+		pages.add(new Page("menu", menu));
 		List<Object> look = new ArrayList<>();
 		look.add(new Cards("grid", 3, () -> !config.gridBackground ? 0 : config.gridStyle == ClientConfig.GridStyle.STILL ? 1 : 2, i -> {
 			config.gridBackground = i > 0;
 			config.gridStyle = i == 2 ? ClientConfig.GridStyle.MOVING : ClientConfig.GridStyle.STILL;
 		}, SetupScreen::drawGrid));
 		look.add(new Cards("buttons", 2, () -> config.vanillaButtons ? 1 : 0, i -> config.vanillaButtons = i == 1, SetupScreen::drawButton));
-		if (Lobby.available()) {
-			look.add(new Toggle("look_pack", () -> pack, v -> pack = v));
-		}
+		look.add(new Toggle("look_pack", () -> pack, v -> pack = v));
 		pages.add(new Page("look", look));
 		pages.add(new Page("players", List.of(
 			new Toggle("others", () -> config.showOtherPlayers, v -> config.showOtherPlayers = v),
@@ -88,8 +85,7 @@ public final class SetupScreen extends OrbitScreen {
 			new Toggle("animations", () -> config.playAnimations, v -> config.playAnimations = v),
 			new Toggle("icons", () -> config.showNameplateIcons, v -> config.showNameplateIcons = v),
 			new Toggle("own_nameplate", () -> config.showOwnNameplate, v -> config.showOwnNameplate = v),
-			// Where there is no main menu page, the menu's player is with the others.
-			Lobby.available() ? new Toggle("friend_online", () -> config.friendOnlineNotifications, v -> config.friendOnlineNotifications = v) : menuPlayer)));
+			new Toggle("friend_online", () -> config.friendOnlineNotifications, v -> config.friendOnlineNotifications = v))));
 		pages.add(new Page("chat", List.of(
 			new Toggle("emojis", () -> config.emojis, v -> config.emojis = v),
 			new Toggle("chat_bubbles", () -> config.chatBubbles, v -> config.chatBubbles = v),

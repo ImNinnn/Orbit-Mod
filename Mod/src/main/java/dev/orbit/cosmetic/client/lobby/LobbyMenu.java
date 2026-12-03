@@ -49,7 +49,6 @@ public final class LobbyMenu {
 	}
 
 	//? if >=26.1 {
-	private static final Identifier LOGO = Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "textures/gui/lobby/logo.png");
 	private static final int EDGE = 5;
 	private static final int ROW = 20;
 	private static final int FIELD_W = 220;
@@ -296,30 +295,9 @@ public final class LobbyMenu {
 	// ---------------------------------------------------------------- drawing
 
 	/** How much lower than in Minecraft's menu the title stands: clear of the buttons along the top. */
-	private static final int TITLE_DOWN = 14;
+	private static final int TITLE_DOWN = dev.orbit.cosmetic.client.gui.OrbitTitle.TITLE_DOWN;
 
 	/** Smaller on small windows in the lobby, where the players need the room. */
-	private static int logoHalf() {
-		return Lobby.showsMenu() && Minecraft.getInstance().getWindow().getGuiScaledHeight() < 300 ? 72 : 128;
-	}
-
-	private static int titleDown() {
-		return Lobby.showsMenu() ? TITLE_DOWN : 0;
-	}
-
-	/** How far the splash text moves with the title: it stays at its corner. */
-	public static int[] splashShift() {
-		int half = logoHalf();
-		return new int[] {half - 128, titleDown() - (128 - half) * 44 / 128};
-	}
-
-	/** The logo in place of Minecraft's. */
-	public static void logo(OrbitGraphics graphics, int width, int top) {
-		int half = logoHalf();
-		int y = top + titleDown();
-		graphics.image(LOGO, width / 2 - half, y, width / 2 + half, y + half * 44 / 128, 0, 1, 0, 1);
-	}
-
 	public static void draw(Screen screen, OrbitGraphics graphics, int mouseX, int mouseY) {
 		Font font = Minecraft.getInstance().font;
 		graphics.layer();

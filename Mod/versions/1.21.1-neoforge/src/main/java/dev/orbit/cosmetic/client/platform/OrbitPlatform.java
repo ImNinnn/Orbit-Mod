@@ -68,6 +68,21 @@ public final class OrbitPlatform {
 
 	/** Listens to NeoForge's registration events and to the screens (called once, when NeoForge makes Orbit). */
 	static void listen(IEventBus modBus) {
+		// Minecraft's widgets in Orbit's look: in the resource pack list, off until it is chosen (as on Fabric).
+		modBus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.AddPackFindersEvent.class, event -> {
+			if (event.getPackType() != net.minecraft.server.packs.PackType.CLIENT_RESOURCES) {
+				return;
+			}
+			Path folder = net.neoforged.fml.ModList.get().getModFileById(OrbitClient.MOD_ID).getFile().findResource("resourcepacks", "orbit_look");
+			var info = new net.minecraft.server.packs.PackLocationInfo("orbit_cosmetic:orbit_look",
+				net.minecraft.network.chat.Component.translatable("orbit_cosmetic.look_pack"), net.minecraft.server.packs.repository.PackSource.BUILT_IN, java.util.Optional.empty());
+			net.minecraft.server.packs.repository.Pack pack = net.minecraft.server.packs.repository.Pack.readMetaAndCreate(info,
+				new net.minecraft.server.packs.PathPackResources.PathResourcesSupplier(folder), net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
+				new net.minecraft.server.packs.PackSelectionConfig(false, net.minecraft.server.packs.repository.Pack.Position.TOP, false));
+			if (pack != null) {
+				event.addRepositorySource(packs -> packs.accept(pack));
+			}
+		});
 		modBus.addListener(EventPriority.NORMAL, false, RegisterKeyMappingsEvent.class, event -> {
 			KEYS.forEach(event::register);
 			keysRegistered = true;

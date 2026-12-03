@@ -168,6 +168,24 @@ jar {
 	from(project(':common').sourceSets.main.output)
 }
 
+// The look pack (resourcepacks/orbit_look) in each version's pack format: "min_format" since 1.21.9, "pack_format"
+// before. Minecraft 1.20.1 has no GUI sprites: there the pack has its own slider, checkbox and tab pictures, and the
+// buttons' picture that GuiGraphicsLookMixin draws instead of the game's; later versions do not need them.
+def lookFormats = ['1.20.1': 15, '1.21.1': 34, '1.21.8': 64, '1.21.10': 69, '1.21.11': 75]
+def lookFormat = lookFormats[stonecutter.current.version]
+processResources {
+	inputs.property 'lookFormat', lookFormat ?: 0
+	if (lookFormat != null) {
+		filesMatching('resourcepacks/orbit_look/pack.mcmeta') {
+			filter { line -> !line.contains('"min_format"') ? line
+				: lookFormat < 65 ? "\t\t\"pack_format\": ${lookFormat}" : "\t\t\"min_format\": ${lookFormat}, \"max_format\": 9999" }
+		}
+	}
+	if (lookFormat != 15) {
+		exclude 'resourcepacks/orbit_look/assets/minecraft/textures/gui/*.png', 'resourcepacks/orbit_look/assets/orbit_cosmetic/**'
+	}
+}
+
 // Loom's production run (fabric.gradle), named here: scripts applied from a file cannot see plugin classes.
 if (loader == 'fabric') {
 	ext.productionRunTask = net.fabricmc.loom.task.prod.ClientProductionRunTask

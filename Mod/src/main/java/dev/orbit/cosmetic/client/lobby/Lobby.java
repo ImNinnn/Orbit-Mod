@@ -45,7 +45,7 @@ public final class Lobby {
 	/** Whether Orbit's title stands over the main menu (either one). */
 	public static boolean orbitTitle() {
 		OrbitClient orbit = OrbitClient.get();
-		return available() && orbit != null && orbit.config().title == ClientConfig.TitleStyle.ORBIT && Compat.screen() instanceof TitleScreen;
+		return orbit != null && orbit.config() != null && orbit.config().title == ClientConfig.TitleStyle.ORBIT && Compat.screen() instanceof TitleScreen;
 	}
 
 	/** Switches between Minecraft's main menu and the lobby (the lobby in parties, or always when not in one). */

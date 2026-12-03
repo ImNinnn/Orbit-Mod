@@ -79,14 +79,16 @@ you (64x64) to `Orbit/.lobby` when you leave; they stay on your computer.
 Screens opened from it show the scene too. A button beside the settings (beside the Wardrobe in Minecraft's menu)
 switches menus, the buttons sliding to their places, as they do when a party begins, and the lobby growing out of
 the panorama (or shrinking back into it). Nothing to stand on: players swim
-in the air. The title (Minecraft's or Orbit's) is a setting of its own, for either menu. The rain and snow are drawn larger than in the game so
+in the air. The title (Minecraft's or Orbit's) is a setting of its own, for either menu (every version: Orbit's
+title over Minecraft's menu on 1.20.1 too). The rain and snow are drawn larger than in the game so
 they show from above; with Particle Rain installed, its weather is in the lobby instead (its rain
 and snow, sandstorms in deserts, fog, ripples on water).
 
 **Panorama from your last world** (in the settings, on at first; every version): Minecraft's main menu shows a panorama
 taken where you last left a world, from your eyes, instead of its own. Orbit takes the six pictures (1024x1024) to
 `Orbit/Panorama` when you leave (they are not screenshots: no notification); they stay on your computer. The **Orbit look** resource pack (in Minecraft's resource packs, off at
-first) gives Minecraft's buttons, sliders, fields and tabs Orbit's look everywhere.
+first; every version and loader) gives Minecraft's buttons, sliders, fields and tabs Orbit's look everywhere (on
+1.20.1, where Minecraft draws text fields without a picture, those stay Minecraft's).
 
 In the main menu, the emote wheel's key plays an emote, which your party sees in its lobby. A click on your player
 opens a menu: emote, wardrobe, your page, start a party. In the lobby, players look at the mouse (and around), and the
