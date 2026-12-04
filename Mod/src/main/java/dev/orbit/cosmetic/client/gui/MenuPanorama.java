@@ -135,6 +135,22 @@ public final class MenuPanorama {
 					throw new IOException("the pictures are not the same size");
 				}
 			}
+			if (blank(sides)) {
+				for (OrbitImage side : sides) {
+					side.close();
+				}
+				// The world was not drawn into them (see PanoramaShotMixin): Minecraft's panorama (or the last good
+				// one) stays, and a new capture is not waited for again.
+				OrbitClient.LOGGER.warn("Panorama: the pictures came out blank, they are not used");
+				if (keepIn != null) {
+					for (int i = 0; i < 6; i++) {
+						Files.deleteIfExists(folder.resolve("panorama_" + i + ".png"));
+					}
+					Minecraft.getInstance().execute(() -> pendingSince = -1);
+				}
+				checking = false;
+				return;
+			}
 			if (keepIn != null) {
 				Files.createDirectories(keepIn);
 				for (int i = 0; i < 6; i++) {
@@ -161,6 +177,21 @@ public final class MenuPanorama {
 			show(sides);
 			checking = false;
 		});
+	}
+
+	/** Whether all six pictures are one colour (sampled), as when the world was not drawn into them. */
+	private static boolean blank(OrbitImage[] sides) {
+		int first = sides[0].pixel(0, 0);
+		for (OrbitImage side : sides) {
+			for (int y = 0; y < 32; y++) {
+				for (int x = 0; x < 32; x++) {
+					if (side.pixel(x * side.width() / 32, y * side.height() / 32) != first) {
+						return false;
+					}
+				}
+			}
+		}
+		return true;
 	}
 
 	/** Uploads the pictures (which the textures then own) in place of the ones shown before. */

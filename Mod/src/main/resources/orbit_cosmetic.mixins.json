@@ -40,6 +40,7 @@
 		"MinecraftParticlesAccessor",
 		"TitleLogoMixin",
 		"LobbyMinecraftMixin",
+		"PanoramaShotMixin",
 		"LobbyRealmsMixin",
 		"LobbyScreenMixin",
 		"LobbySortingMixin",
