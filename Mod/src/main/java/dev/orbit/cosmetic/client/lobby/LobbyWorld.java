@@ -16,6 +16,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.attribute.AmbientParticle;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ColorResolver;
@@ -53,7 +54,9 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	/** Blocks kept under and over the feet. */
 	static final int DOWN = 24;
 	static final int HEIGHT = 48;
-	private static final int FORMAT = 5;
+	private static final int FORMAT = 6;
+	/** At most this many entities are kept, the nearest to the feet. */
+	private static final int MOST_ENTITIES = 256;
 	private static final int MOST_BLOCK_ENTITIES = 512;
 	private static final int MOST_STATES = 1 << 14;
 	private static final BlockState AIR = Blocks.AIR.defaultBlockState();
@@ -103,6 +106,10 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	/** What floats in the air of the biome (ash, spores). */
 	List<AmbientParticle> particles = List.of();
 	final List<Stored> blockEntities = new ArrayList<>();
+	/** The entities (mobs, vehicles, decorations, items) as the game saves them, their riders with them. */
+	final List<CompoundTag> entities = new ArrayList<>();
+	/** Which of them the player rode (the bottom one of what they rode); -1 for none. */
+	int ridden = -1;
 	private final BlockState[] states = new BlockState[SIZE * SIZE * HEIGHT];
 	private final byte[] light = new byte[SIZE * SIZE * HEIGHT];
 	private final int[][] tints = new int[RESOLVERS.length][SIZE * SIZE];
@@ -162,6 +169,7 @@ public final class LobbyWorld implements BlockAndTintGetter {
 				}
 			}
 		}
+		world.captureEntities(level, player);
 		for (int z = 0; z < SIZE; z++) {
 			for (int x = 0; x < SIZE; x++) {
 				pos.set(world.x0 + x, feet.getY(), world.z0 + z);
@@ -185,6 +193,49 @@ public final class LobbyWorld implements BlockAndTintGetter {
 			}
 		}
 		return world;
+	}
+
+	/**
+	 * Keeps the entities in the scene that the lobby shows: mobs, vehicles, decorations (armor stands, frames,
+	 * paintings, displays, crystals), items and experience. Not players, nor what flies by (arrows, potions...). Each
+	 * is kept with what rides it, so only the bottom ones are looked at.
+	 */
+	private void captureEntities(ClientLevel level, Player player) {
+		Entity rode = player.getVehicle() == null ? null : player.getRootVehicle();
+		List<Entity> kept = new ArrayList<>();
+		for (Entity entity : level.entitiesForRendering()) {
+			if (entity.getVehicle() == null && shown(entity) && contains(entity.getBlockX(), entity.getBlockY(), entity.getBlockZ())) {
+				kept.add(entity);
+			}
+		}
+		kept.sort(java.util.Comparator.comparingDouble(entity -> entity.distanceToSqr(feetX, feetY, feetZ)));
+		for (Entity entity : kept) {
+			if (entities.size() >= MOST_ENTITIES) {
+				break;
+			}
+			try {
+				var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess());
+				// (Players riding it are left out by the game.)
+				if (entity.saveAsPassenger(out)) {
+					if (entity == rode) {
+						ridden = entities.size();
+					}
+					entities.add(out.buildResult());
+				}
+			} catch (RuntimeException e) {
+				OrbitClient.LOGGER.debug("Lobby: {} is left out", entity, e);
+			}
+		}
+	}
+
+	private static boolean shown(Entity entity) {
+		return entity instanceof net.minecraft.world.entity.LivingEntity && !(entity instanceof Player)
+			|| entity instanceof net.minecraft.world.entity.vehicle.VehicleEntity
+			|| entity instanceof net.minecraft.world.entity.decoration.HangingEntity
+			|| entity instanceof net.minecraft.world.entity.Display
+			|| entity instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal
+			|| entity instanceof net.minecraft.world.entity.item.ItemEntity
+			|| entity instanceof net.minecraft.world.entity.ExperienceOrb;
 	}
 
 	/** A colour as the game's attributes give it (an RGB number, or red, green and blue from 0 to 1). */
@@ -280,6 +331,11 @@ public final class LobbyWorld implements BlockAndTintGetter {
 			out.writeByte(sky);
 			out.writeInt(skyColor);
 			out.writeInt(fogColor);
+			out.writeInt(entities.size());
+			for (CompoundTag entity : entities) {
+				NbtIo.write(entity, out);
+			}
+			out.writeInt(ridden);
 		}
 		Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
 	}
@@ -348,6 +404,13 @@ public final class LobbyWorld implements BlockAndTintGetter {
 				world.fogColor = in.readInt();
 			} else {
 				world.guessSky();
+			}
+			if (format >= 6) {
+				int kept = Math.min(in.readInt(), MOST_ENTITIES);
+				for (int i = 0; i < kept; i++) {
+					world.entities.add(NbtIo.read(in, NbtAccounter.create(1 << 20)));
+				}
+				world.ridden = in.readInt();
 			}
 			return world;
 		} catch (RuntimeException e) {

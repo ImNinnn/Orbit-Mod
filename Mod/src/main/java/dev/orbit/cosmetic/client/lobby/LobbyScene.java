@@ -71,6 +71,8 @@ final class LobbyScene {
 		boolean sneaking;
 		/** Nothing under them: they swim in the air. */
 		boolean floating;
+		/** Sitting on what the player rode (where they are is their seat). */
+		boolean riding;
 		/** For another player: when they last said that they sneak. */
 		long sneakingSince;
 		/** From the scene's middle (blocks). */
@@ -104,6 +106,13 @@ final class LobbyScene {
 	/** The block models the mesh was made of. */
 	private static @Nullable Object meshModels;
 	private static @Nullable LobbyStage stage;
+	/** The world's entities, made in the stage. */
+	private static @Nullable LobbyCritters critters;
+	private static boolean crittersFailed;
+	/** Where the mouse was, and when it last moved (the player then looks at it, not around). */
+	private static double mouseX = Double.NaN;
+	private static double mouseY;
+	private static long mouseMovedAt;
 	private static boolean stageFailed;
 	private static boolean modelsFailed;
 	private static boolean particlesFailed;
@@ -150,7 +159,12 @@ final class LobbyScene {
 		blockEntities = null;
 		// Made anew: the players of another world's registries cannot stand in it.
 		stage = null;
-		MEMBERS.values().forEach(member -> member.actor = null);
+		critters = null;
+		crittersFailed = false;
+		MEMBERS.values().forEach(member -> {
+			member.actor = null;
+			member.riding = false;
+		});
 	}
 
 	private static Quaternionf rotation(float yaw, float pitch) {
@@ -244,6 +258,7 @@ final class LobbyScene {
 				LobbyStage.log("players show with the plain model", e);
 			}
 		}
+		tickCritters();
 		arrange();
 		MEMBERS.values().forEach(member -> {
 			if (member.actor != null) {
@@ -271,6 +286,25 @@ final class LobbyScene {
 			fly(member);
 		}
 		tell(me);
+	}
+
+	/** Makes the world's entities once the stage is there, and moves them. */
+	private static void tickCritters() {
+		LobbyWorld in = world;
+		LobbyStage on = stage;
+		if (in == null || on == null || crittersFailed) {
+			return;
+		}
+		try {
+			if (critters == null || critters.stage != on) {
+				critters = LobbyCritters.make(in, on);
+			}
+			critters.tick();
+		} catch (Throwable e) {
+			crittersFailed = true;
+			critters = null;
+			LobbyStage.log("the entities cannot be shown", e);
+		}
 	}
 
 	/** How often the party is told of a move, at most, and how long it counts. */
@@ -351,6 +385,24 @@ final class LobbyScene {
 	/** Turns a player's head towards the mouse, or for a moment now and then somewhere else. */
 	private static void look(Member member, int width, int height, float ease) {
 		long now = System.currentTimeMillis();
+		boolean me = member.id.equals(Minecraft.getInstance().getUser().getProfileId());
+		// While the mouse moves, the player follows it at once and does not look around.
+		boolean following = false;
+		if (me) {
+			Minecraft minecraft = Minecraft.getInstance();
+			double x = minecraft.mouseHandler.xpos();
+			double y = minecraft.mouseHandler.ypos();
+			if (x != mouseX || y != mouseY) {
+				mouseX = x;
+				mouseY = y;
+				mouseMovedAt = now;
+			}
+			following = now - mouseMovedAt < 700;
+			if (following) {
+				member.aroundUntil = 0;
+				member.nextAround = Math.max(member.nextAround, now + 5_000 + RANDOM.nextInt(10_000));
+			}
+		}
 		if (now > member.nextAround) {
 			member.aroundUntil = now + 1_500 + RANDOM.nextInt(2_000);
 			member.nextAround = member.aroundUntil + 5_000 + RANDOM.nextInt(10_000);
@@ -359,7 +411,6 @@ final class LobbyScene {
 		}
 		float yaw = member.aroundYaw;
 		float pitch = member.aroundPitch;
-		boolean me = member.id.equals(Minecraft.getInstance().getUser().getProfileId());
 		if (!me && now > member.aroundUntil) {
 			// The others only look around, now and then straight ahead.
 			member.aroundUntil = now + 2_000 + RANDOM.nextInt(3_500);
@@ -380,8 +431,13 @@ final class LobbyScene {
 			yaw = Math.max(-65, Math.min(65, yaw));
 			pitch = Math.max(-50, Math.min(40, pitch));
 		}
-		member.headYaw += (yaw - member.headYaw) * ease;
-		member.headPitch += (pitch - member.headPitch) * ease;
+		if (following) {
+			member.headYaw = yaw;
+			member.headPitch = pitch;
+		} else {
+			member.headYaw += (yaw - member.headYaw) * ease;
+			member.headPitch += (pitch - member.headPitch) * ease;
+		}
 	}
 
 	/** Who stands where: the player in the middle, the party on both sides of them. */
@@ -397,6 +453,10 @@ final class LobbyScene {
 		List<Member> now = new ArrayList<>();
 		for (int i = 0; i < ids.size(); i++) {
 			Member member = MEMBERS.computeIfAbsent(ids.get(i), Member::new);
+			if (member.riding) {
+				now.add(member);
+				continue;
+			}
 			float[] at = place(i);
 			member.x = at[0];
 			member.y = at[1];
@@ -412,6 +472,11 @@ final class LobbyScene {
 		int row = number / 5;
 		int inRow = number % 5;
 		float side = (inRow + 1) / 2 * (inRow % 2 == 1 ? 1 : -1) * APART + (row % 2 == 1 ? APART / 2 : 0);
+		// Beside what the player rides, not in it (those without a seat on it).
+		LobbyCritters on = critters;
+		if (on != null && on.ridden != null && side != 0) {
+			side += Math.signum(side) * on.riddenWidth() / 2;
+		}
 		Vector3f right = toRight();
 		Vector3f back = toCamera();
 		float flat = (float) Math.hypot(back.x, back.z);
@@ -445,10 +510,11 @@ final class LobbyScene {
 	}
 
 	/** This frame's state of a player: through the game's own renderer (model packs included) where that works. */
-	private static AvatarRenderState state(Member member, float facing, float partialTick) {
-		// The body follows the head when it turns far.
-		float yaw = facing + Math.signum(member.headYaw) * Math.max(0, Math.abs(member.headYaw) - 35) * 0.8F;
-		float head = facing + member.headYaw;
+	/** {@code turn}: where the head is turned from {@code facing} (degrees). */
+	private static AvatarRenderState state(Member member, float facing, float turn, float partialTick) {
+		// The body follows the head when it turns far (not on a seat).
+		float yaw = member.riding ? facing : facing + Math.signum(turn) * Math.max(0, Math.abs(turn) - 35) * 0.8F;
+		float head = facing + turn;
 		Minecraft minecraft = Minecraft.getInstance();
 		OrbitClient orbit = OrbitClient.get();
 		double time = orbit.menuTime();
@@ -473,7 +539,7 @@ final class LobbyScene {
 				double by = in == null ? 0 : in.feetY;
 				double bz = in == null ? 0 : in.feetZ;
 				member.actor.stand(bx + member.x, by + member.y + member.air, bz + member.z, yaw, head, member.headPitch);
-				member.actor.act(member.sneaking, member.jump > 0, member.floating);
+				member.actor.act(member.sneaking && !member.riding, member.jump > 0 && !member.riding, member.floating && !member.riding);
 				StageCamera camera = new StageCamera();
 				camera.at(bx + member.x + 3, by + member.y + 3, bz + member.z + 3);
 				minecraft.getEntityRenderDispatcher().prepare(camera, member.actor);
@@ -591,10 +657,31 @@ final class LobbyScene {
 	}
 
 	private static Spot spot(@Nullable UUID id, String name, float x, float y, float z, int width, int height) {
-		Vector3f feet = rotation.transform(new Vector3f(x, y, z));
-		Vector3f head = rotation.transform(new Vector3f(x, y + 1.95F, z));
-		float size = size(height);
-		return new Spot(id, name, Math.round(width / 2F + feet.x * size), Math.round(height / 2F + down(height) + head.y * size), Math.round(height / 2F + down(height) + feet.y * size));
+		float[] feet = onScreen(x, y, z, width, height);
+		float[] head = onScreen(x, y + 1.95F, z, width, height);
+		return new Spot(id, name, Math.round(feet[0]), Math.round(head[1]), Math.round(feet[1]));
+	}
+
+	/** Where a point of the scene (blocks from the feet) is on the screen, seen in perspective as LobbyRenderer draws it. */
+	static float[] onScreen(float x, float y, float z, int width, int height) {
+		Vector3f at = rotation.transform(new Vector3f(x, y, z)).mul(size(height));
+		at.y += down(height);
+		// (Towards the viewer is -z.)
+		float near = distance(height) / Math.max(1, distance(height) + at.z);
+		return new float[] {width / 2F + at.x * near, height / 2F + at.y * near};
+	}
+
+	/** Half the height of the camera's view at most: 20 degrees high (little perspective, nothing stretched at the corners). */
+	private static final double HALF_VIEW = Math.tan(Math.toRadians(10));
+	/** How many blocks the camera is from the feet at least: as far as that view is when not zoomed. */
+	private static final float CAMERA_BLOCKS = (float) (0.5 / (0.085 * HALF_VIEW));
+
+	/**
+	 * How far the camera is from the feet (GUI pixels). Zooming in narrows the view (as a long lens does), zooming out
+	 * moves the camera back (what is near it would grow too big in a wider view).
+	 */
+	static float distance(int height) {
+		return Math.max(size(height) * CAMERA_BLOCKS, (float) (height / 2.0 / HALF_VIEW));
 	}
 
 	private static Quaternionf rotation = rotation(YAW, PITCH);
@@ -910,20 +997,59 @@ final class LobbyScene {
 		if (drawn != null) {
 			drawn.keepAnimated();
 		}
+		LobbyCritters on = critters;
+		List<LobbyStage.Actor> actors = new ArrayList<>();
 		for (Member member : standing) {
 			look(member, width, height, ease);
-			float swim = member.floating ? (float) Math.sin(OrbitClient.get().menuTime() / 12.0 + member.id.hashCode()) * 0.12F : 0;
-			member.air = swim + member.jumpBefore + (member.jump - member.jumpBefore) * partialTick;
-			players.add(new LobbyBatch.Standing(state(member, yaw, partialTick), member.x, member.y + member.air, member.z));
+			// On what the player rode, while there is a seat (the player first, then the party in order).
+			float[] seat = null;
+			if (on != null && on.ridden != null && member.actor != null) {
+				try {
+					seat = on.seat(member.actor);
+				} catch (RuntimeException e) {
+					LobbyStage.log("nobody can ride " + on.ridden.getType(), e);
+				}
+				actors.add(member.actor);
+			}
+			member.riding = seat != null;
+			float facing = yaw;
+			float turn = member.headYaw;
+			if (seat != null) {
+				member.x = seat[0];
+				member.y = seat[1];
+				member.z = seat[2];
+				member.floating = false;
+				member.air = 0;
+				// Facing as what they ride, the head turned where it would be (as far as a neck turns).
+				facing = on.riddenFacing();
+				turn = Math.max(-75, Math.min(75, net.minecraft.util.Mth.wrapDegrees(yaw + member.headYaw - facing)));
+			} else {
+				float swim = member.floating ? (float) Math.sin(OrbitClient.get().menuTime() / 12.0 + member.id.hashCode()) * 0.12F : 0;
+				member.air = swim + member.jumpBefore + (member.jump - member.jumpBefore) * partialTick;
+			}
+			players.add(new LobbyBatch.Standing(state(member, facing, turn, partialTick), member.x, member.y + member.air, member.z));
+		}
+		if (on != null) {
+			on.unseat(actors);
 		}
 		LobbyWorld in = world;
 		StageCamera camera = new StageCamera();
 		camera.at(in == null ? 0 : in.feetX, in == null ? 0 : in.feetY, in == null ? 0 : in.feetZ);
 		camera.face(facing(rotation));
+		List<LobbyCritters.Shown> entities = List.of();
+		if (on != null) {
+			try {
+				entities = on.shown(camera, partialTick);
+			} catch (RuntimeException e) {
+				crittersFailed = true;
+				critters = null;
+				LobbyStage.log("the entities cannot be shown", e);
+			}
+		}
 		((GuiGraphicsExtractorAccessor) graphics.raw()).orbit$guiRenderState().addPicturesInPictureState(
 			new LobbyBatch(0, 0, width, height, drawn, List.copyOf(players), blockEntities(partialTick),
 				particles(camera, partialTick), standing.stream().map(member -> member.wearer.particles()).filter(java.util.Objects::nonNull).toList(),
-				camera.position().x, camera.position().y, camera.position().z, size(height), new Quaternionf(rotation), down(height), shown, struck()));
+				camera.position().x, camera.position().y, camera.position().z, size(height), new Quaternionf(rotation), down(height), shown, struck(), entities, distance(height)));
 	}
 }
 //?}

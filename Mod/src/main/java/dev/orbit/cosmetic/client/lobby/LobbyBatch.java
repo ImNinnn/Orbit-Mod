@@ -26,10 +26,12 @@ import java.util.List;
  * @param down how far under the picture's middle the feet are (GUI pixels)
  * @param wave how far the wave the blocks come and go in has gone (0 to 1; 1 when the menus are not switching)
  * @param bolt a lightning bolt striking, or null
+ * @param entities the world's entities (mobs, vehicles, decorations...)
+ * @param distance how far the camera is from the feet (GUI pixels): the scene is seen in perspective from there
  */
 public record LobbyBatch(int x0, int y0, int x1, int y1, @Nullable LobbyMesh mesh, List<Standing> players, List<Placed> blockEntities,
 	@Nullable ParticlesRenderState particles, List<ParticleSystem> emitted, double originX, double originY, double originZ, float size, Quaternionf rotation, float down,
-	float wave, @Nullable Struck bolt)
+	float wave, @Nullable Struck bolt, List<LobbyCritters.Shown> entities, float distance)
 	implements PictureInPictureRenderState {
 	/** A player, from the feet of the scene (blocks). */
 	record Standing(AvatarRenderState state, float x, float y, float z) {

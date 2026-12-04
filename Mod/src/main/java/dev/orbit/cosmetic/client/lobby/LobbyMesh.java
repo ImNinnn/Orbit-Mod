@@ -344,8 +344,8 @@ final class LobbyMesh {
 			Vector3f a = new Vector3f(at[5] - at[0], at[6] - at[1], at[7] - at[2]);
 			Vector3f b = new Vector3f(at[10] - at[0], at[11] - at[1], at[12] - at[2]);
 			Vector3f normal = a.cross(b);
-			if (normal.lengthSquared() > 0 && normal.normalize().dot(toCamera) < -0.06F) {
-				return; // seen from behind
+			if (normal.lengthSquared() > 0 && normal.normalize().dot(toCamera) < -0.45F) {
+				return; // seen from behind (anywhere in the picture: the camera sees a little around)
 			}
 			if (normal.lengthSquared() > 0) {
 				// Faces of one block in the same plane (Sodium's chorus flower is three boxes through each other) would

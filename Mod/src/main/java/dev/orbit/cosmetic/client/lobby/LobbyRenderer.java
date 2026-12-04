@@ -23,7 +23,7 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Draws a {@link LobbyBatch}: the blocks, what stands on them and the players, from above and without perspective. */
+/** Draws a {@link LobbyBatch}: the blocks, what stands on them and the players, from above with a little perspective. */
 public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 	private static final net.minecraft.resources.Identifier RAIN = net.minecraft.resources.Identifier.withDefaultNamespace("textures/environment/rain.png");
 	private static final net.minecraft.resources.Identifier SNOW = net.minecraft.resources.Identifier.withDefaultNamespace("textures/environment/snow.png");
@@ -87,16 +87,23 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 
 	/** The farthest from the camera first: the faces are in the scene's own axes, the camera turned in the model-view matrix. */
 	private static com.mojang.blaze3d.vertex.VertexSorting sortingFor(LobbyBatch batch) {
-		Vector3f toCamera = batch.rotation().conjugate(new Quaternionf()).transform(new Vector3f(0, 0, -1));
-		return com.mojang.blaze3d.vertex.VertexSorting.byDistance(v -> -v.dot(toCamera));
+		// The camera in the scene's axes: in the middle of the picture, its distance towards the viewer.
+		Vector3f camera = batch.rotation().conjugate(new Quaternionf()).transform(new Vector3f(0, -batch.down(), -batch.distance()).div(batch.size()));
+		return com.mojang.blaze3d.vertex.VertexSorting.byDistance(v -> v.distanceSquared(camera));
 	}
 
 	private void draw(LobbyBatch batch, PoseStack poseStack, SubmitNodeCollector collector) {
 		Minecraft minecraft = Minecraft.getInstance();
 		int scale = (int) Math.round(minecraft.getWindow().getGuiScale());
 		// Deeper than the game's own pictures, which would cut the scene off in front and behind.
-		projection.setupOrtho(-20000, 20000, (batch.x1() - batch.x0()) * scale, (batch.y1() - batch.y0()) * scale, true);
-		RenderSystem.setProjectionMatrix(projectionBuffer.getBuffer(projection), ProjectionType.ORTHOGRAPHIC);
+		float width = (batch.x1() - batch.x0()) * scale;
+		float height = (batch.y1() - batch.y0()) * scale;
+		projection.setupOrtho(-20000, 20000, width, height, true);
+		// Seen from a camera that far towards the viewer from the middle of the picture: what is nearer it is bigger,
+		// what is at the feet' distance is as big as without perspective. A narrow view, so the corners keep their shape.
+		float distance = batch.distance() * scale;
+		Matrix4f perspective = new Matrix4f().m20(-width / 2 / distance).m21(-height / 2 / distance).m23(-1 / distance);
+		RenderSystem.setProjectionMatrix(projectionBuffer.getBuffer(projection.getMatrix(new Matrix4f()).mul(perspective)), ProjectionType.PERSPECTIVE);
 		// Lit as in a world (the game sets these lights when it draws one).
 		//? if >=26.2 {
 		minecraft.gameRenderer.lighting().updateLevel(CardinalLighting.Type.DEFAULT);
@@ -140,6 +147,18 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 			poseStack.scale(grown, grown, grown);
 			poseStack.translate(-0.5F, -0.5F, -0.5F);
 			minecraft.getBlockEntityRenderDispatcher().submit(placed.state(), poseStack, collector, camera);
+			poseStack.popPose();
+		}
+		for (LobbyCritters.Shown entity : batch.entities()) {
+			// The entities come with the blocks under them.
+			float grown = LobbyMesh.grown(wave, (float) Math.hypot(entity.x(), entity.z()));
+			if (grown <= 0.001F) {
+				continue;
+			}
+			poseStack.pushPose();
+			poseStack.translate(entity.x(), entity.y(), entity.z());
+			poseStack.scale(grown, grown, grown);
+			minecraft.getEntityRenderDispatcher().submit(entity.state(), camera, 0, 0, 0, poseStack, collector);
 			poseStack.popPose();
 		}
 		for (LobbyBatch.Standing player : batch.players()) {

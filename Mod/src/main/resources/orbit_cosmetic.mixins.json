@@ -41,6 +41,8 @@
 		"TitleLogoMixin",
 		"LobbyMinecraftMixin",
 		"PanoramaShotMixin",
+		"LobbyEntityMixin",
+		"LobbyNameMixin",
 		"LobbyRealmsMixin",
 		"LobbyScreenMixin",
 		"LobbySortingMixin",
