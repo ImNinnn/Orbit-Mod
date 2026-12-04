@@ -25,13 +25,18 @@ import java.util.List;
  * @param rotation how the scene is turned for the camera
  * @param down how far under the picture's middle the feet are (GUI pixels)
  * @param wave how far the wave the blocks come and go in has gone (0 to 1; 1 when the menus are not switching)
+ * @param bolt a lightning bolt striking, or null
  */
 public record LobbyBatch(int x0, int y0, int x1, int y1, @Nullable LobbyMesh mesh, List<Standing> players, List<Placed> blockEntities,
 	@Nullable ParticlesRenderState particles, List<ParticleSystem> emitted, double originX, double originY, double originZ, float size, Quaternionf rotation, float down,
-	float wave)
+	float wave, @Nullable Struck bolt)
 	implements PictureInPictureRenderState {
 	/** A player, from the feet of the scene (blocks). */
 	record Standing(AvatarRenderState state, float x, float y, float z) {
+	}
+
+	/** A lightning bolt, from where it strikes (blocks from the feet of the scene). */
+	record Struck(net.minecraft.client.renderer.entity.state.LightningBoltRenderState state, float x, float y, float z) {
 	}
 
 	/** A block entity, from the feet of the scene (blocks). */

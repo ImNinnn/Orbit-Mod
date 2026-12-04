@@ -216,6 +216,7 @@ final class LobbyScene {
 			return;
 		}
 		tickFlash();
+		tickLightning();
 		if (!loaded) {
 			loaded = true;
 			Path file = OrbitClient.get().paths().lobbyWorld();
@@ -718,22 +719,160 @@ final class LobbyScene {
 				int size = Math.round(height * 0.45F);
 				int x = Math.round(width / 2F + FLASH.getYAngle() / 180F * width / 2F) - size / 2;
 				int y = Math.round(height / 2F + FLASH.getXAngle() / 90F * height / 2F) - size / 2;
-				graphics.texture(END_FLASH, x, y, 0, 0, size, size, size, size, Theme.faded(0xFFFFFFFF, flash * shown));
+				graphics.texture(flashTexture(), x, y, 0, 0, size, size, size, size, Theme.faded(0xFFFFFFFF, flash * shown));
 			}
 		} else if (in.sky == LobbyWorld.OVERWORLD_SKY) {
-			graphics.fillGradient(0, 0, width, height, Theme.faded(0xFF000000 | in.skyColor, shown), Theme.faded(0xFF000000 | in.fogColor, shown));
+			// A lightning bolt lights the sky up for as long as it strikes, as in the game.
+			float lit = skyLit > 0 ? 0.45F : 0;
+			graphics.fillGradient(0, 0, width, height, Theme.faded(0xFF000000 | brighter(in.skyColor, lit), shown),
+				Theme.faded(0xFF000000 | brighter(in.fogColor, lit), shown));
 		} else {
 			graphics.fill(0, 0, width, height, Theme.faded(0xFF000000 | in.fogColor, shown));
 		}
 		Theme.grid(graphics, 0, 0, width, height, OrbitClient.get().config().gridStyle, shown);
 	}
 
-	/** Over the scene: the light of an End flash, as it lights the world in the game. */
+	/** Over the scene: the light of an End flash or of a lightning bolt, as it lights the world in the game. */
 	static void flashLight(OrbitGraphics graphics, int width, int height, float partialTick, float shown) {
 		float flash = inEnd() ? FLASH.getIntensity(partialTick) : 0;
 		if (flash > 0.001F) {
 			graphics.fill(0, 0, width, height, Theme.faded(0xFF000000 | FLASH_LIGHT, flash * 0.22F * shown));
 		}
+		if (skyLit > 0) {
+			graphics.fill(0, 0, width, height, Theme.faded(0xFFFFFFFF, 0.16F * shown));
+		}
+	}
+
+	private static int brighter(int rgb, float by) {
+		int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
+		return (int) (r + (255 - r) * by) << 16 | (int) (g + (255 - g) * by) << 8 | (int) (b + (255 - b) * by);
+	}
+
+	/** The End flash's picture made see-through where it is dark (see #flashTexture). */
+	private static final net.minecraft.resources.Identifier FLASH_GLOW = net.minecraft.resources.Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "lobby/end_flash");
+	private static boolean flashGlowTried;
+	private static boolean flashGlowMade;
+
+	/**
+	 * The End flash's picture to draw. The game's is black around the glow and is added onto the sky (black adds
+	 * nothing); drawn over it as it is, the black would show as a square. Its copy is as see-through as it is dark,
+	 * which looks the same over the End's dark sky.
+	 */
+	private static net.minecraft.resources.Identifier flashTexture() {
+		if (!flashGlowTried) {
+			flashGlowTried = true;
+			try {
+				dev.orbit.cosmetic.client.gfx.OrbitImage image = dev.orbit.cosmetic.client.gfx.OrbitTextures.pixels(END_FLASH);
+				if (image != null) {
+					for (int y = 0; y < image.height(); y++) {
+						for (int x = 0; x < image.width(); x++) {
+							int argb = image.pixel(x, y);
+							int r = argb >> 16 & 255, g = argb >> 8 & 255, b = argb & 255;
+							int most = Math.max(r, Math.max(g, b));
+							int alpha = most * (argb >>> 24) / 255;
+							image.setPixel(x, y, most == 0 ? 0 : alpha << 24 | r * 255 / most << 16 | g * 255 / most << 8 | b * 255 / most);
+						}
+					}
+					dev.orbit.cosmetic.client.gfx.OrbitTextures.register(FLASH_GLOW, "Orbit lobby End flash", image);
+					flashGlowMade = true;
+				}
+			} catch (IOException | RuntimeException e) {
+				LobbyStage.log("the End flash cannot be made see-through", e);
+			}
+		}
+		return flashGlowMade ? FLASH_GLOW : END_FLASH;
+	}
+
+	// ---------------------------------------------------------------- lightning
+
+	/** A bolt striking the scene in a thunderstorm, timed as the game's: it flickers a few times, a new shape each. */
+	private static final class Bolt {
+		final float x;
+		final float y;
+		final float z;
+		int life = 2;
+		int flashes;
+		long seed;
+
+		Bolt(float x, float y, float z) {
+			this.x = x;
+			this.y = y;
+			this.z = z;
+		}
+	}
+
+	private static final net.minecraft.util.RandomSource STRIKES = net.minecraft.util.RandomSource.create();
+	/** About how many ticks between bolts in a full thunderstorm (the game's come about that often around a player). */
+	private static final int BOLT_EVERY = 300;
+	/** How far from the feet bolts strike (blocks), so they are seen. */
+	private static final int BOLT_REACH = 14;
+	private static @Nullable Bolt bolt;
+	/** Ticks the sky stays lit by a bolt. */
+	private static int skyLit;
+
+	private static void tickLightning() {
+		if (skyLit > 0) {
+			skyLit--;
+		}
+		Bolt striking = bolt;
+		if (striking != null) {
+			// As LightningBolt#tick.
+			striking.life--;
+			if (striking.life < 0) {
+				if (striking.flashes == 0) {
+					bolt = null;
+				} else if (striking.life < -STRIKES.nextInt(10)) {
+					striking.flashes--;
+					striking.life = 1;
+					striking.seed = STRIKES.nextLong();
+				}
+			}
+			if (bolt != null && striking.life >= 0) {
+				skyLit = 2;
+			}
+			return;
+		}
+		LobbyWorld in = world;
+		if (in == null || in.thunder < 0.1F || Lobby.switching() >= 0 || !LobbyMenu.here() || STRIKES.nextInt(Math.round(BOLT_EVERY / in.thunder)) != 0) {
+			return;
+		}
+		// Somewhere it rains (not under a roof, not where it snows).
+		for (int tries = 0; tries < 30; tries++) {
+			int x = (int) Math.floor(in.feetX) + STRIKES.nextInt(BOLT_REACH * 2 + 1) - BOLT_REACH;
+			int z = (int) Math.floor(in.feetZ) + STRIKES.nextInt(BOLT_REACH * 2 + 1) - BOLT_REACH;
+			int y = in.falls(x, z) == 1 ? in.landing(x, z) : Integer.MIN_VALUE;
+			if (y == Integer.MIN_VALUE) {
+				continue;
+			}
+			Bolt struck = new Bolt((float) (x + 0.5 - in.feetX), (float) (y + 1 - in.feetY), (float) (z + 0.5 - in.feetZ));
+			struck.flashes = STRIKES.nextInt(3) + 1;
+			struck.seed = STRIKES.nextLong();
+			bolt = struck;
+			skyLit = 2;
+			if (LobbyMenu.here()) {
+				// The thunder a little lower and quieter than overhead, as the bolt is some way off.
+				Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+					net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER, 0.8F + STRIKES.nextFloat() * 0.2F, 0.6F));
+				Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+					net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_IMPACT, 0.5F + STRIKES.nextFloat() * 0.2F, 0.4F));
+			}
+			return;
+		}
+	}
+
+	/** The bolt striking now, as the game draws one; null for none. */
+	private static LobbyBatch.@Nullable Struck struck() {
+		Bolt striking = bolt;
+		if (striking == null) {
+			return null;
+		}
+		net.minecraft.client.renderer.entity.state.LightningBoltRenderState state = new net.minecraft.client.renderer.entity.state.LightningBoltRenderState();
+		//? if >=26.2 {
+		state.entityType = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT;
+		//?} else
+		/*state.entityType = net.minecraft.world.entity.EntityType.LIGHTNING_BOLT;*/
+		state.seed = striking.seed;
+		return new LobbyBatch.Struck(state, striking.x, striking.y, striking.z);
 	}
 
 	/** The stage's particles to draw; none for good after one could not be drawn (a mod's that needs a real world). */
@@ -757,6 +896,8 @@ final class LobbyScene {
 	/** The scene; {@code shown} (0 to 1, 1 but while the menus switch) is how far it has come in (see LobbyMesh#grown). */
 	static void draw(OrbitGraphics graphics, int width, int height, float partialTick, float shown) {
 		background(graphics, width, height, partialTick, shown);
+		// The scene over the sky for sure: in one layer the game sorts pictures by texture, not by order.
+		graphics.layer();
 		Minecraft minecraft = Minecraft.getInstance();
 		// Follows the mouse a little.
 		double mx = minecraft.mouseHandler.xpos() / Math.max(1, minecraft.getWindow().getScreenWidth()) - 0.5;
@@ -789,7 +930,7 @@ final class LobbyScene {
 		((GuiGraphicsExtractorAccessor) graphics.raw()).orbit$guiRenderState().addPicturesInPictureState(
 			new LobbyBatch(0, 0, width, height, drawn, List.copyOf(players), blockEntities(partialTick),
 				particles(camera, partialTick), standing.stream().map(member -> member.wearer.particles()).filter(java.util.Objects::nonNull).toList(),
-				camera.position().x, camera.position().y, camera.position().z, size(height), new Quaternionf(rotation), down(height), shown));
+				camera.position().x, camera.position().y, camera.position().z, size(height), new Quaternionf(rotation), down(height), shown, struck()));
 	}
 }
 //?}

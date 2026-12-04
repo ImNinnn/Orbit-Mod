@@ -159,6 +159,7 @@ public final class Lobby {
 	public static void drawBackground(OrbitGraphics graphics, int width, int height, float partialTick, float shown) {
 		//? if >=26.1 {
 		LobbyScene.draw(graphics, width, height, partialTick, shown);
+		graphics.layer();
 		LobbyScene.flashLight(graphics, width, height, partialTick, shown);
 		if (Compat.screen() instanceof TitleScreen) {
 			// A little darker towards the top and bottom, so the buttons and the title stand out (fading with the switch).

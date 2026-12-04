@@ -172,6 +172,13 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 		if (wave < 1) {
 			return;
 		}
+		LobbyBatch.Struck bolt = batch.bolt();
+		if (bolt != null) {
+			poseStack.pushPose();
+			poseStack.translate(bolt.x(), bolt.y(), bolt.z());
+			minecraft.getEntityRenderDispatcher().submit(bolt.state(), camera, 0, 0, 0, poseStack, collector);
+			poseStack.popPose();
+		}
 		if (batch.particles() != null) {
 			//? if >=26.2 {
 			batch.particles().submit(collector, camera);
