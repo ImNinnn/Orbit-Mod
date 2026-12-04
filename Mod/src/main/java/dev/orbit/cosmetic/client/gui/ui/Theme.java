@@ -66,41 +66,52 @@ public final class Theme {
 
 	/** The grid in a style of one's choice. */
 	public static void grid(OrbitGraphics graphics, int x0, int y0, int x1, int y1, ClientConfig.GridStyle style) {
+		grid(graphics, x0, y0, x1, y1, style, 1);
+	}
+
+	/** The grid, as see-through as {@code alpha} (0 to 1) makes it: fading in or out. */
+	public static void grid(OrbitGraphics graphics, int x0, int y0, int x1, int y1, ClientConfig.GridStyle style, float alpha) {
+		int line = faded(GRID, alpha);
 		if (style == ClientConfig.GridStyle.MOVING) {
-			movingGrid(graphics, x0, y0, x1, y1);
+			movingGrid(graphics, x0, y0, x1, y1, line, faded(CROSS, alpha));
 			return;
 		}
 		for (int x = x0 - Math.floorMod(x0, GRID_SIZE); x < x1; x += GRID_SIZE) {
 			if (x >= x0) {
-				graphics.fill(x, y0, x + 1, y1, GRID);
+				graphics.fill(x, y0, x + 1, y1, line);
 			}
 		}
 		for (int y = y0 - Math.floorMod(y0, GRID_SIZE); y < y1; y += GRID_SIZE) {
 			if (y >= y0) {
-				graphics.fill(x0, y, x1, y + 1, GRID);
+				graphics.fill(x0, y, x1, y + 1, line);
 			}
 		}
 	}
 
+	/** A colour with its alpha multiplied by {@code alpha} (0 to 1). */
+	public static int faded(int color, float alpha) {
+		return Math.round((color >>> 24) * Math.max(0, Math.min(1, alpha))) << 24 | color & 0xFFFFFF;
+	}
+
 	/** The moving grid, as in Galaxy's Orbit theme: the grid drifts slowly, crosses nearer than it about twice as fast. */
-	private static void movingGrid(OrbitGraphics graphics, int x0, int y0, int x1, int y1) {
+	private static void movingGrid(OrbitGraphics graphics, int x0, int y0, int x1, int y1, int line, int cross) {
 		double seconds = (System.nanoTime() - GRID_START) / 1.0e9;
 		int pixels = Math.max(1, (int) Math.round(Minecraft.getInstance().getWindow().getGuiScale()));
 		graphics.enableScissor(x0, y0, x1, y1);
 		drift(graphics, seconds * GRID_SPEED_X * 0.45, seconds * GRID_SPEED_Y * 0.45, GRID_SIZE, pixels, () -> {
 			for (int x = Math.floorDiv(x0, GRID_SIZE) * GRID_SIZE; x <= x1 + GRID_SIZE; x += GRID_SIZE) {
-				graphics.fill(x, y0 - 1, x + 1, y1 + GRID_SIZE, GRID);
+				graphics.fill(x, y0 - 1, x + 1, y1 + GRID_SIZE, line);
 			}
 			for (int y = Math.floorDiv(y0, GRID_SIZE) * GRID_SIZE; y <= y1 + GRID_SIZE; y += GRID_SIZE) {
-				graphics.fill(x0 - 1, y, x1 + GRID_SIZE, y + 1, GRID);
+				graphics.fill(x0 - 1, y, x1 + GRID_SIZE, y + 1, line);
 			}
 		});
 		drift(graphics, seconds * GRID_SPEED_X, seconds * GRID_SPEED_Y, CROSS_SIZE, pixels, () -> {
 			for (int x = Math.floorDiv(x0, CROSS_SIZE) * CROSS_SIZE; x <= x1 + CROSS_SIZE; x += CROSS_SIZE) {
 				for (int y = Math.floorDiv(y0, CROSS_SIZE) * CROSS_SIZE; y <= y1 + CROSS_SIZE; y += CROSS_SIZE) {
-					graphics.fill(x - 3, y, x + 4, y + 1, CROSS);
-					graphics.fill(x, y - 3, x + 1, y, CROSS);
-					graphics.fill(x, y + 1, x + 1, y + 4, CROSS);
+					graphics.fill(x - 3, y, x + 4, y + 1, cross);
+					graphics.fill(x, y - 3, x + 1, y, cross);
+					graphics.fill(x, y + 1, x + 1, y + 4, cross);
 				}
 			}
 		});

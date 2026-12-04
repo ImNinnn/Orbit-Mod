@@ -52,6 +52,8 @@ public final class LobbyMenu {
 	private static final int EDGE = 5;
 	private static final int ROW = 20;
 	private static final int FIELD_W = 220;
+	/** How wide Minecraft's Options button is in the lobby at least. */
+	private static final int OPTIONS_W = 98;
 	/** How long a line of the party's chat shows over the field (milliseconds). */
 	private static final long LINE_MS = 12_000;
 
@@ -100,6 +102,9 @@ public final class LobbyMenu {
 	/** Minecraft's Realms button, whose icons (news, invites) the game draws apart, and how many of them there are. */
 	private static @Nullable AbstractWidget realms;
 	private static int realmsIcons;
+	/** Where Minecraft put the Realms button (its right edge and top), where it draws the icons. */
+	private static int realmsRight;
+	private static int realmsTop;
 	private static String typed = "";
 
 	static boolean here() {
@@ -112,6 +117,14 @@ public final class LobbyMenu {
 		field.setValue(typed);
 		field.setResponder(text -> typed = text);
 		FIELDS.put(screen, field);
+		realms = null;
+		for (AbstractWidget widget : widgets) {
+			if (key(widget).equals("menu.online")) {
+				realms = widget;
+				realmsRight = widget.getX() + widget.getWidth();
+				realmsTop = widget.getY();
+			}
+		}
 		widgets.add(field);
 		place(screen, widgets, null, null, null);
 	}
@@ -164,8 +177,12 @@ public final class LobbyMenu {
 		// The stack: host, social, HUD, content, media, settings, account (see MenuPlayer).
 		boolean names = w >= 560;
 		List<AbstractWidget> top = new ArrayList<>();
+		// Orbit's settings, then Minecraft's options (wider: the menu's main button up there), then HUD and content.
+		if (stack != null && stack.size() == 7) {
+			top.add(stack.get(5));
+		}
 		if (vanilla.containsKey("menu.options")) {
-			vanilla.get("menu.options").setWidth(natural(vanilla.get("menu.options"), 59));
+			vanilla.get("menu.options").setWidth(natural(vanilla.get("menu.options"), OPTIONS_W));
 			top.add(vanilla.get("menu.options"));
 		}
 		if (stack != null && stack.size() == 7) {
@@ -173,7 +190,6 @@ public final class LobbyMenu {
 				stack.get(i).setWidth(names ? natural(stack.get(i), 60) : ROW);
 				top.add(stack.get(i));
 			}
-			top.add(stack.get(5));
 		}
 		if (update != null) {
 			top.add(update);
@@ -521,10 +537,28 @@ public final class LobbyMenu {
 
 	// ---------------------------------------------------------------- the Realms icons
 
-	/** Before the game draws the Realms icons: how far they have to move to be on the button where it is now. */
-	public static int @Nullable [] realmsShift(int width, int height) {
+	/**
+	 * Before the game draws the Realms icons: how far they have to move to be on the button where it is now (in the
+	 * lobby, or on its way to or from there when the menus switch); null where Minecraft put it.
+	 */
+	public static int @Nullable [] realmsShift() {
 		realmsIcons = 0;
-		return realms == null ? null : new int[] {realms.getX() + realms.getWidth() - (width / 2 + 100), realms.getY() - (height / 4 + 96)};
+		if (realms == null || !(Compat.screen() instanceof TitleScreen)) {
+			return null;
+		}
+		int dx = realms.getX() + realms.getWidth() - realmsRight;
+		int dy = realms.getY() - realmsTop;
+		return dx == 0 && dy == 0 ? null : new int[] {dx, dy};
+	}
+
+	/** The mouse wheel over the lobby (not over a button or a player's menu) zooms on it. */
+	public static boolean scroll(Screen screen, double mouseX, double mouseY, double amount) {
+		if (PlayerMenu.isOpen(screen) || amount == 0
+			|| screen.children().stream().anyMatch(child -> child instanceof AbstractWidget widget && widget.visible && widget.isMouseOver(mouseX, mouseY))) {
+			return false;
+		}
+		LobbyScene.scroll(amount);
+		return true;
 	}
 
 	public static void realmsIcon() {
@@ -544,6 +578,10 @@ public final class LobbyMenu {
 	}
 
 	public static boolean click(Screen screen, double mouseX, double mouseY) {
+		return false;
+	}
+
+	public static boolean scroll(Screen screen, double mouseX, double mouseY, double amount) {
 		return false;
 	}
 	*///?}

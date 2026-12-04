@@ -57,14 +57,14 @@ public final class Lobby {
 		orbit.config().save();
 	}
 
-	/** How long the backgrounds take to change places when the menus switch. */
-	private static final long SWITCH_MS = 700;
+	/** How long the backgrounds take to change places when the menus switch (the blocks' wave, the fades). */
+	private static final long SWITCH_MS = 1300;
 	private static long switchedAt;
 	private static boolean toLobby;
 
 	/**
-	 * While the menus switch, how much of the screen the lobby covers (0 to 1): it grows out of the middle of
-	 * Minecraft's panorama, or shrinks back into it. -1 when they are not switching.
+	 * While the menus switch, how far the lobby has come in (0 to 1): its blocks come in a wave from the players out (or
+	 * go back in one), while Minecraft's panorama fades out (or in). -1 when they are not switching.
 	 */
 	public static float switching() {
 		float t = (System.currentTimeMillis() - switchedAt) / (float) SWITCH_MS;
@@ -152,12 +152,18 @@ public final class Lobby {
 
 	/** The scene, filling the screen. */
 	public static void drawBackground(OrbitGraphics graphics, int width, int height, float partialTick) {
+		drawBackground(graphics, width, height, partialTick, 1);
+	}
+
+	/** The scene as far as it has come in while the menus switch ({@code shown} 0 to 1, see {@link #switching()}). */
+	public static void drawBackground(OrbitGraphics graphics, int width, int height, float partialTick, float shown) {
 		//? if >=26.1 {
-		LobbyScene.draw(graphics, width, height, partialTick);
-		if (showsMenu()) {
-			// A little darker towards the top and bottom, so the buttons and the title stand out.
-			graphics.fillGradient(0, 0, width, height / 4, 0x70000000, 0x00000000);
-			graphics.fillGradient(0, height * 7 / 10, width, height, 0x00000000, 0x80000000);
+		LobbyScene.draw(graphics, width, height, partialTick, shown);
+		LobbyScene.flashLight(graphics, width, height, partialTick, shown);
+		if (Compat.screen() instanceof TitleScreen) {
+			// A little darker towards the top and bottom, so the buttons and the title stand out (fading with the switch).
+			graphics.fillGradient(0, 0, width, height / 4, dev.orbit.cosmetic.client.gui.ui.Theme.faded(0x70000000, shown), 0x00000000);
+			graphics.fillGradient(0, height * 7 / 10, width, height, 0x00000000, dev.orbit.cosmetic.client.gui.ui.Theme.faded(0x80000000, shown));
 		}
 		//?}
 	}

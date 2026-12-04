@@ -53,7 +53,7 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	/** Blocks kept under and over the feet. */
 	static final int DOWN = 24;
 	static final int HEIGHT = 48;
-	private static final int FORMAT = 4;
+	private static final int FORMAT = 5;
 	private static final int MOST_BLOCK_ENTITIES = 512;
 	private static final int MOST_STATES = 1 << 14;
 	private static final BlockState AIR = Blocks.AIR.defaultBlockState();
@@ -87,6 +87,18 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	final byte[] biomeAt = new byte[SIZE * SIZE];
 	/** The highest block of each column one cannot walk through (rain falls on it), as captured: roofs included. */
 	private int[] tops;
+
+	/** The kinds of sky a dimension has: none (the Nether's fog), the Overworld's, the End's. */
+	static final int NO_SKY = 0;
+	static final int OVERWORLD_SKY = 1;
+	static final int END_SKY = 2;
+	/**
+	 * The sky as it was when the world was left, for behind the scene: its kind, the sky's colour overhead and the fog's
+	 * at the horizon (RGB).
+	 */
+	int sky = OVERWORLD_SKY;
+	int skyColor = 0x78A7FF;
+	int fogColor = 0xC0D8FF;
 
 	/** What floats in the air of the biome (ash, spores). */
 	List<AmbientParticle> particles = List.of();
@@ -123,6 +135,11 @@ public final class LobbyWorld implements BlockAndTintGetter {
 		world.rain = level.getRainLevel(1);
 		world.thunder = level.getThunderLevel(1);
 		world.particles = List.copyOf(level.environmentAttributes().getValue(EnvironmentAttributes.AMBIENT_PARTICLES, feet));
+		var skybox = level.dimensionType().skybox();
+		world.sky = skybox == net.minecraft.world.level.dimension.DimensionType.Skybox.END ? END_SKY
+			: skybox == net.minecraft.world.level.dimension.DimensionType.Skybox.OVERWORLD ? OVERWORLD_SKY : NO_SKY;
+		world.skyColor = rgb(level.environmentAttributes().getValue(EnvironmentAttributes.SKY_COLOR, feet));
+		world.fogColor = rgb(level.environmentAttributes().getValue(EnvironmentAttributes.FOG_COLOR, feet));
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int y = 0; y < HEIGHT; y++) {
 			for (int z = 0; z < SIZE; z++) {
@@ -168,6 +185,40 @@ public final class LobbyWorld implements BlockAndTintGetter {
 			}
 		}
 		return world;
+	}
+
+	/** A colour as the game's attributes give it (an RGB number, or red, green and blue from 0 to 1). */
+	private static int rgb(Object value) {
+		if (value instanceof Integer color) {
+			return color & 0xFFFFFF;
+		}
+		if (value instanceof org.joml.Vector3fc color) {
+			return channel(color.x()) << 16 | channel(color.y()) << 8 | channel(color.z());
+		}
+		return 0x78A7FF;
+	}
+
+	private static int channel(float value) {
+		return Math.round(Math.max(0, Math.min(1, value)) * 255);
+	}
+
+	/** For worlds saved before the sky was: what it was like, from the dimension and the time. */
+	private void guessSky() {
+		if (nether) {
+			sky = NO_SKY;
+			skyColor = fogColor = 0x330808;
+		} else if (!hasSky) {
+			sky = END_SKY;
+			skyColor = fogColor = 0x0A080F;
+		} else {
+			float day = 1 - skyDarken / 11F;
+			skyColor = darker(0x78A7FF, 0.08F + 0.92F * day);
+			fogColor = darker(0xC0D8FF, 0.05F + 0.95F * day);
+		}
+	}
+
+	private static int darker(int color, float by) {
+		return Math.round((color >> 16 & 255) * by) << 16 | Math.round((color >> 8 & 255) * by) << 8 | Math.round((color & 255) * by);
 	}
 
 	// ---------------------------------------------------------------- the file
@@ -223,6 +274,9 @@ public final class LobbyWorld implements BlockAndTintGetter {
 				out.writeUTF(biome);
 			}
 			out.write(biomeAt);
+			out.writeByte(sky);
+			out.writeInt(skyColor);
+			out.writeInt(fogColor);
 		}
 		Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
 	}
@@ -284,6 +338,13 @@ public final class LobbyWorld implements BlockAndTintGetter {
 					world.biomes.add(in.readUTF());
 				}
 				in.readFully(world.biomeAt);
+			}
+			if (format >= 5) {
+				world.sky = in.readUnsignedByte();
+				world.skyColor = in.readInt();
+				world.fogColor = in.readInt();
+			} else {
+				world.guessSky();
 			}
 			return world;
 		} catch (RuntimeException e) {

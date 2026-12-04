@@ -215,6 +215,7 @@ final class LobbyScene {
 		if (!Lobby.on()) {
 			return;
 		}
+		tickFlash();
 		if (!loaded) {
 			loaded = true;
 			Path file = OrbitClient.get().paths().lobbyWorld();
@@ -640,9 +641,99 @@ final class LobbyScene {
 
 	// ---------------------------------------------------------------- drawing
 
-	/** GUI pixels a block. */
+	/** GUI pixels a block (zoomed with the mouse wheel). */
 	static float size(int height) {
-		return height * 0.085F;
+		return height * 0.085F * zoomShown;
+	}
+
+	// ---------------------------------------------------------------- zoom
+
+	private static final float LEAST_ZOOM = 0.5F;
+	private static final float MOST_ZOOM = 3;
+	/** How close the camera is (1 as at first), and how close it is shown now, on its way there. */
+	private static float zoom = 1;
+	private static float zoomShown = 1;
+
+	/** The mouse wheel turned over the lobby: closer (up) or farther (down). */
+	static void scroll(double amount) {
+		zoom = (float) Math.max(LEAST_ZOOM, Math.min(MOST_ZOOM, zoom * Math.pow(1.15, amount)));
+	}
+
+	// ---------------------------------------------------------------- the sky behind
+
+	private static final net.minecraft.resources.Identifier END_SKY = net.minecraft.resources.Identifier.withDefaultNamespace("textures/environment/end_sky.png");
+	private static final net.minecraft.resources.Identifier END_FLASH = net.minecraft.resources.Identifier.withDefaultNamespace("textures/environment/celestial/end_flash.png");
+	/** The End's sky, as dark as the game draws it. */
+	private static final int END_SKY_TINT = 0xFF282828;
+	/** The colour an End flash lights the scene with. */
+	private static final int FLASH_LIGHT = 0xA77BFF;
+	/** The End's flashes, as the game times them (one about every half a minute), and the lobby's own ticks for them. */
+	private static final net.minecraft.client.renderer.EndFlashState FLASH = new net.minecraft.client.renderer.EndFlashState();
+	private static long flashTicks;
+	/** When the flash's sound is heard (it comes after the light, as in the game); -1 for none. */
+	private static long flashSoundAt = -1;
+
+	private static boolean inEnd() {
+		LobbyWorld in = world;
+		return in != null && in.sky == LobbyWorld.END_SKY;
+	}
+
+	private static void tickFlash() {
+		if (!inEnd()) {
+			return;
+		}
+		FLASH.tick(++flashTicks);
+		if (FLASH.flashStartedThisTick()) {
+			flashSoundAt = flashTicks + net.minecraft.client.renderer.EndFlashState.SOUND_DELAY_IN_TICKS;
+		}
+		if (flashTicks == flashSoundAt) {
+			flashSoundAt = -1;
+			if (LobbyMenu.here()) {
+				Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+					net.minecraft.sounds.SoundEvents.WEATHER_END_FLASH, 1, 0.5F));
+			}
+		}
+	}
+
+	/**
+	 * Behind the scene: the sky of the world as it was left (the Overworld's from overhead to the horizon, the Nether's
+	 * fog, the End's sky and its flashes), with Orbit's grid over it; Orbit's dark background before any world was left.
+	 * {@code shown} (0 to 1) fades it all in over Minecraft's panorama when the menus switch.
+	 */
+	private static void background(OrbitGraphics graphics, int width, int height, float partialTick, float shown) {
+		LobbyWorld in = world;
+		if (in == null) {
+			graphics.fill(0, 0, width, height, Theme.faded(Theme.BACKGROUND, shown));
+		} else if (in.sky == LobbyWorld.END_SKY) {
+			int tint = Theme.faded(END_SKY_TINT, shown);
+			int tile = 128;
+			for (int x = 0; x < width; x += tile) {
+				for (int y = 0; y < height; y += tile) {
+					graphics.texture(END_SKY, x, y, 0, 0, tile, tile, tile, tile, tint);
+				}
+			}
+			float flash = FLASH.getIntensity(partialTick);
+			if (flash > 0.001F) {
+				// Where the game would have it: around the scene, and from the horizon (the middle) up.
+				int size = Math.round(height * 0.45F);
+				int x = Math.round(width / 2F + FLASH.getYAngle() / 180F * width / 2F) - size / 2;
+				int y = Math.round(height / 2F + FLASH.getXAngle() / 90F * height / 2F) - size / 2;
+				graphics.texture(END_FLASH, x, y, 0, 0, size, size, size, size, Theme.faded(0xFFFFFFFF, flash * shown));
+			}
+		} else if (in.sky == LobbyWorld.OVERWORLD_SKY) {
+			graphics.fillGradient(0, 0, width, height, Theme.faded(0xFF000000 | in.skyColor, shown), Theme.faded(0xFF000000 | in.fogColor, shown));
+		} else {
+			graphics.fill(0, 0, width, height, Theme.faded(0xFF000000 | in.fogColor, shown));
+		}
+		Theme.grid(graphics, 0, 0, width, height, OrbitClient.get().config().gridStyle, shown);
+	}
+
+	/** Over the scene: the light of an End flash, as it lights the world in the game. */
+	static void flashLight(OrbitGraphics graphics, int width, int height, float partialTick, float shown) {
+		float flash = inEnd() ? FLASH.getIntensity(partialTick) : 0;
+		if (flash > 0.001F) {
+			graphics.fill(0, 0, width, height, Theme.faded(0xFF000000 | FLASH_LIGHT, flash * 0.22F * shown));
+		}
 	}
 
 	/** The stage's particles to draw; none for good after one could not be drawn (a mod's that needs a real world). */
@@ -663,8 +754,9 @@ final class LobbyScene {
 		return height * 0.1F;
 	}
 
-	static void draw(OrbitGraphics graphics, int width, int height, float partialTick) {
-		Theme.background(graphics, width, height);
+	/** The scene; {@code shown} (0 to 1, 1 but while the menus switch) is how far it has come in (see LobbyMesh#grown). */
+	static void draw(OrbitGraphics graphics, int width, int height, float partialTick, float shown) {
+		background(graphics, width, height, partialTick, shown);
 		Minecraft minecraft = Minecraft.getInstance();
 		// Follows the mouse a little.
 		double mx = minecraft.mouseHandler.xpos() / Math.max(1, minecraft.getWindow().getScreenWidth()) - 0.5;
@@ -674,6 +766,7 @@ final class LobbyScene {
 		lastFrame = now;
 		shiftX += ((float) Math.max(-0.5, Math.min(0.5, mx)) - shiftX) * ease;
 		shiftY += ((float) Math.max(-0.5, Math.min(0.5, my)) - shiftY) * ease;
+		zoomShown += (zoom - zoomShown) * Math.min(1, ease * 2.5F);
 		rotation = rotation(YAW + shiftX * 5, PITCH + shiftY * 3);
 		Vector3f to = toCamera();
 		// Everyone faces the camera.
@@ -696,7 +789,7 @@ final class LobbyScene {
 		((GuiGraphicsExtractorAccessor) graphics.raw()).orbit$guiRenderState().addPicturesInPictureState(
 			new LobbyBatch(0, 0, width, height, drawn, List.copyOf(players), blockEntities(partialTick),
 				particles(camera, partialTick), standing.stream().map(member -> member.wearer.particles()).filter(java.util.Objects::nonNull).toList(),
-				camera.position().x, camera.position().y, camera.position().z, size(height), new Quaternionf(rotation), down(height)));
+				camera.position().x, camera.position().y, camera.position().z, size(height), new Quaternionf(rotation), down(height), shown));
 	}
 }
 //?}

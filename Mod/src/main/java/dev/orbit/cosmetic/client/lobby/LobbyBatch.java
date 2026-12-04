@@ -24,9 +24,11 @@ import java.util.List;
  * @param size GUI pixels a block
  * @param rotation how the scene is turned for the camera
  * @param down how far under the picture's middle the feet are (GUI pixels)
+ * @param wave how far the wave the blocks come and go in has gone (0 to 1; 1 when the menus are not switching)
  */
 public record LobbyBatch(int x0, int y0, int x1, int y1, @Nullable LobbyMesh mesh, List<Standing> players, List<Placed> blockEntities,
-	@Nullable ParticlesRenderState particles, List<ParticleSystem> emitted, double originX, double originY, double originZ, float size, Quaternionf rotation, float down)
+	@Nullable ParticlesRenderState particles, List<ParticleSystem> emitted, double originX, double originY, double originZ, float size, Quaternionf rotation, float down,
+	float wave)
 	implements PictureInPictureRenderState {
 	/** A player, from the feet of the scene (blocks). */
 	record Standing(AvatarRenderState state, float x, float y, float z) {

@@ -122,31 +122,55 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 	private static void draw(LobbyBatch batch, SubmitNodeCollector collector, PoseStack poseStack) {
 		Minecraft minecraft = Minecraft.getInstance();
 		LobbyMesh mesh = batch.mesh();
+		float wave = batch.wave();
 		if (mesh != null) {
-			layer(mesh, LobbyMesh.SOLID, RenderTypes.solidMovingBlock(), poseStack, collector);
-			layer(mesh, LobbyMesh.CUTOUT, RenderTypes.cutoutMovingBlock(), poseStack, collector);
+			layer(mesh, LobbyMesh.SOLID, RenderTypes.solidMovingBlock(), poseStack, collector, wave);
+			layer(mesh, LobbyMesh.CUTOUT, RenderTypes.cutoutMovingBlock(), poseStack, collector, wave);
 		}
 		CameraRenderState camera = new CameraRenderState();
 		camera.orientation = LobbyScene.facing(batch.rotation());
 		for (LobbyBatch.Placed placed : batch.blockEntities()) {
+			// (A block entity's place is its block's corner.)
+			float grown = LobbyMesh.grown(wave, (float) Math.hypot(placed.x() + 0.5, placed.z() + 0.5));
+			if (grown <= 0.001F) {
+				continue;
+			}
 			poseStack.pushPose();
-			poseStack.translate(placed.x(), placed.y(), placed.z());
+			poseStack.translate(placed.x() + 0.5F, placed.y() + 0.5F, placed.z() + 0.5F);
+			poseStack.scale(grown, grown, grown);
+			poseStack.translate(-0.5F, -0.5F, -0.5F);
 			minecraft.getBlockEntityRenderDispatcher().submit(placed.state(), poseStack, collector, camera);
 			poseStack.popPose();
 		}
 		for (LobbyBatch.Standing player : batch.players()) {
-			minecraft.getEntityRenderDispatcher().submit(player.state(), camera, player.x(), player.y(), player.z(), poseStack, collector);
+			// The players come with the blocks they stand on, from their feet up.
+			float grown = LobbyMesh.grown(wave, (float) Math.hypot(player.x(), player.z()));
+			if (grown <= 0.001F) {
+				continue;
+			}
+			poseStack.pushPose();
+			poseStack.translate(player.x(), player.y(), player.z());
+			poseStack.scale(grown, grown, grown);
+			minecraft.getEntityRenderDispatcher().submit(player.state(), camera, 0, 0, 0, poseStack, collector);
+			poseStack.popPose();
 		}
 		if (mesh != null) {
-			layer(mesh, LobbyMesh.TRANSLUCENT, RenderTypes.translucentMovingBlock(), poseStack, collector);
+			layer(mesh, LobbyMesh.TRANSLUCENT, RenderTypes.translucentMovingBlock(), poseStack, collector, wave);
 			double time = dev.orbit.cosmetic.client.OrbitClient.get().menuTime();
 			// (A weather mod's own, as particles, replaces it.)
+			if (wave < 1) {
+				// (The weather and the particles wait for the blocks.)
+				return;
+			}
 			if (mesh.columns(LobbyMesh.RAIN) > 0 && !LobbyStage.modWeather()) {
 				collector.submitCustomGeometry(poseStack, weather(RAIN), (pose, out) -> mesh.writeWeather(LobbyMesh.RAIN, time, pose, out));
 			}
 			if (mesh.columns(LobbyMesh.SNOW) > 0 && !LobbyStage.modWeather()) {
 				collector.submitCustomGeometry(poseStack, weather(SNOW), (pose, out) -> mesh.writeWeather(LobbyMesh.SNOW, time, pose, out));
 			}
+		}
+		if (wave < 1) {
+			return;
 		}
 		if (batch.particles() != null) {
 			//? if >=26.2 {
@@ -172,9 +196,9 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 		return RenderTypes.entityTranslucentEmissive(texture);
 	}
 
-	private static void layer(LobbyMesh mesh, int layer, RenderType type, PoseStack poseStack, SubmitNodeCollector collector) {
+	private static void layer(LobbyMesh mesh, int layer, RenderType type, PoseStack poseStack, SubmitNodeCollector collector, float wave) {
 		if (mesh.faces(layer) > 0) {
-			collector.submitCustomGeometry(poseStack, type, (pose, out) -> mesh.write(layer, pose, out));
+			collector.submitCustomGeometry(poseStack, type, (pose, out) -> mesh.write(layer, pose, out, wave));
 		}
 	}
 

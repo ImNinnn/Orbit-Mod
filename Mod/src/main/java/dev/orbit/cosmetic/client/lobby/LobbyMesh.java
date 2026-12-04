@@ -35,13 +35,35 @@ final class LobbyMesh {
 	private static final float FADE_FROM = 24;
 	private static final float FADE_TO = 31;
 
-	/** A face: 4 times x, y, z (from the feet), u and v; and 4 colours. */
-	private record Face(float[] at, int[] colors, float depth) {
+	/** A face: 4 times x, y, z (from the feet), u and v; 4 colours; and the middle of its block (from the feet). */
+	private record Face(float[] at, int[] colors, float depth, float[] block) {
 	}
 
-	/** By layer: floats as in {@link Face}, then the colours. */
+	/** By layer: floats as in {@link Face}, then the colours, then the middles of the faces' blocks. */
 	private final float[][] vertices = new float[3][];
 	private final int[][] colors = new int[3][];
+	private final float[][] blocks = new float[3][];
+
+	/**
+	 * When the menus switch, the blocks come (or go) in a wave from the players out: how many blocks wide its front is,
+	 * where each block grows from nothing (a little over its size, then back).
+	 */
+	private static final float WAVE_FRONT = 7;
+
+	/**
+	 * How big a block is at a point of the wave ({@code wave} 0 to 1, 1 when it is over), {@code distance} blocks from
+	 * the feet: 0 not there yet, 1 in place.
+	 */
+	static float grown(float wave, float distance) {
+		if (wave >= 1) {
+			return 1;
+		}
+		float t = Math.max(0, Math.min(1, (wave * (FADE_TO + WAVE_FRONT) - distance) / WAVE_FRONT));
+		// Eased out with a small overshoot: blocks pop into place.
+		float c = 1.70158F;
+		float u = t - 1;
+		return 1 + (c + 1) * u * u * u + c * u * u;
+	}
 
 	/** Rain (0) and snow (1) columns: floats as {@link Builder#weather} writes them, and their colour at the bottom. */
 	static final int RAIN = 0;
@@ -128,6 +150,7 @@ final class LobbyMesh {
 				float x = (float) (pos.getX() - world.feetX);
 				float y = (float) (pos.getY() - world.feetY);
 				float z = (float) (pos.getZ() - world.feetZ);
+				builder.block(x + 0.5F, y + 0.5F, z + 0.5F);
 				try {
 					FluidState fluid = state.getFluidState();
 					if (!fluid.isEmpty()) {
@@ -175,6 +198,8 @@ final class LobbyMesh {
 		private final List<List<Face>> faces = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
 		private final float[] at = new float[20];
 		private final int[] colors = new int[4];
+		/** The middle of the block being written. */
+		private final float[] block = new float[3];
 		private int filled;
 		private float ox;
 		private float oy;
@@ -189,6 +214,12 @@ final class LobbyMesh {
 			ox = x;
 			oy = y;
 			oz = z;
+		}
+
+		void block(float x, float y, float z) {
+			block[0] = x;
+			block[1] = y;
+			block[2] = z;
 		}
 
 		void drop() {
@@ -330,7 +361,7 @@ final class LobbyMesh {
 					at[i + 2] += toCamera.z() * 0.004F;
 				}
 			}
-			faces.get(target).add(new Face(at.clone(), colors.clone(), depth));
+			faces.get(target).add(new Face(at.clone(), colors.clone(), depth, block.clone()));
 		}
 
 		/** The columns rain and snow fall in, as the captured world had them, around the feet. */
@@ -414,26 +445,51 @@ final class LobbyMesh {
 				List<Face> list = faces.get(layer);
 				float[] vertices = new float[list.size() * 20];
 				int[] colors = new int[list.size() * 4];
+				float[] blocks = new float[list.size() * 3];
 				for (int i = 0; i < list.size(); i++) {
 					System.arraycopy(list.get(i).at(), 0, vertices, i * 20, 20);
 					System.arraycopy(list.get(i).colors(), 0, colors, i * 4, 4);
+					System.arraycopy(list.get(i).block(), 0, blocks, i * 3, 3);
 				}
 				mesh.vertices[layer] = vertices;
 				mesh.colors[layer] = colors;
+				mesh.blocks[layer] = blocks;
 			}
 			return mesh;
 		}
 	}
 
-	/** Writes a layer's faces. */
-	void write(int layer, PoseStack.Pose pose, VertexConsumer out) {
+	/** Writes a layer's faces, each block as big as the wave ({@code wave} 0 to 1, see {@link #grown}) has made it. */
+	void write(int layer, PoseStack.Pose pose, VertexConsumer out, float wave) {
 		float[] v = vertices[layer];
 		int[] c = colors[layer];
+		float[] b = blocks[layer];
 		var matrix = pose.pose();
 		Vector3f p = new Vector3f();
-		for (int i = 0, at = 0; i < c.length; i++, at += 5) {
-			matrix.transformPosition(v[at], v[at + 1], v[at + 2], p);
-			out.addVertex(p.x, p.y, p.z, c[i], v[at + 3], v[at + 4], OverlayTexture.NO_OVERLAY, FULL_BRIGHT, 0, 1, 0);
+		for (int face = 0; face < c.length / 4; face++) {
+			float grown = 1;
+			float bx = 0;
+			float by = 0;
+			float bz = 0;
+			if (wave < 1) {
+				bx = b[face * 3];
+				by = b[face * 3 + 1];
+				bz = b[face * 3 + 2];
+				grown = grown(wave, (float) Math.sqrt(bx * bx + bz * bz));
+				if (grown <= 0.001F) {
+					continue;
+				}
+			}
+			for (int corner = 0; corner < 4; corner++) {
+				int i = face * 4 + corner;
+				int at = i * 5;
+				if (grown == 1) {
+					matrix.transformPosition(v[at], v[at + 1], v[at + 2], p);
+				} else {
+					matrix.transformPosition(bx + (v[at] - bx) * grown, by + (v[at + 1] - by) * grown, bz + (v[at + 2] - bz) * grown, p);
+				}
+				out.addVertex(p.x, p.y, p.z, c[i], v[at + 3], v[at + 4], OverlayTexture.NO_OVERLAY, FULL_BRIGHT, 0, 1, 0);
+			}
 		}
 	}
 

@@ -161,6 +161,11 @@ public final class OrbitGraphics {
 	public void texture(Identifier texture, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight) {
 		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, width, height, textureWidth, textureHeight);
 	}
+
+	/** The same, tinted with an ARGB colour (the alpha fades it). */
+	public void texture(Identifier texture, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight, int color) {
+		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, width, height, textureWidth, textureHeight, color);
+	}
 	//?} else {
 	/*// Before 1.21.6 pictures are drawn straight away with the shader's state: blending is switched on for them (the
 	// game's sprites leave it as they find it), and a tint is the shader colour.
@@ -201,6 +206,12 @@ public final class OrbitGraphics {
 		RenderSystem.enableBlend();
 		graphics.blit(texture, x, y, u, v, width, height, textureWidth, textureHeight);
 		RenderSystem.disableBlend();
+	}
+
+	public void texture(Identifier texture, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight, int color) {
+		graphics.setColor((color >> 16 & 0xFF) / 255F, (color >> 8 & 0xFF) / 255F, (color & 0xFF) / 255F, (color >>> 24) / 255F);
+		texture(texture, x, y, u, v, width, height, textureWidth, textureHeight);
+		graphics.setColor(1, 1, 1, 1);
 	}
 	*///?}
 

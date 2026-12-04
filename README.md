@@ -77,8 +77,11 @@ its own. Players keep the models of packs for Entity Model Features. Without a w
 it is on (and with Minecraft's menu too, unless **Save the world for the lobby** is off), Orbit saves the blocks around
 you (64x64) to `Orbit/.lobby` when you leave; they stay on your computer.
 Screens opened from it show the scene too. A button beside the settings (beside the Wardrobe in Minecraft's menu)
-switches menus, the buttons sliding to their places, as they do when a party begins, and the lobby growing out of
-the panorama (or shrinking back into it). Nothing to stand on: players swim
+switches menus, the buttons sliding to their places, as they do when a party begins, while the lobby's blocks come in
+a wave from the players out (or go back in one) and the panorama and the darker top and bottom fade. Behind the
+blocks is the sky of the world you left (the Overworld's at that time of day, the Nether's fog, the End's sky with its
+flashes), with Orbit's grid over it. The mouse wheel zooms in and out. Along the top, Orbit's settings come before
+Minecraft's Options; Minecraft's buttons keep Minecraft's look (the Orbit look pack gives them Orbit's). Nothing to stand on: players swim
 in the air. The title (Minecraft's or Orbit's) is a setting of its own, for either menu (every version: Orbit's
 title over Minecraft's menu on 1.20.1 too). The rain and snow are drawn larger than in the game so
 they show from above; with Particle Rain installed, its weather is in the lobby instead (its rain

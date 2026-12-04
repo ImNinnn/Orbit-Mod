@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * The lobby's scene in place of the panorama: behind the main menu and every screen over it (blurred there). When the
- * menus switch, one grows out of the other.
+ * menus switch, the scene comes over the panorama (or goes): see Lobby#switching.
  */
 @Mixin(Screen.class)
 abstract class LobbyScreenMixin {
@@ -32,27 +32,15 @@ abstract class LobbyScreenMixin {
 		}
 	}
 
-	/** While the menus switch, the lobby grows out of the middle of the panorama (or shrinks back into it). */
+	/**
+	 * While the menus switch, the lobby over the panorama: its sky fades in over it (or out), its blocks come in a wave
+	 * (or go).
+	 */
 	@Inject(method = "extractPanorama(Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V", at = @At("RETURN"))
 	private void orbit$switching(GuiGraphicsExtractor graphics, float partialTick, CallbackInfo ci) {
-		float covered = Lobby.switching();
-		int w = Math.round(width * covered);
-		int h = Math.round(height * covered);
-		if (w < 2 || h < 2) {
-			return;
-		}
-		int x0 = (width - w) / 2;
-		int y0 = (height - h) / 2;
-		OrbitGraphics orbit = OrbitGraphics.of(graphics);
-		orbit.enableScissor(x0, y0, x0 + w, y0 + h);
-		Lobby.drawBackground(orbit, width, height, partialTick);
-		orbit.disableScissor();
-		if (covered < 1) {
-			int edge = 0x80FFFFFF;
-			orbit.fill(x0, y0, x0 + w, y0 + 1, edge);
-			orbit.fill(x0, y0 + h - 1, x0 + w, y0 + h, edge);
-			orbit.fill(x0, y0 + 1, x0 + 1, y0 + h - 1, edge);
-			orbit.fill(x0 + w - 1, y0 + 1, x0 + w, y0 + h - 1, edge);
+		float shown = Lobby.switching();
+		if (shown > 0) {
+			Lobby.drawBackground(OrbitGraphics.of(graphics), width, height, partialTick, shown);
 		}
 	}
 	//?}

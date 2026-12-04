@@ -105,6 +105,8 @@ public final class MenuPlayer {
 						PlayerMenu.draw(screen, graphics, mouseX, mouseY);
 					}
 				});
+				// The wheel zooms on the lobby.
+				hooks.onScroll((mouseX, mouseY, amount) -> isLobby(screen) && LobbyMenu.scroll(screen, mouseX, mouseY, amount));
 				// Only the left button: another may be the sneak or jump key.
 				hooks.onClick((mouseX, mouseY) -> dev.orbit.cosmetic.client.hud.HudInput.mouseDown(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT)
 					&& (isLobby(screen) ? LobbyMenu.click(screen, mouseX, mouseY) : clickPlayer(screen, hooks.widgets(), mouseX, mouseY)));

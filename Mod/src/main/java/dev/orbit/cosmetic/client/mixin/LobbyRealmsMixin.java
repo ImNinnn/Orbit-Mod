@@ -4,17 +4,18 @@ import com.mojang.realmsclient.gui.screens.RealmsNotificationsScreen;
 import org.spongepowered.asm.mixin.Mixin;
 //? if >=26.1 {
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.lobby.Lobby;
 import dev.orbit.cosmetic.client.lobby.LobbyMenu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //?}
 
-/** The Realms icons (news, invites, trials) are drawn where Minecraft has its Realms button: in the lobby it is elsewhere. */
+/**
+ * The Realms icons (news, invites, trials) are drawn where Minecraft has its Realms button: they follow the button where
+ * it is now (in the lobby, and on its way while the menus switch).
+ */
 @Mixin(RealmsNotificationsScreen.class)
 abstract class LobbyRealmsMixin {
 	//? if >=26.1 {
@@ -23,8 +24,7 @@ abstract class LobbyRealmsMixin {
 
 	@Inject(method = "extractIcons(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("HEAD"))
 	private void orbit$toButton(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-		Screen screen = (Screen) (Object) this;
-		int[] shift = Lobby.showsMenu() ? LobbyMenu.realmsShift(screen.width, screen.height) : null;
+		int[] shift = LobbyMenu.realmsShift();
 		orbit$moved = shift != null;
 		if (shift != null) {
 			OrbitGraphics.of(graphics).push();
