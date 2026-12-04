@@ -512,7 +512,8 @@ public final class LobbyWorld implements BlockAndTintGetter {
 			for (int z = 0; z < SIZE; z++) {
 				for (int x = 0; x < SIZE; x++) {
 					int index = index(x, y, z);
-					if (states[index].isAir() || over <= 0 && states[index].hasBlockEntity()) {
+					// (Water stays: it hides nobody, and a hole in it would show. So does lava.)
+					if (states[index].isAir() || over <= 0 && states[index].hasBlockEntity() || !states[index].getFluidState().isEmpty()) {
 						continue;
 					}
 					if (roof && over >= 4) {
@@ -584,13 +585,19 @@ public final class LobbyWorld implements BlockAndTintGetter {
 				VoxelShape on = at.getCollisionShape(this, new BlockPos(bx, y, bz));
 				VoxelShape below = under.getCollisionShape(this, new BlockPos(bx, y - 1, bz));
 				double top = on.isEmpty() ? 0 : on.max(Direction.Axis.Y);
-				boolean free = top <= 0.75 && !solid(bx, y + 1, bz) && at.getFluidState().isEmpty();
+				// (In water too: they stand on the bottom of a pond or of the sea.)
+				boolean free = top <= 0.75 && !solid(bx, y + 1, bz) && (at.getFluidState().isEmpty() || at.getFluidState().is(net.minecraft.tags.FluidTags.WATER));
 				if (free && (top > 0 || !below.isEmpty() && below.max(Direction.Axis.Y) > 0.9)) {
 					return y + top;
 				}
 			}
 		}
 		return Double.NaN;
+	}
+
+	/** Whether there is water at a place (blocks from the feet). */
+	boolean water(double x, double y, double z) {
+		return whole((int) Math.floor(feetX + x), (int) Math.floor(feetY + y), (int) Math.floor(feetZ + z)).getFluidState().is(net.minecraft.tags.FluidTags.WATER);
 	}
 
 	private int skyLight(int x, int y, int z) {

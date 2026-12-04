@@ -569,11 +569,17 @@ final class LobbyStage extends ClientLevel {
 		}
 
 		void act(boolean sneaking, boolean inAir, boolean floating) {
-			// Floating: as in water, so they swim (model packs animate that).
+			// Floating: as someone keeping still under water does in the game, sinking slowly (model packs animate
+			// that: swimming down).
 			wasTouchingWater = floating;
+			wasEyeInWater = floating;
 			setShiftKeyDown(sneaking);
 			setPose(sneaking ? net.minecraft.world.entity.Pose.CROUCHING : net.minecraft.world.entity.Pose.STANDING);
-			setOnGround(!inAir);
+			setOnGround(!inAir && !floating);
+			setDeltaMovement(0, floating ? -0.02 : 0, 0);
+			if (floating) {
+				yo = yOld = getY() + 0.02;
+			}
 		}
 
 		/** A tick passed: what moves by itself (breathing, packs' idle animations) goes on. */

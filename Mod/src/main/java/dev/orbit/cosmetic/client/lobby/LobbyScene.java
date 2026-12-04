@@ -461,7 +461,9 @@ final class LobbyScene {
 			member.x = at[0];
 			member.y = at[1];
 			member.z = at[2];
-			member.floating = at[3] > 0;
+			// Nothing under them, or in water: they float as in water.
+			LobbyWorld in = world;
+			member.floating = at[3] > 0 || in != null && (in.water(at[0], at[1] + 0.2, at[2]) || in.water(at[0], at[1] + 1.2, at[2]));
 			now.add(member);
 		}
 		standing = List.copyOf(now);
@@ -1024,8 +1026,8 @@ final class LobbyScene {
 				facing = on.riddenFacing();
 				turn = Math.max(-75, Math.min(75, net.minecraft.util.Mth.wrapDegrees(yaw + member.headYaw - facing)));
 			} else {
-				float swim = member.floating ? (float) Math.sin(OrbitClient.get().menuTime() / 12.0 + member.id.hashCode()) * 0.12F : 0;
-				member.air = swim + member.jumpBefore + (member.jump - member.jumpBefore) * partialTick;
+				// (Floating, they hold still: animation packs read moving up and down as swimming up and down.)
+				member.air = member.jumpBefore + (member.jump - member.jumpBefore) * partialTick;
 			}
 			players.add(new LobbyBatch.Standing(state(member, facing, turn, partialTick), member.x, member.y + member.air, member.z));
 		}
