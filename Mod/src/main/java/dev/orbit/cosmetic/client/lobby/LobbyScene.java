@@ -802,8 +802,8 @@ final class LobbyScene {
 	}
 
 	private static final net.minecraft.util.RandomSource STRIKES = net.minecraft.util.RandomSource.create();
-	/** About how many ticks between bolts in a full thunderstorm (the game's come about that often around a player). */
-	private static final int BOLT_EVERY = 300;
+	/** About how many ticks between bolts in a full thunderstorm (about a minute: now and then, without sound). */
+	private static final int BOLT_EVERY = 1200;
 	/** How far from the feet bolts strike (blocks), so they are seen. */
 	private static final int BOLT_REACH = 14;
 	private static @Nullable Bolt bolt;
@@ -849,13 +849,6 @@ final class LobbyScene {
 			struck.seed = STRIKES.nextLong();
 			bolt = struck;
 			skyLit = 2;
-			if (LobbyMenu.here()) {
-				// The thunder a little lower and quieter than overhead, as the bolt is some way off.
-				Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-					net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER, 0.8F + STRIKES.nextFloat() * 0.2F, 0.6F));
-				Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-					net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_IMPACT, 0.5F + STRIKES.nextFloat() * 0.2F, 0.4F));
-			}
 			return;
 		}
 	}
