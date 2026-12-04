@@ -202,12 +202,15 @@ public final class LobbyWorld implements BlockAndTintGetter {
 		return Math.round(Math.max(0, Math.min(1, value)) * 255);
 	}
 
-	/** For worlds saved before the sky was: what it was like, from the dimension and the time. */
+	/**
+	 * For worlds saved before the sky was: what it was like, from the dimension and the time. The End has sky light (as
+	 * the Overworld) but its own light where nothing lights it (the Overworld none).
+	 */
 	private void guessSky() {
 		if (nether) {
 			sky = NO_SKY;
 			skyColor = fogColor = 0x330808;
-		} else if (!hasSky) {
+		} else if (!hasSky || ambient > 0.2F) {
 			sky = END_SKY;
 			skyColor = fogColor = 0x0A080F;
 		} else {

@@ -132,6 +132,9 @@ final class LobbyMesh {
 		return colors[layer].length / 4;
 	}
 
+	/** Blocks that could not be drawn, told of once. */
+	private static final java.util.Set<net.minecraft.world.level.block.Block> FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
 	static LobbyMesh build(LobbyWorld world, Vector3fc toCamera) {
 		Builder builder = new Builder(world, toCamera);
 		Minecraft minecraft = Minecraft.getInstance();
@@ -181,6 +184,9 @@ final class LobbyMesh {
 				} catch (RuntimeException e) {
 					// A mod's block that cannot be drawn outside a world.
 					builder.drop();
+					if (FAILED.add(state.getBlock())) {
+						LobbyStage.log(state + " cannot be drawn", e);
+					}
 				}
 			}
 		} finally {
@@ -198,8 +204,9 @@ final class LobbyMesh {
 		private final List<List<Face>> faces = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
 		private final float[] at = new float[20];
 		private final int[] colors = new int[4];
-		/** The middle of the block being written. */
+		/** The middle of the block being written, and the planes its faces lie in so far (normal x, y, z, distance). */
 		private final float[] block = new float[3];
+		private final List<float[]> planes = new ArrayList<>();
 		private int filled;
 		private float ox;
 		private float oy;
@@ -220,6 +227,7 @@ final class LobbyMesh {
 			block[0] = x;
 			block[1] = y;
 			block[2] = z;
+			planes.clear();
 		}
 
 		void drop() {
@@ -338,6 +346,24 @@ final class LobbyMesh {
 			Vector3f normal = a.cross(b);
 			if (normal.lengthSquared() > 0 && normal.normalize().dot(toCamera) < -0.06F) {
 				return; // seen from behind
+			}
+			if (normal.lengthSquared() > 0) {
+				// Faces of one block in the same plane (Sodium's chorus flower is three boxes through each other) would
+				// take turns being seen as the camera moves a little: each later one is put a hair in front.
+				float distance = normal.x * at[0] + normal.y * at[1] + normal.z * at[2];
+				int same = 0;
+				for (float[] plane : planes) {
+					if (Math.abs(plane[0] - normal.x) < 1e-3F && Math.abs(plane[1] - normal.y) < 1e-3F && Math.abs(plane[2] - normal.z) < 1e-3F
+						&& Math.abs(plane[3] - distance) < 1e-3F) {
+						same++;
+					}
+				}
+				planes.add(new float[] {normal.x, normal.y, normal.z, distance});
+				for (int i = 0; same > 0 && i < 20; i += 5) {
+					at[i] += toCamera.x() * 0.002F * same;
+					at[i + 1] += toCamera.y() * 0.002F * same;
+					at[i + 2] += toCamera.z() * 0.002F * same;
+				}
 			}
 			boolean fading = false;
 			boolean gone = true;
