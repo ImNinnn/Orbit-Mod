@@ -73,8 +73,8 @@ public final class HudComponent {
 		LOCATIONS(true),
 		ENTITIES(true, "all", "players"),
 		BATTERY(false),
-		/** Not placed: the game's chat in Orbit's look (see ChatStyle). */
-		CHAT_STYLE(true),
+		/** Not placed: tabs over the game's chat, for the party's and friends' conversations (see ChatTabs). */
+		CHAT_TABS(true),
 		/** Not placed: the game's scoreboard and status effects in Orbit's look (see VanillaHud). */
 		SCOREBOARD(true),
 		EFFECTS(true, "bar", "timer");
@@ -219,7 +219,7 @@ public final class HudComponent {
 	public HudComponent(UUID id, Type type) {
 		this.id = id;
 		this.type = type;
-		if (type == Type.CHAT || type == Type.CHAT_STYLE) {
+		if (type == Type.CHAT || type == Type.CHAT_TABS) {
 			accent = dev.orbit.cosmetic.client.social.FloatingChats.DEFAULT_ACCENT;
 		}
 	}
@@ -293,7 +293,7 @@ public final class HudComponent {
 
 	/** Not placed: one of the game's own HUD parts (the chat, scoreboard, effects) drawn in Orbit's look where it is. */
 	public boolean isRestyle() {
-		return type == Type.CHAT_STYLE || type == Type.SCOREBOARD || type == Type.EFFECTS;
+		return type == Type.CHAT_TABS || type == Type.SCOREBOARD || type == Type.EFFECTS;
 	}
 
 	public boolean isArmorHotbar() {
@@ -375,7 +375,7 @@ public final class HudComponent {
 			case LOCATIONS -> 120;
 			case ENTITIES -> 120;
 			case BATTERY -> Math.max(40, font.width(batteryText()) + 30);
-			case CHAT_STYLE -> sample ? 120 : chatBounds()[2];
+			case CHAT_TABS -> sample ? 150 : chatBounds()[2];
 			case SCOREBOARD, EFFECTS -> sample ? VanillaHud.sampleSize(this)[0] : restyleBounds()[2];
 		};
 	}
@@ -408,7 +408,7 @@ public final class HudComponent {
 			case LOCATIONS -> Math.max(1, locations().size()) * 12 + 4;
 			case ENTITIES -> Math.max(1, nearEntities().size()) * 17 + 3;
 			case BATTERY -> 14;
-			case CHAT_STYLE -> sample ? 60 : chatBounds()[3];
+			case CHAT_TABS -> sample ? 80 : chatBounds()[3];
 			case SCOREBOARD, EFFECTS -> sample ? VanillaHud.sampleSize(this)[1] : restyleBounds()[3];
 		};
 	}
@@ -495,8 +495,11 @@ public final class HudComponent {
 		}
 	}
 
-	/** Whether it can show now: world components need a world. */
+	/** Whether it can show now: world components need a world (a chat window set to show in menus does not). */
 	public boolean available() {
+		if (type == Type.CHAT && chat != null && inMenus) {
+			return true;
+		}
 		return !type.world || Minecraft.getInstance().player != null;
 	}
 
@@ -523,7 +526,7 @@ public final class HudComponent {
 			case ENTITIES -> !nearEntities().isEmpty();
 			case BATTERY -> Battery.state().percent() >= 0 && Battery.state().percent() <= batteryMost;
 			// The chat itself is drawn in its place.
-			case CHAT_STYLE, SCOREBOARD, EFFECTS -> false;
+			case CHAT_TABS, SCOREBOARD, EFFECTS -> false;
 			case DISCORD -> dev.orbit.cosmetic.client.DiscordVoice.inCall() && !discordMembers().isEmpty();
 			case CHAT -> chat != null && dev.orbit.cosmetic.client.social.FloatingChats.shows(chat);
 			case ARMOR -> !(hideEmpty || hideEmptySlots) || !armorSlots().isEmpty() && armorSlots().stream().anyMatch(slot -> {
@@ -723,10 +726,10 @@ public final class HudComponent {
 			case LOCATIONS -> drawLocations(graphics, font);
 			case ENTITIES -> drawEntities(graphics, font, screenX, screenY, scale);
 			case BATTERY -> drawBattery(graphics, font);
-			case CHAT_STYLE -> {
+			case CHAT_TABS -> {
 				// In a world the chat itself is there.
 				if (sample || Minecraft.getInstance().level == null) {
-					dev.orbit.cosmetic.client.chat.ChatStyle.drawSample(graphics, font, this, w, h);
+					dev.orbit.cosmetic.client.chat.ChatTabs.drawSample(graphics, font, this, w, h);
 				}
 			}
 			case SCOREBOARD, EFFECTS -> {
@@ -828,7 +831,7 @@ public final class HudComponent {
 
 	private static int[] chatBounds() {
 		var window = Minecraft.getInstance().getWindow();
-		return dev.orbit.cosmetic.client.chat.ChatStyle.bounds(window.getGuiScaledWidth(), window.getGuiScaledHeight());
+		return dev.orbit.cosmetic.client.chat.ChatTabs.bounds(window.getGuiScaledWidth(), window.getGuiScaledHeight());
 	}
 
 	private void drawNote(OrbitGraphics graphics, Font font) {

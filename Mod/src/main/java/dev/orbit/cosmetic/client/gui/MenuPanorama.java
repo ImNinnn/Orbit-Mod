@@ -30,6 +30,8 @@ public final class MenuPanorama {
 	private static final String VANILLA = "textures/gui/title/background/panorama";
 
 	private static boolean capturing;
+	/** What waits for the capture being written (the lobby's world, kept with it), or null. */
+	private static @Nullable Runnable whenTaken;
 	/** When the last capture was taken, while its pictures are not in use yet; -1 when there is none. */
 	private static long pendingSince = -1;
 	private static boolean checking;
@@ -46,12 +48,16 @@ public final class MenuPanorama {
 		return capturing;
 	}
 
-	/** The player is about to leave a world: the panorama is taken where they stand. */
-	public static void capture() {
+	/**
+	 * The player is about to leave a world: the panorama is taken where they stand; {@code taken} runs once its
+	 * pictures are written and in use (not when they never are). Whether it is being taken.
+	 */
+	public static boolean capture(@Nullable Runnable taken) {
 		Minecraft minecraft = Minecraft.getInstance();
 		OrbitClient orbit = OrbitClient.get();
+		whenTaken = null;
 		if (orbit == null || !orbit.config().customPanorama || minecraft.level == null || minecraft.player == null) {
-			return;
+			return false;
 		}
 		Path folder = orbit.paths().panoramaCapture();
 		capturing = true;
@@ -69,8 +75,11 @@ public final class MenuPanorama {
 			//?} else
 			/*minecraft.grabPanoramixScreenshot(folder.toFile(), SIZE, SIZE);*/
 			pendingSince = System.currentTimeMillis();
+			whenTaken = taken;
+			return true;
 		} catch (IOException | RuntimeException e) {
 			OrbitClient.LOGGER.warn("Panorama: it was not taken", e);
+			return false;
 		} finally {
 			capturing = false;
 			minecraft.options.setCameraType(camera);
@@ -98,6 +107,7 @@ public final class MenuPanorama {
 		long now = System.currentTimeMillis();
 		if (now - pendingSince > GIVE_UP_MS) {
 			pendingSince = -1;
+			whenTaken = null;
 			OrbitClient.LOGGER.warn("Panorama: its pictures were not written");
 			return;
 		}
@@ -146,7 +156,10 @@ public final class MenuPanorama {
 					for (int i = 0; i < 6; i++) {
 						Files.deleteIfExists(folder.resolve("panorama_" + i + ".png"));
 					}
-					Minecraft.getInstance().execute(() -> pendingSince = -1);
+					Minecraft.getInstance().execute(() -> {
+						pendingSince = -1;
+						whenTaken = null;
+					});
 				}
 				checking = false;
 				return;
@@ -171,11 +184,16 @@ public final class MenuPanorama {
 			return;
 		}
 		Minecraft.getInstance().execute(() -> {
-			if (keepIn != null) {
-				pendingSince = -1;
-			}
 			show(sides);
 			checking = false;
+			if (keepIn != null) {
+				pendingSince = -1;
+				Runnable taken = whenTaken;
+				whenTaken = null;
+				if (taken != null) {
+					taken.run();
+				}
+			}
 		});
 	}
 

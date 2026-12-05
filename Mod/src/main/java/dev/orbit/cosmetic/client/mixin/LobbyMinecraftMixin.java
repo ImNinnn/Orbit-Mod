@@ -24,6 +24,12 @@ abstract class LobbyMinecraftMixin {
 		Lobby.leaving();
 	}
 
+	/** A crash: the game leaves the world on its way out, but the lobby keeps the place it had (see Lobby.leaving). */
+	@Inject(method = "emergencySave()V", at = @At("HEAD"))
+	private void orbit$crashing(CallbackInfo ci) {
+		Lobby.crashing();
+	}
+
 	//? if >=1.21.5 {
 	/**
 	 * Orbit's panorama pictures are smaller than Minecraft's (drawn 4096 pixels wide and shrunk four times, made for its

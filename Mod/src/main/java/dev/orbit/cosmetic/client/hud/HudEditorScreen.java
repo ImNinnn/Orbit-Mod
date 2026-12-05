@@ -375,7 +375,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		PLAYER("player", HudComponent.Type.ARMOR, HudComponent.Type.ITEM, HudComponent.Type.ITEM_COUNT, HudComponent.Type.INVENTORY, HudComponent.Type.PAPERDOLL,
 			HudComponent.Type.PLAYER_NAME, HudComponent.Type.KEYSTROKES, HudComponent.Type.CPS_MOUSE),
 		WORLD("web", HudComponent.Type.LOOKING_AT, HudComponent.Type.LAST_HIT, HudComponent.Type.ENTITIES, HudComponent.Type.LOCATIONS),
-		SOCIAL("social", HudComponent.Type.CHAT_STYLE, HudComponent.Type.CHAT, HudComponent.Type.PARTY, HudComponent.Type.DISCORD),
+		SOCIAL("social", HudComponent.Type.CHAT_TABS, HudComponent.Type.CHAT, HudComponent.Type.PARTY, HudComponent.Type.DISCORD),
 		MEDIA("speaker", HudComponent.Type.MEDIA, HudComponent.Type.RECORDING, HudComponent.Type.NOTES);
 
 		final String icon;
@@ -523,7 +523,7 @@ public final class HudEditorScreen extends OrbitScreen {
 	/** Adds a component and picks it (a conversation is asked for first). */
 	private void addComponent(HudComponent.Type type) {
 		// One of each restyle is enough.
-		HudComponent there = type != HudComponent.Type.CHAT_STYLE && type != HudComponent.Type.SCOREBOARD && type != HudComponent.Type.EFFECTS ? null
+		HudComponent there = type != HudComponent.Type.CHAT_TABS && type != HudComponent.Type.SCOREBOARD && type != HudComponent.Type.EFFECTS ? null
 			: HudLayout.components().stream().filter(component -> component.type == type).findFirst().orElse(null);
 		if (there != null) {
 			// One is enough.

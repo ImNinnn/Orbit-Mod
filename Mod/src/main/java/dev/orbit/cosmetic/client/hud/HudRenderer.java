@@ -96,7 +96,7 @@ public final class HudRenderer {
 			// The recording indicator is drawn once the frame is taken (RecordingIndicator).
 			if (component.chat != null) {
 				// Friends' messages: never in a video. Where the chats can be used, they are drawn over the screen instead.
-				if (pass && component.available() && !component.hidden && !FloatingChats.interactive(Compat.screen())) {
+				if (pass && component.available() && !component.hidden && !FloatingChats.interactive(Compat.screen(), component.chat)) {
 					PrivateOverlay.draw(graphics, later -> component.draw(later, w, h, false, partialTick));
 				}
 			} else if (pass && component.type != HudComponent.Type.RECORDING && component.available() && !component.hidden) {

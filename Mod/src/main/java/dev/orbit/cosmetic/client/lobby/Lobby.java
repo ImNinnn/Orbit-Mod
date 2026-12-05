@@ -83,11 +83,29 @@ public final class Lobby {
 		/*return false;*/
 	}
 
-	/** The player is about to leave a world: what is around them is kept for the lobby, and the panorama taken there. */
+	/** Set when the game crashed: it saves the world on its way out, but no panorama can be taken any more. */
+	private static boolean crashing;
+
+	public static void crashing() {
+		crashing = true;
+	}
+
+	/**
+	 * The player is about to leave a world: the panorama is taken there, and what is around them is kept for the lobby
+	 * once the panorama's pictures are written (the two always show the same place). With Orbit's panorama turned off,
+	 * the lobby is kept at once; when the game crashed, neither is.
+	 */
 	public static void leaving() {
+		if (crashing) {
+			return;
+		}
+		Runnable keep = null;
 		//? if >=26.1
-		LobbyScene.leaving();
-		dev.orbit.cosmetic.client.gui.MenuPanorama.capture();
+		keep = LobbyScene.leaving();
+		boolean taking = dev.orbit.cosmetic.client.gui.MenuPanorama.capture(keep);
+		if (!taking && keep != null && !OrbitClient.get().config().customPanorama) {
+			keep.run();
+		}
 	}
 
 	private static java.util.@org.jspecify.annotations.Nullable UUID viewing;

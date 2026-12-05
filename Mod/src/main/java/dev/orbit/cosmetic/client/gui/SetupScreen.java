@@ -89,7 +89,7 @@ public final class SetupScreen extends OrbitScreen {
 		pages.add(new Page("chat", List.of(
 			new Toggle("emojis", () -> config.emojis, v -> config.emojis = v),
 			new Toggle("chat_bubbles", () -> config.chatBubbles, v -> config.chatBubbles = v),
-			new Toggle("chat_style", SetupScreen::hasChatStyle, SetupScreen::setChatStyle))));
+			new Toggle("chat_tabs", SetupScreen::hasChatTabs, SetupScreen::setChatTabs))));
 		pages.add(new Page("cloud", List.of(
 			new Toggle("backend", () -> config.useBackend, v -> config.useBackend = v),
 			new Toggle("share_activity", () -> config.shareActivity, v -> {
@@ -111,16 +111,16 @@ public final class SetupScreen extends OrbitScreen {
 		return true;
 	}
 
-	private static boolean hasChatStyle() {
-		return HudLayout.components().stream().anyMatch(component -> component.type == HudComponent.Type.CHAT_STYLE);
+	private static boolean hasChatTabs() {
+		return HudLayout.components().stream().anyMatch(component -> component.type == HudComponent.Type.CHAT_TABS);
 	}
 
-	private static void setChatStyle(boolean on) {
+	private static void setChatTabs(boolean on) {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (on && !hasChatStyle()) {
-			HudLayout.add(HudComponent.Type.CHAT_STYLE, minecraft.getWindow().getGuiScaledWidth(), minecraft.getWindow().getGuiScaledHeight());
+		if (on && !hasChatTabs()) {
+			HudLayout.add(HudComponent.Type.CHAT_TABS, minecraft.getWindow().getGuiScaledWidth(), minecraft.getWindow().getGuiScaledHeight());
 		} else if (!on) {
-			HudLayout.components().stream().filter(component -> component.type == HudComponent.Type.CHAT_STYLE).toList().forEach(HudLayout::remove);
+			HudLayout.components().stream().filter(component -> component.type == HudComponent.Type.CHAT_TABS).toList().forEach(HudLayout::remove);
 		}
 		HudLayout.save();
 	}

@@ -198,6 +198,7 @@ public final class OrbitClient {
 		dev.orbit.cosmetic.client.chat.EmojiInput.register();
 		dev.orbit.cosmetic.client.social.PartyBanner.register();
 		dev.orbit.cosmetic.client.social.FloatingChats.register();
+		dev.orbit.cosmetic.client.chat.ChatTabs.register();
 		dev.orbit.cosmetic.client.social.SocialPopups.register();
 
 		library.reload();
@@ -386,6 +387,7 @@ public final class OrbitClient {
 		}
 		dev.orbit.cosmetic.client.video.RecordKey.tick();
 		dev.orbit.cosmetic.client.social.FloatingChats.tick();
+		dev.orbit.cosmetic.client.chat.ChatTabs.tick();
 		dev.orbit.cosmetic.client.lobby.Lobby.tick();
 		dev.orbit.cosmetic.client.gui.MenuPlayer.tick();
 		OrbitKeys.tick(minecraft);

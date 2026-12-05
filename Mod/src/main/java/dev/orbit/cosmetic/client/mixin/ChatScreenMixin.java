@@ -12,7 +12,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Tab while emojis are offered writes the first one, before Minecraft completes names with it. */
+/**
+ * Tab while emojis are offered writes the first one, before Minecraft completes names with it; Enter sends to the
+ * conversation the chat's tabs show (see ChatTabs).
+ */
 @Mixin(ChatScreen.class)
 abstract class ChatScreenMixin {
 	//? if >=1.21.9 {
@@ -30,6 +33,9 @@ abstract class ChatScreenMixin {
 	@Unique
 	private void orbit$complete(OrbitKey key, CallbackInfoReturnable<Boolean> cir) {
 		if (key.key() == InputConstants.KEY_TAB && !key.hasShiftDown() && !key.hasControlDown() && EmojiInput.tab((ChatScreen) (Object) this)) {
+			cir.setReturnValue(true);
+		} else if ((key.key() == InputConstants.KEY_RETURN || key.key() == InputConstants.KEY_NUMPADENTER)
+			&& dev.orbit.cosmetic.client.chat.ChatTabs.enter((ChatScreen) (Object) this)) {
 			cir.setReturnValue(true);
 		}
 	}

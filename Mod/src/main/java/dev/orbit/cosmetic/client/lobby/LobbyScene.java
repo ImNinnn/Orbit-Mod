@@ -126,29 +126,36 @@ final class LobbyScene {
 
 	// ---------------------------------------------------------------- the world
 
-	static void leaving() {
+	/**
+	 * Captures what is around the player as they leave a world; what keeps it (shown in the lobby and saved), to run
+	 * once the panorama is taken there too, or null when nothing was captured.
+	 */
+	static @Nullable Runnable leaving() {
 		Minecraft minecraft = Minecraft.getInstance();
 		ClientConfig config = OrbitClient.get().config();
 		if (minecraft.level == null || minecraft.player == null || config.lobby == ClientConfig.LobbyMode.NEVER && !config.saveLobbyWorld) {
-			return;
+			return null;
 		}
 		try {
 			if (minecraft.getConnection() != null) {
 				LobbyStage.remember(minecraft.getConnection().registryAccess());
 			}
 			LobbyWorld captured = LobbyWorld.capture(minecraft.level, minecraft.player);
-			show(captured);
-			loaded = true;
-			Path file = OrbitClient.get().paths().lobbyWorld();
-			Util.ioPool().execute(() -> {
-				try {
-					captured.save(file);
-				} catch (IOException | RuntimeException e) {
-					LobbyStage.log("the world was not saved", e);
-				}
-			});
+			return () -> {
+				show(captured);
+				loaded = true;
+				Path file = OrbitClient.get().paths().lobbyWorld();
+				Util.ioPool().execute(() -> {
+					try {
+						captured.save(file);
+					} catch (IOException | RuntimeException e) {
+						LobbyStage.log("the world was not saved", e);
+					}
+				});
+			};
 		} catch (RuntimeException e) {
 			LobbyStage.log("the world was not captured", e);
+			return null;
 		}
 	}
 
