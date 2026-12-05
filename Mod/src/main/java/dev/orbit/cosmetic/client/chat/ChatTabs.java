@@ -264,6 +264,28 @@ public final class ChatTabs {
 		return Minecraft.getInstance().options.chatScale().get().floatValue();
 	}
 
+	/** The game's chat, as last drawn (its lines decide where the tabs are over it). */
+	private static @Nullable ChatComponent gameChat;
+
+	/**
+	 * Where the tab bar's top is: over the chat's area for Orbit's tabs; for the game's chat, just over its top line
+	 * (as many lines as it shows, open).
+	 */
+	private static int tabsTop(int[] area) {
+		int bottom = area[1] + area[3];
+		if (tab != Tab.HERE) {
+			return area[1] - TABS;
+		}
+		ChatComponent game = gameChat;
+		int lines = 0;
+		if (game != null) {
+			lines = Math.min(((dev.orbit.cosmetic.client.mixin.ChatComponentAccessor) game).orbit$lines().size(), game.getLinesPerPage());
+		}
+		double spacing = Minecraft.getInstance().options.chatLineSpacing().get();
+		int lineHeight = (int) (9.0 * (spacing + 1.0));
+		return Math.max(0, bottom - Math.round(lines * lineHeight * chatScale()) - TABS);
+	}
+
 	/** The game's chat, open, on the screen: {left, top, width, height}. */
 	private static int[] chatArea(int screenWidth, int screenHeight) {
 		var options = Minecraft.getInstance().options;
@@ -287,7 +309,8 @@ public final class ChatTabs {
 	 * Draws the chat's tabs (and what Orbit shows in place of the game's chat) before the game draws its chat; true
 	 * when the game's chat is not drawn now.
 	 */
-	public static boolean draw(OrbitGraphics graphics, int mouseX, int mouseY) {
+	public static boolean draw(OrbitGraphics graphics, ChatComponent game, int mouseX, int mouseY) {
+		gameChat = game;
 		HudComponent component = component();
 		if (component == null) {
 			return false;
@@ -305,8 +328,18 @@ public final class ChatTabs {
 			if (chat == null) {
 				return false;
 			}
-			drawRecent(graphics, chat, x, top, w, bottom);
+			drawRecent(graphics, component, chat, x, top, w, bottom);
 			return true;
+		}
+		if (tab == Tab.HERE) {
+			// The game's own chat as it is, the tabs just over its top line.
+			int tabsTop = tabsTop(area);
+			if (component.background) {
+				graphics.fill(x, tabsTop, x + w, tabsTop + TABS, PANEL);
+			}
+			drawTabs(graphics, component, x, tabsTop, w, mouseX, mouseY);
+			graphics.layer();
+			return false;
 		}
 		if (component.background) {
 			graphics.fill(x, top - TABS, x + w, bottom + 2, PANEL);
@@ -314,8 +347,6 @@ public final class ChatTabs {
 		drawTabs(graphics, component, x, top - TABS, w, mouseX, mouseY);
 		switch (tab) {
 			case HERE -> {
-				// The game's own chat, drawn over this.
-				graphics.layer();
 				return false;
 			}
 			case PARTY -> {
@@ -468,17 +499,21 @@ public final class ChatTabs {
 		graphics.disableScissor();
 	}
 
-	/** While playing: the conversation's last messages, as the game shows its own (name and text), fading away. */
-	private static void drawRecent(OrbitGraphics graphics, UUID chat, int x, int top, int w, int bottom) {
+	/**
+	 * While playing: the conversation's last messages as bubbles (the player's own on the right, the others' under their
+	 * name), fading away as the game's chat lines do.
+	 */
+	private static void drawRecent(OrbitGraphics graphics, HudComponent component, UUID chat, int x, int top, int w, int bottom) {
 		Minecraft minecraft = Minecraft.getInstance();
 		Font font = minecraft.font;
 		Social social = social();
+		UUID me = social.me();
 		List<Social.Entry> entries = social.chat(chat);
 		double now = System.currentTimeMillis() / 1000.0;
 		float opacity = minecraft.options.chatOpacity().get().floatValue() * 0.9F + 0.1F;
-		float background = minecraft.options.textBackgroundOpacity().get().floatValue();
 		int unfocused = Math.round(ChatComponent.getHeight(minecraft.options.chatHeightUnfocused().get()) * chatScale());
 		int limit = Math.max(top, bottom - unfocused);
+		int bubbleMax = Math.max(40, (w - 12) * 4 / 5);
 		int y = bottom;
 		for (int i = entries.size() - 1; i >= 0 && y > limit; i--) {
 			Social.Entry entry = entries.get(i);
@@ -486,17 +521,32 @@ public final class ChatTabs {
 			if (age > SHOWN_SECONDS) {
 				break;
 			}
-			float alpha = (float) Clamp.clamp((SHOWN_SECONDS - age) * 1.0, 0, 1) * opacity;
-			Component line = Component.literal(social.nameOf(entry.from()) + ": ").withStyle(ChatFormatting.GRAY)
-				.append(Component.literal(ConversationView.preview(entry)).withStyle(ChatFormatting.WHITE));
-			List<FormattedCharSequence> lines = font.split(line, w - 8);
-			for (int l = lines.size() - 1; l >= 0 && y > limit; l--) {
-				y -= 9;
-				int a = Math.round(alpha * 255);
-				if (a > 3) {
-					graphics.fill(x, y, x + w, y + 9, Math.round(alpha * background * 255) << 24);
-					graphics.text(font, lines.get(l), x + 4, y + 1, 0xFFFFFF | a << 24, true);
-				}
+			// As the game's lines fade: the last second.
+			float fade = (float) Clamp.clamp(SHOWN_SECONDS - age, 0, 1);
+			int alpha = Math.round(fade * fade * opacity * 255);
+			if (alpha <= 3) {
+				continue;
+			}
+			boolean mine = me != null && entry.mine(me);
+			List<FormattedCharSequence> lines = font.split(Component.literal(ConversationView.preview(entry)), bubbleMax - 8);
+			int bw = 8;
+			for (FormattedCharSequence line : lines) {
+				bw = Math.max(bw, font.width(line) + 8);
+			}
+			int bh = lines.size() * 9 + 5;
+			y -= bh + 3;
+			int bx = mine ? x + w - 6 - bw : x + 6;
+			int fill = (mine ? component.accent : 0x34343C) | alpha * 225 / 255 << 24;
+			Theme.bubble(graphics, bx, y, bw, bh, fill, 1, mine);
+			int ly = y + 3;
+			for (FormattedCharSequence line : lines) {
+				graphics.text(font, line, bx + 4, ly, component.color | alpha << 24, false);
+				ly += 9;
+			}
+			Social.Entry before = i > 0 ? entries.get(i - 1) : null;
+			if (!mine && (before == null || !before.from().equals(entry.from()) || entry.at() - before.at() > SHOWN_SECONDS)) {
+				y -= 10;
+				graphics.text(font, Theme.clip(font, Component.literal(social.nameOf(entry.from())), w - 12), bx + 1, y + 1, 0xA3A3AD | alpha << 24, true);
 			}
 		}
 	}
@@ -524,7 +574,7 @@ public final class ChatTabs {
 		int top = area[1];
 		int w = area[2];
 		int bottom = top + area[3];
-		if (Theme.inside(mouseX, mouseY, x, top - TABS, w, TABS)) {
+		if (Theme.inside(mouseX, mouseY, x, tabsTop(area), w, TABS)) {
 			Tab[] tabs = Tab.values();
 			int i = Clamp.clamp((int) ((mouseX - x) / Math.max(1, w / tabs.length)), 0, tabs.length - 1);
 			show(tabs[i]);
