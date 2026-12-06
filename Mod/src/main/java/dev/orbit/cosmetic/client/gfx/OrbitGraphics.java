@@ -50,11 +50,49 @@ public final class OrbitGraphics {
 		return graphics;
 	}
 
+	// ---------------------------------------------------------------- fading
+
+	/** How opaque everything drawn now is, 0 to 1 (screens and their parts fading in). */
+	private static float fade = 1;
+
+	/**
+	 * Draws what follows as see-through as {@code alpha} makes it (inside another fade, both together), until
+	 * {@link #endFade} is given what this returns. Rectangles, text, icons and pictures fade; items, players' faces
+	 * and 3D models do not.
+	 */
+	public static float fade(float alpha) {
+		float was = fade;
+		fade = was * Math.max(0, Math.min(1, alpha));
+		return was;
+	}
+
+	public static void endFade(float was) {
+		fade = was;
+	}
+
+	/** A colour faded as everything is now. */
+	private static int faded(int color) {
+		if (fade >= 1) {
+			return color;
+		}
+		return Math.round((color >>> 24) * fade) << 24 | color & 0xFFFFFF;
+	}
+
+	/** A text colour without alpha is opaque (as Minecraft takes it). */
+	private static int textColor(int color) {
+		return (color >>> 24) < 4 ? color | 0xFF000000 : color;
+	}
+
+	/** Text this faded is not drawn: Minecraft takes text colours with almost no alpha as opaque. */
+	private static boolean hidden(int color) {
+		return fade < 1 && (color >>> 24) < 5;
+	}
+
 	// ---------------------------------------------------------------- shapes
 
 	/** A filled rectangle from (x0, y0) to (x1, y1), in ARGB. */
 	public void fill(int x0, int y0, int x1, int y1, int color) {
-		graphics.fill(x0, y0, x1, y1, color);
+		graphics.fill(x0, y0, x1, y1, faded(color));
 	}
 
 	/**
@@ -62,41 +100,65 @@ public final class OrbitGraphics {
 	 * outline is put off to the end of the frame, where it ignores the position, scale and clipping of the moment).
 	 */
 	public void outline(int x, int y, int width, int height, int color) {
-		graphics.fill(x, y, x + width, y + 1, color);
-		graphics.fill(x, y + height - 1, x + width, y + height, color);
-		graphics.fill(x, y + 1, x + 1, y + height - 1, color);
-		graphics.fill(x + width - 1, y + 1, x + width, y + height - 1, color);
+		fill(x, y, x + width, y + 1, color);
+		fill(x, y + height - 1, x + width, y + height, color);
+		fill(x, y + 1, x + 1, y + height - 1, color);
+		fill(x + width - 1, y + 1, x + width, y + height - 1, color);
 	}
 
 	/** A rectangle fading from one colour at the top to another at the bottom. */
 	public void fillGradient(int x0, int y0, int x1, int y1, int top, int bottom) {
-		graphics.fillGradient(x0, y0, x1, y1, top, bottom);
+		graphics.fillGradient(x0, y0, x1, y1, faded(top), faded(bottom));
 	}
 
 	// ---------------------------------------------------------------- text
 
 	public void text(Font font, String text, int x, int y, int color) {
-		graphics.text(font, text, x, y, color);
+		int faded = faded(textColor(color));
+		if (hidden(faded)) {
+			return;
+		}
+		graphics.text(font, text, x, y, faded);
 	}
 
 	public void text(Font font, String text, int x, int y, int color, boolean shadow) {
-		graphics.text(font, text, x, y, color, shadow);
+		int faded = faded(textColor(color));
+		if (hidden(faded)) {
+			return;
+		}
+		graphics.text(font, text, x, y, faded, shadow);
 	}
 
 	public void text(Font font, Component text, int x, int y, int color) {
-		graphics.text(font, text, x, y, color);
+		int faded = faded(textColor(color));
+		if (hidden(faded)) {
+			return;
+		}
+		graphics.text(font, text, x, y, faded);
 	}
 
 	public void text(Font font, Component text, int x, int y, int color, boolean shadow) {
-		graphics.text(font, text, x, y, color, shadow);
+		int faded = faded(textColor(color));
+		if (hidden(faded)) {
+			return;
+		}
+		graphics.text(font, text, x, y, faded, shadow);
 	}
 
 	public void text(Font font, FormattedCharSequence text, int x, int y, int color) {
-		graphics.text(font, text, x, y, color);
+		int faded = faded(textColor(color));
+		if (hidden(faded)) {
+			return;
+		}
+		graphics.text(font, text, x, y, faded);
 	}
 
 	public void text(Font font, FormattedCharSequence text, int x, int y, int color, boolean shadow) {
-		graphics.text(font, text, x, y, color, shadow);
+		int faded = faded(textColor(color));
+		if (hidden(faded)) {
+			return;
+		}
+		graphics.text(font, text, x, y, faded, shadow);
 	}
 
 	/**
@@ -108,24 +170,40 @@ public final class OrbitGraphics {
 		if (hover) {
 			net.minecraft.client.gui.ActiveTextCollector collector = graphics.textRenderer(GuiGraphicsExtractor.HoveredTextEffects.TOOLTIP_AND_CURSOR);
 			collector.accept(net.minecraft.client.gui.TextAlignment.LEFT, x, y, collector.defaultParameters().withPose(new org.joml.Matrix3x2f(graphics.pose()))
-				.withOpacity((color >>> 24) / 255F), text);
+				.withOpacity((faded(color) >>> 24) / 255F), text);
 			return;
 		}
 		//?}
-		graphics.text(font, text, x, y, color, false);
+		int faded = faded(textColor(color));
+		if (hidden(faded)) {
+			return;
+		}
+		graphics.text(font, text, x, y, faded, false);
 	}
 
 	/** Text centred on x (with a shadow). */
 	public void centeredText(Font font, String text, int x, int y, int color) {
-		graphics.centeredText(font, text, x, y, color);
+		int faded = faded(textColor(color));
+		if (hidden(faded)) {
+			return;
+		}
+		graphics.centeredText(font, text, x, y, faded);
 	}
 
 	public void centeredText(Font font, Component text, int x, int y, int color) {
-		graphics.centeredText(font, text, x, y, color);
+		int faded = faded(textColor(color));
+		if (hidden(faded)) {
+			return;
+		}
+		graphics.centeredText(font, text, x, y, faded);
 	}
 
 	public void centeredText(Font font, FormattedCharSequence text, int x, int y, int color) {
-		graphics.centeredText(font, text, x, y, color);
+		int faded = faded(textColor(color));
+		if (hidden(faded)) {
+			return;
+		}
+		graphics.centeredText(font, text, x, y, faded);
 	}
 
 	// ---------------------------------------------------------------- pictures
@@ -133,12 +211,16 @@ public final class OrbitGraphics {
 	//? if >=1.21.6 {
 	/** A GUI sprite (Orbit's icons, Minecraft's HUD sprites) stretched over the rectangle. */
 	public void sprite(Identifier sprite, int x, int y, int width, int height) {
+		if (fade < 1) {
+			sprite(sprite, x, y, width, height, 0xFFFFFFFF);
+			return;
+		}
 		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height);
 	}
 
 	/** A GUI sprite tinted with an ARGB colour (white keeps it as it is; the alpha fades it). */
 	public void sprite(Identifier sprite, int x, int y, int width, int height, int color) {
-		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height, color);
+		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height, faded(color));
 	}
 
 	/**
@@ -151,6 +233,13 @@ public final class OrbitGraphics {
 
 	/** A whole texture (a screenshot, a server's icon, a group's picture) from (x0, y0) to (x1, y1), with UVs from 0 to 1. */
 	public void image(Identifier texture, int x0, int y0, int x1, int y1, float u0, float u1, float v0, float v1) {
+		if (fade < 1) {
+			// Tinted: the same part of the texture, in a size where the UVs are whole numbers.
+			int size = 1 << 16;
+			graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x0, y0, u0 * size, v0 * size, x1 - x0, y1 - y0, Math.round((u1 - u0) * size), Math.round((v1 - v0) * size),
+				size, size, faded(0xFFFFFFFF));
+			return;
+		}
 		graphics.blit(texture, x0, y0, x1, y1, u0, u1, v0, v1);
 	}
 
@@ -159,12 +248,16 @@ public final class OrbitGraphics {
 	 * by {@code height}, drawn 1:1 at (x, y) (repeated when the part is wider than the texture).
 	 */
 	public void texture(Identifier texture, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight) {
+		if (fade < 1) {
+			texture(texture, x, y, u, v, width, height, textureWidth, textureHeight, 0xFFFFFFFF);
+			return;
+		}
 		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, width, height, textureWidth, textureHeight);
 	}
 
 	/** The same, tinted with an ARGB colour (the alpha fades it). */
 	public void texture(Identifier texture, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight, int color) {
-		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, width, height, textureWidth, textureHeight, color);
+		graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, width, height, textureWidth, textureHeight, faded(color));
 	}
 	//?} else {
 	/*// Before 1.21.6 pictures are drawn straight away with the shader's state: blending is switched on for them (the
@@ -181,6 +274,7 @@ public final class OrbitGraphics {
 	}
 
 	public void sprite(Identifier sprite, int x, int y, int width, int height, int color) {
+		color = faded(color);
 		graphics.setColor((color >> 16 & 0xFF) / 255F, (color >> 8 & 0xFF) / 255F, (color & 0xFF) / 255F, (color >>> 24) / 255F);
 		sprite(sprite, x, y, width, height);
 		graphics.setColor(1, 1, 1, 1);

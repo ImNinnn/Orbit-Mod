@@ -264,6 +264,8 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 
 	/** The list glides as it scrolls. */
 	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
+	/** The entries fade in one after another, as the screen opens and each time another category shows. */
+	private final dev.orbit.cosmetic.client.gui.ui.Reveal reveal = new dev.orbit.cosmetic.client.gui.ui.Reveal();
 	private int contentHeight;
 	private @Nullable Row dragging;
 	private long cacheBytes = -1;
@@ -320,6 +322,9 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 		int y = panelY + HEADER + 4;
 		for (Category entry : Category.values()) {
 			addRenderableWidget(new FlatButton(panelX + 4, y, sideW - 8, 16, entry.label(), null, FlatButton.Style.GHOST, b -> {
+				if (category != entry) {
+					reveal.restart();
+				}
 				category = entry;
 				scroll = 0;
 				rebuildWidgets();
@@ -578,10 +583,16 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 		drawWidgets(graphics, mouseX, mouseY, partialTick);
 		graphics.enableScissor(contentX, contentY, contentX + contentW, contentY + contentH);
 		int y = contentY - (int) scroll;
+		reveal.begin();
 		for (Row row : rows) {
 			int height = row.height(this, contentW);
 			if (y + height >= contentY && y <= contentY + contentH) {
-				row.draw(this, graphics, contentX, y, contentW, height, mouseX, mouseY);
+				float was = reveal.item();
+				try {
+					row.draw(this, graphics, contentX, y, contentW, height, mouseX, mouseY);
+				} finally {
+					reveal.done(was);
+				}
 			}
 			y += height + ROW_GAP;
 		}

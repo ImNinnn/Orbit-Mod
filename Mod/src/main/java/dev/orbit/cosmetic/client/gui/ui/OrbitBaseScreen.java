@@ -52,7 +52,7 @@ public abstract class OrbitBaseScreen extends Screen {
 		background(OrbitGraphics.of(graphics), mouseX, mouseY, partialTick);
 		*///?}
 		OrbitGraphics orbit = OrbitGraphics.of(graphics);
-		boolean moved = beginMoving(orbit);
+		float moved = beginMoving(orbit);
 		try {
 			draw(orbit, mouseX, mouseY, partialTick);
 		} finally {
@@ -77,8 +77,8 @@ public abstract class OrbitBaseScreen extends Screen {
 	private static final float OPEN_SECONDS = 0.34f;
 	private static final float SWITCH_SECONDS = 0.26f;
 	/** How long the buttons' wave lasts, from the first to the last, and each one's coming. */
-	private static final float WAVE_SECONDS = 0.22f;
-	private static final float WIDGET_SECONDS = 0.26f;
+	private static final float WAVE_SECONDS = 0.18f;
+	private static final float WIDGET_SECONDS = 0.22f;
 
 	/** The kind of Orbit screen drawn last, whether it moved as it opened, and when: what a new screen came from. */
 	private static @Nullable Class<?> lastDrawn;
@@ -90,8 +90,8 @@ public abstract class OrbitBaseScreen extends Screen {
 	private Opening opening = Opening.NONE;
 	private long openedAt;
 	private final List<SmoothScroll> scrolls = new ArrayList<>();
-	/** The background began moving with the content (see {@link #contentBegins}). */
-	private boolean backgroundMoved;
+	/** The background began moving with the content (see {@link #contentBegins}): the fade it found, NaN for not. */
+	private float backgroundMoved = Float.NaN;
 
 	/** Whether the screen opens and switches with movement (Orbit's full screens; not overlays like the emote wheel). */
 	protected boolean animatesOpening() {
@@ -159,26 +159,27 @@ public abstract class OrbitBaseScreen extends Screen {
 	}
 
 	/**
-	 * Starts moving what the screen draws: unfolding down from its top line as it opens, sliding in from the side as
-	 * it switches. Whether anything was started (to end in {@link #endMoving}).
+	 * Starts moving what the screen draws, fading it in: unfolding down from its top line as it opens, sliding in
+	 * from the side as it switches. The fade it found (to end in {@link #endMoving}), NaN when nothing moves.
 	 */
-	private boolean beginMoving(OrbitGraphics graphics) {
+	private float beginMoving(OrbitGraphics graphics) {
 		if (opening == Opening.NONE || progress() >= 1) {
-			return false;
+			return Float.NaN;
 		}
 		if (opening == Opening.OPEN) {
 			graphics.enableScissor(0, 0, width, unfolded());
 		} else {
 			graphics.push();
-			graphics.translate((opening == Opening.BACK ? -1 : 1) * 28 * (1 - progress()), 0);
+			graphics.translate((opening == Opening.BACK ? -1 : 1) * 20 * (1 - progress()), 0);
 		}
-		return true;
+		return OrbitGraphics.fade(0.25f + 0.75f * progress());
 	}
 
-	private void endMoving(OrbitGraphics graphics, boolean moved) {
-		if (!moved) {
+	private void endMoving(OrbitGraphics graphics, float moved) {
+		if (Float.isNaN(moved)) {
 			return;
 		}
+		OrbitGraphics.endFade(moved);
 		if (opening == Opening.OPEN) {
 			graphics.disableScissor();
 		} else {
@@ -191,7 +192,7 @@ public abstract class OrbitBaseScreen extends Screen {
 	 * content as the screen opens or switches.
 	 */
 	protected final void contentBegins(OrbitGraphics graphics) {
-		if (!backgroundMoved) {
+		if (Float.isNaN(backgroundMoved)) {
 			backgroundMoved = beginMoving(graphics);
 		}
 	}
@@ -206,8 +207,8 @@ public abstract class OrbitBaseScreen extends Screen {
 	}
 
 	/**
-	 * How far a widget at this place has come in (0 to a little over 1, then 1): the buttons come in a wave from
-	 * the top as the screen opens or switches.
+	 * How far a widget at this place has faded in (0 to 1; 1 once done): the buttons come in a wave from the top as
+	 * the screen opens or switches.
 	 */
 	static float waveAt(int x, int y) {
 		if (!(dev.orbit.cosmetic.client.compat.Compat.screen() instanceof OrbitBaseScreen screen) || screen.opening == Opening.NONE) {
@@ -222,13 +223,8 @@ public abstract class OrbitBaseScreen extends Screen {
 		float across = Math.max(0, Math.min(1, x / (float) Math.max(1, screen.width)));
 		float start = (screen.opening == Opening.OPEN ? 0.06f : 0) + WAVE_SECONDS * (0.8f * down + 0.2f * across);
 		float t = Math.max(0, Math.min(1, (elapsed - start) / WIDGET_SECONDS));
-		if (t <= 0) {
-			return 0;
-		}
-		// Eased past the end and back: each button settles into place.
-		float c1 = 1.5f;
-		float back = t - 1;
-		return 1 + (c1 + 1) * back * back * back + c1 * back * back;
+		float out = 1 - t;
+		return 1 - out * out * out;
 	}
 
 	/**
@@ -253,12 +249,12 @@ public abstract class OrbitBaseScreen extends Screen {
 
 	/** The background, then the end of what its panels started moving. */
 	private void background(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		backgroundMoved = false;
+		backgroundMoved = Float.NaN;
 		try {
 			drawBackground(graphics, mouseX, mouseY, partialTick);
 		} finally {
 			endMoving(graphics, backgroundMoved);
-			backgroundMoved = false;
+			backgroundMoved = Float.NaN;
 		}
 	}
 

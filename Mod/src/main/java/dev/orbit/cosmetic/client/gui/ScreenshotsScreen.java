@@ -43,6 +43,8 @@ public final class ScreenshotsScreen extends OrbitScreen {
 	private String search = "";
 	private @org.jspecify.annotations.Nullable EditBox searchBox;
 	private double scroll;
+	/** The tiles fade in one after another, as the screen opens and each time another tab shows. */
+	private final dev.orbit.cosmetic.client.gui.ui.Reveal reveal = new dev.orbit.cosmetic.client.gui.ui.Reveal();
 
 	/** The list glides as it scrolls. */
 	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
@@ -107,6 +109,7 @@ public final class ScreenshotsScreen extends OrbitScreen {
 		addRenderableWidget(FlatButton.icon(right - 40, panelY() + 3, 18, small ? "image" : "grid", Component.translatable(small ? "orbit_cosmetic.screenshots.large" : "orbit_cosmetic.screenshots.small"),
 			FlatButton.Style.SECONDARY, b -> {
 				small = !small;
+				reveal.restart();
 				rebuildWidgets();
 			}));
 		// Like the Orbit menu's: a dark field with the search icon, then the text.
@@ -126,6 +129,9 @@ public final class ScreenshotsScreen extends OrbitScreen {
 			Component label = Component.translatable("orbit_cosmetic.screenshots." + entry.name().toLowerCase(Locale.ROOT));
 			int tabW = font.width(label) + 16;
 			addRenderableWidget(new FlatButton(tabX, tabY, tabW, 16, label, null, FlatButton.Style.GHOST, b -> {
+				if (tab != entry) {
+					reveal.restart();
+				}
 				tab = entry;
 				scroll = 0;
 				rebuildWidgets();
@@ -182,6 +188,7 @@ public final class ScreenshotsScreen extends OrbitScreen {
 		String currentGroup = null;
 		int column = 0;
 		ScreenshotLibrary.Shot hovered = null;
+		reveal.begin();
 		for (ScreenshotLibrary.Shot shot : list) {
 			Component group = group(shot.modified());
 			if (!group.getString().equals(currentGroup)) {
@@ -202,40 +209,45 @@ public final class ScreenshotsScreen extends OrbitScreen {
 				continue;
 			}
 			placed.add(new Placed(shot, x, y, tileW, tileH));
-			graphics.fill(x, y, x + tileW, y + tileH, Theme.PANEL_2);
-			ScreenshotLibrary.Thumbnail thumbnail = orbit().screenshots().thumbnail(shot.path(), small ? 160 : 320);
-			if (thumbnail != null) {
-				// Covers the tile, cut to its shape.
-				float imageRatio = thumbnail.width() / (float) thumbnail.height();
-				float tileRatio = tileW / (float) tileH;
-				float u0 = 0;
-				float u1 = 1;
-				float v0 = 0;
-				float v1 = 1;
-				if (imageRatio > tileRatio) {
-					float cut = (1 - tileRatio / imageRatio) / 2;
-					u0 = cut;
-					u1 = 1 - cut;
-				} else {
-					float cut = (1 - imageRatio / tileRatio) / 2;
-					v0 = cut;
-					v1 = 1 - cut;
+			float was = reveal.item();
+			try {
+				graphics.fill(x, y, x + tileW, y + tileH, Theme.PANEL_2);
+				ScreenshotLibrary.Thumbnail thumbnail = orbit().screenshots().thumbnail(shot.path(), small ? 160 : 320);
+				if (thumbnail != null) {
+					// Covers the tile, cut to its shape.
+					float imageRatio = thumbnail.width() / (float) thumbnail.height();
+					float tileRatio = tileW / (float) tileH;
+					float u0 = 0;
+					float u1 = 1;
+					float v0 = 0;
+					float v1 = 1;
+					if (imageRatio > tileRatio) {
+						float cut = (1 - tileRatio / imageRatio) / 2;
+						u0 = cut;
+						u1 = 1 - cut;
+					} else {
+						float cut = (1 - imageRatio / tileRatio) / 2;
+						v0 = cut;
+						v1 = 1 - cut;
+					}
+					graphics.image(thumbnail.id(), x, y, x + tileW, y + tileH, u0, u1, v0, v1);
 				}
-				graphics.image(thumbnail.id(), x, y, x + tileW, y + tileH, u0, u1, v0, v1);
-			}
-			if (shot.isVideo()) {
-				if (shot.path().equals(previewOf) && preview != null) {
-					drawPreview(graphics, x, y, tileW, tileH);
+				if (shot.isVideo()) {
+					if (shot.path().equals(previewOf) && preview != null) {
+						drawPreview(graphics, x, y, tileW, tileH);
+					}
+					ScreenshotToasts.videoBadge(graphics, orbit().screenshots(), shot, x, y + tileH);
 				}
-				ScreenshotToasts.videoBadge(graphics, orbit().screenshots(), shot, x, y + tileH);
-			}
-			boolean hot = mouseX >= x && mouseY >= y && mouseX < x + tileW && mouseY < y + tileH && mouseY >= gridTop && mouseY < gridBottom;
-			if (hot) {
-				hovered = shot;
-				graphics.outline(x - 1, y - 1, tileW + 2, tileH + 2, Theme.EDGE_HOT);
-			}
-			if (shot.favorite()) {
-				Theme.icon(graphics, "heart", x + tileW - 12, y + 3, Theme.RED);
+				boolean hot = mouseX >= x && mouseY >= y && mouseX < x + tileW && mouseY < y + tileH && mouseY >= gridTop && mouseY < gridBottom;
+				if (hot) {
+					hovered = shot;
+					graphics.outline(x - 1, y - 1, tileW + 2, tileH + 2, Theme.EDGE_HOT);
+				}
+				if (shot.favorite()) {
+					Theme.icon(graphics, "heart", x + tileW - 12, y + 3, Theme.RED);
+				}
+			} finally {
+				reveal.done(was);
 			}
 		}
 		contentHeight = list.isEmpty() ? 0 : y + tileH + (int) scroll - gridTop;

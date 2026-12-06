@@ -75,6 +75,8 @@ public final class ContentScreen extends OrbitScreen {
 	private @Nullable String armedRemove;
 	private @Nullable EditBox searchBox;
 	private double scroll;
+	/** The rows fade in one after another, as the screen opens and each time another list shows. */
+	private final dev.orbit.cosmetic.client.gui.ui.Reveal reveal = new dev.orbit.cosmetic.client.gui.ui.Reveal();
 
 	/** The list glides as it scrolls. */
 	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
@@ -180,6 +182,14 @@ public final class ContentScreen extends OrbitScreen {
 					Minecraft.getInstance().stop();
 				}
 			}));
+			// With Hotwire, the mods changed can go into the running game instead.
+			if (dev.orbit.cosmetic.client.content.HotwireBridge.ready() && !content.liveChanges().isEmpty()) {
+				Component apply = Component.translatable("orbit_cosmetic.content.apply_now");
+				int applyWidth = font.width(apply) + 28;
+				addRenderableWidget(new FlatButton(right - 28 - width - applyWidth, py() + 3, applyWidth, 18, apply, "check", FlatButton.Style.SECONDARY,
+					b -> Compat.setScreen(new HotwireScreen(this)))).setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+						Component.translatable("orbit_cosmetic.content.apply_now.tooltip")));
+			}
 		}
 		// The kinds, down the side.
 		int y = py() + HEADER + 6;
@@ -286,6 +296,7 @@ public final class ContentScreen extends OrbitScreen {
 					onlyDisabled = !onlyDisabled;
 				}
 				scroll = 0;
+				reveal.restart();
 				rebuildWidgets();
 			})).setSelected(updatesChip ? onlyUpdates : onlyDisabled);
 			x += width + 4;
@@ -303,6 +314,7 @@ public final class ContentScreen extends OrbitScreen {
 				int index = installedCategory == null ? -1 : categories.indexOf(installedCategory);
 				installedCategory = index + 1 >= categories.size() ? null : categories.get(index + 1);
 				scroll = 0;
+				reveal.restart();
 				rebuildWidgets();
 			}));
 			category.setSelected(installedCategory != null);
@@ -318,6 +330,7 @@ public final class ContentScreen extends OrbitScreen {
 		searchBox.setResponder(text -> {
 			installedQuery = text.strip();
 			scroll = 0;
+			reveal.restart();
 		});
 		addRenderableWidget(searchBox);
 	}
@@ -363,6 +376,7 @@ public final class ContentScreen extends OrbitScreen {
 		results.clear();
 		total = 0;
 		scroll = 0;
+		reveal.restart();
 		status = null;
 		armedRemove = null;
 		rebuildWidgets();
@@ -395,6 +409,7 @@ public final class ContentScreen extends OrbitScreen {
 			results.clear();
 			total = 0;
 			scroll = 0;
+			reveal.restart();
 		}
 		int generation = ++searchGeneration;
 		loading = true;
@@ -469,6 +484,7 @@ public final class ContentScreen extends OrbitScreen {
 		graphics.enableScissor(x, top, x + width, bottom);
 		int y = top - (int) scroll;
 		Component tooltip = null;
+		reveal.begin();
 		if (browsing) {
 			boolean hideInstalled = filter().hideInstalled;
 			for (ContentProject project : results) {
@@ -476,8 +492,13 @@ public final class ContentScreen extends OrbitScreen {
 					continue;
 				}
 				if (y + ROW >= top && y <= bottom) {
-					Component hovered = browseRow(graphics, project, x, y, width, mouseX, mouseY, top, bottom);
-					tooltip = hovered != null ? hovered : tooltip;
+					float was = reveal.item();
+					try {
+						Component hovered = browseRow(graphics, project, x, y, width, mouseX, mouseY, top, bottom);
+						tooltip = hovered != null ? hovered : tooltip;
+					} finally {
+						reveal.done(was);
+					}
 				}
 				y += ROW;
 			}
@@ -488,8 +509,13 @@ public final class ContentScreen extends OrbitScreen {
 		} else {
 			for (ContentManager.Installed item : shownInstalled()) {
 				if (y + ROW >= top && y <= bottom) {
-					Component hovered = installedRow(graphics, item, x, y, width, mouseX, mouseY, top, bottom);
-					tooltip = hovered != null ? hovered : tooltip;
+					float was = reveal.item();
+					try {
+						Component hovered = installedRow(graphics, item, x, y, width, mouseX, mouseY, top, bottom);
+						tooltip = hovered != null ? hovered : tooltip;
+					} finally {
+						reveal.done(was);
+					}
 				}
 				y += ROW;
 			}

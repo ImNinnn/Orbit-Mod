@@ -255,6 +255,8 @@ public final class OrbitMenuScreen extends OrbitScreen {
 
 	/** The grid glides as it scrolls (its tiles' click spots follow). */
 	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v, this::placeTileSpots);
+	/** The tiles fade in one after another, as the screen opens and each time another section shows. */
+	private final dev.orbit.cosmetic.client.gui.ui.Reveal reveal = new dev.orbit.cosmetic.client.gui.ui.Reveal();
 	private final Map<String, PreviewModel> previews = new HashMap<>();
 	/** Alternate textures picked for catalog items: shown, and given to the cosmetic when it is claimed. */
 	private static final Map<String, Integer> catalogStyles = new HashMap<>();
@@ -461,6 +463,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 
 	private void setSection(Section next) {
 		if (section != next) {
+			reveal.restart();
 			section = next;
 			lastSection = next;
 			selected = null;
@@ -1918,6 +1921,9 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		int top = gridY - (int) scroll;
 		Placed hovered = tileAt(mouseX, mouseY);
 		List<PreviewBatch.Entry> entries = new ArrayList<>();
+		// The tiles fade in one after another (their 3D previews show once they are half there).
+		java.util.Map<Placed, Float> shown = new java.util.IdentityHashMap<>();
+		reveal.begin();
 		for (Placed p : placed) {
 			int x = gridX + p.x();
 			int y = top + p.y();
@@ -1928,34 +1934,13 @@ public final class OrbitMenuScreen extends OrbitScreen {
 				Theme.separator(graphics, font, x, y + 4, p.w(), p.separator());
 				continue;
 			}
-			Item item = p.item();
-			boolean isSelected = selected != null && selected.key().equals(item.key());
-			graphics.fill(x, y, x + p.w(), y + p.h(), p == hovered ? Theme.PANEL_HOVER : Theme.PANEL_2);
-			int[] colors = tileColors(item);
-			if (colors != null) {
-				graphics.fillGradient(x + 1, y + 1, x + p.w() - 1, y + p.h() - 1, colors[0], colors[1]);
-			}
-			boolean capeTile = item instanceof CapeEntry || item instanceof OrbitCapeEntry;
-			int worn = wornCapeColor(item);
-			graphics.outline(x, y, p.w(), p.h(), worn != 0 ? worn : isSelected ? capeTile ? Theme.TEXT : Theme.RED : p == hovered ? Theme.BORDER_LIGHT : Theme.BORDER);
-			if (worn != 0) {
-				// Both capes stand out at a glance: the Minecraft one green, the Orbit one red.
-				graphics.outline(x + 1, y + 1, p.w() - 2, p.h() - 2, worn);
-				if (isSelected) {
-					graphics.outline(x - 1, y - 1, p.w() + 2, p.h() + 2, Theme.TEXT);
-				}
-			}
-			Theme.bevel(graphics, x + 1, y + 1, p.w() - 2, p.h() - 2, 1);
-			float yaw = p == hovered ? (float) (orbit().menuTime() * 6 % 360) : 25;
-			if (capeTile && p != hovered) {
-				yaw += 180; // capes are seen from behind
-			}
-			if (item instanceof BundleEntry) {
-				// A bundle: the player wearing all of it on the left, the list of items on the right.
-				entries.add(preview(item).entryIn(x - gridX + 3, y - gridY + 14, bundleSplit(p) - 6, p.h() - 30, yaw, 0, partialTick));
-			} else {
-				// Everything it wears fits in the tile, above the name.
-				entries.add(preview(item).entryIn(x - gridX + 3, y - gridY + 4, p.w() - 6, p.h() - 18, yaw, 0, partialTick));
+			float alpha = reveal.next();
+			shown.put(p, alpha);
+			float was = dev.orbit.cosmetic.client.gfx.OrbitGraphics.fade(alpha);
+			try {
+				drawTile(graphics, p, x, y, hovered, alpha >= 0.5f ? entries : null, partialTick);
+			} finally {
+				dev.orbit.cosmetic.client.gfx.OrbitGraphics.endFade(was);
 			}
 		}
 		PreviewBatch.grid(graphics, gridX, gridY, gridX + gridW, gridY + gridH, entries);
@@ -1965,16 +1950,58 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			if (p.item() == null || y + p.h() < gridY || y > gridY + gridH) {
 				continue;
 			}
-			drawTileOverlay(graphics, p, gridX + p.x(), y, mouseX, mouseY);
-			Hotspot spot = tileSpots.get(p.item().key());
-			if (spot != null) {
-				spot.drawFocus(graphics);
+			float was = dev.orbit.cosmetic.client.gfx.OrbitGraphics.fade(shown.getOrDefault(p, 1f));
+			try {
+				drawTileOverlay(graphics, p, gridX + p.x(), y, mouseX, mouseY);
+				Hotspot spot = tileSpots.get(p.item().key());
+				if (spot != null) {
+					spot.drawFocus(graphics);
+				}
+			} finally {
+				dev.orbit.cosmetic.client.gfx.OrbitGraphics.endFade(was);
 			}
 		}
 		graphics.disableScissor();
 		drawScrollbar(graphics);
 		if (placed.isEmpty()) {
 			drawEmpty(graphics);
+		}
+	}
+
+	/** A tile's frame and colours; its 3D preview goes into {@code entries} (null: not yet). */
+	private void drawTile(OrbitGraphics graphics, Placed p, int x, int y, @Nullable Placed hovered, @Nullable List<PreviewBatch.Entry> entries, float partialTick) {
+		Item item = p.item();
+		boolean isSelected = selected != null && selected.key().equals(item.key());
+		graphics.fill(x, y, x + p.w(), y + p.h(), p == hovered ? Theme.PANEL_HOVER : Theme.PANEL_2);
+		int[] colors = tileColors(item);
+		if (colors != null) {
+			graphics.fillGradient(x + 1, y + 1, x + p.w() - 1, y + p.h() - 1, colors[0], colors[1]);
+		}
+		boolean capeTile = item instanceof CapeEntry || item instanceof OrbitCapeEntry;
+		int worn = wornCapeColor(item);
+		graphics.outline(x, y, p.w(), p.h(), worn != 0 ? worn : isSelected ? capeTile ? Theme.TEXT : Theme.RED : p == hovered ? Theme.BORDER_LIGHT : Theme.BORDER);
+		if (worn != 0) {
+			// Both capes stand out at a glance: the Minecraft one green, the Orbit one red.
+			graphics.outline(x + 1, y + 1, p.w() - 2, p.h() - 2, worn);
+			if (isSelected) {
+				graphics.outline(x - 1, y - 1, p.w() + 2, p.h() + 2, Theme.TEXT);
+			}
+		}
+		Theme.bevel(graphics, x + 1, y + 1, p.w() - 2, p.h() - 2, 1);
+		float yaw = p == hovered ? (float) (orbit().menuTime() * 6 % 360) : 25;
+		if (capeTile && p != hovered) {
+			yaw += 180; // capes are seen from behind
+		}
+		if (item instanceof BundleEntry) {
+			// A bundle: the player wearing all of it on the left, the list of items on the right.
+			if (entries != null) {
+				entries.add(preview(item).entryIn(x - gridX + 3, y - gridY + 14, bundleSplit(p) - 6, p.h() - 30, yaw, 0, partialTick));
+			}
+		} else {
+			// Everything it wears fits in the tile, above the name.
+			if (entries != null) {
+				entries.add(preview(item).entryIn(x - gridX + 3, y - gridY + 4, p.w() - 6, p.h() - 18, yaw, 0, partialTick));
+			}
 		}
 	}
 

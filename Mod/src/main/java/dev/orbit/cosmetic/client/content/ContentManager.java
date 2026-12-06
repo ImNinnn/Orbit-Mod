@@ -62,6 +62,11 @@ public final class ContentManager {
 	private final Map<String, ContentVersion> updates = new ConcurrentHashMap<>();
 	/** Mods changed since Minecraft started (installed, removed, turned on or off): a restart applies them. */
 	private volatile boolean restartNeeded;
+	/**
+	 * With Hotwire, the mods changed since Minecraft started that it could bring into the running game instead: by mod
+	 * id, the jar it is in now (empty: turned off or deleted). A restart applies them too.
+	 */
+	private final Map<String, java.util.Optional<java.nio.file.Path>> live = new ConcurrentHashMap<>();
 
 	/** An installed file and what Orbit knows about it. */
 	public record Installed(InstalledContent.Item item, ContentIndex.Entry entry, @Nullable ContentVersion update) {
@@ -147,7 +152,7 @@ public final class ContentManager {
 	}
 
 	public boolean restartNeeded() {
-		return restartNeeded;
+		return restartNeeded || !live.isEmpty();
 	}
 
 	/** What is installed of a kind, with what is known of each (no network). */
@@ -294,7 +299,11 @@ public final class ContentManager {
 	}
 
 	public void setEnabled(Installed content, boolean enabled, Runnable done) {
-		run(() -> installed.setEnabled(content.item(), enabled), item -> {
+		run(() -> {
+			InstalledContent.Item item = installed.setEnabled(content.item(), enabled);
+			live(item.kind(), item.path(), item.enabled());
+			return item;
+		}, item -> {
 			changed(item.kind());
 			done.run();
 		}, error -> done.run());
@@ -302,6 +311,7 @@ public final class ContentManager {
 
 	public void delete(Installed content, Runnable done) {
 		run(() -> {
+			live(content.item().kind(), content.item().path(), false);
 			installed.delete(content.item());
 			return content.item();
 		}, item -> {
@@ -321,9 +331,36 @@ public final class ContentManager {
 	}
 
 	private void changed(ContentKind kind) {
-		if (kind == ContentKind.MOD) {
+		// (With Hotwire, the mods changed are in live: it may apply them, or a restart does.)
+		if (kind == ContentKind.MOD && !HotwireBridge.present()) {
 			restartNeeded = true;
 		}
+	}
+
+	/**
+	 * A mod's file changed (on the worker thread): with Hotwire, kept in {@link #live}, by the id in its jar (read
+	 * before a delete). A jar whose id cannot be read waits for a restart.
+	 */
+	private void live(ContentKind kind, java.nio.file.Path path, boolean on) {
+		if (kind != ContentKind.MOD || !HotwireBridge.present()) {
+			return;
+		}
+		String[] mod = HotwireBridge.modId(path);
+		if (mod == null) {
+			restartNeeded = true;
+		} else {
+			live.put(mod[0], on ? java.util.Optional.of(path) : java.util.Optional.empty());
+		}
+	}
+
+	/** The mods Hotwire could bring into the running game (see {@link #live}). */
+	public Map<String, java.util.Optional<java.nio.file.Path>> liveChanges() {
+		return Map.copyOf(live);
+	}
+
+	/** Mods the running game now runs as the folder has them (applied by Hotwire, or nothing to apply). */
+	public void applied(java.util.Collection<String> ids) {
+		ids.forEach(live::remove);
 	}
 
 	// ---------------------------------------------------------------- searching and installing
@@ -521,6 +558,7 @@ public final class ContentManager {
 			throw new IOException("the download is not the file the source announced");
 		}
 		java.nio.file.Path path = installed.install(kind, file.filename(), data, replacing);
+		live(kind, path, true);
 		// What it is, known at once (the menus and the mod list comparison show it as installed).
 		for (InstalledContent.Item item : installed.list(kind)) {
 			if (item.path().equals(path)) {

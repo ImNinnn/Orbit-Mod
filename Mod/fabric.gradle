@@ -83,6 +83,26 @@ repositories {
 		name = 'TerraformersMC'
 		url = 'https://maven.terraformersmc.com/releases/'
 	}
+	maven {
+		name = 'Modrinth'
+		url = 'https://api.modrinth.com/maven'
+		content {
+			includeGroup 'maven.modrinth'
+		}
+	}
+}
+
+// Hotwire's API (content/HotwireBridge), compiled against and never bundled: it lives in a jar inside Hotwire's jar,
+// and is the same for every Minecraft version. It is built for Java 21, so 1.20.1 (Java 17) goes without.
+def hotwireApi = (project.findProperty('java_release') ?: '25') as int >= 21
+if (hotwireApi) {
+	configurations {
+		hotwire
+	}
+	dependencies {
+		hotwire "maven.modrinth:irenehotwire:0.9.7.4-beta+mc26.1-26.3"
+		compileOnly files({ zipTree(configurations.hotwire.singleFile).matching { include 'META-INF/jars/hotwire-core.jar' }.singleFile })
+	}
 }
 
 dependencies {
