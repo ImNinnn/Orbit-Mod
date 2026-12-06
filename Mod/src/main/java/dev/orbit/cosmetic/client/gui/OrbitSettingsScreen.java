@@ -261,6 +261,9 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 	private static Category category = Category.GENERAL;
 	private final List<Row> rows = new ArrayList<>();
 	private double scroll;
+
+	/** The list glides as it scrolls. */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 	private int contentHeight;
 	private @Nullable Row dragging;
 	private long cacheBytes = -1;
@@ -341,6 +344,7 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 						() -> Compat.setScreen(new UpdatePromptScreen(this))));
 				}
 				rows.add(new Action("setup", () -> Component.translatable("orbit_cosmetic.settings.setup.open"), () -> Compat.setScreen(new SetupScreen(this))));
+				rows.add(new Action("tutorial", () -> Component.translatable("orbit_cosmetic.settings.tutorial.open"), () -> Compat.setScreen(new TutorialScreen(this))));
 				rows.add(new Action("hud", () -> Component.translatable("orbit_cosmetic.settings.hud.open"),
 					() -> dev.orbit.cosmetic.client.hud.HudEditorScreen.open(this)));
 				rows.add(new Action("quick_menu", () -> Component.translatable("orbit_cosmetic.settings.quick_menu.open"), () -> Compat.setScreen(new QuickMenuEditScreen(this))));
@@ -368,6 +372,7 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 				rows.add(new Toggle("menu_player", () -> config.menuPlayer, v -> config.menuPlayer = v));
 				rows.add(new Toggle("custom_panorama", () -> config.customPanorama, v -> config.customPanorama = v));
 				rows.add(new Toggle("grid_background", () -> config.gridBackground, v -> config.gridBackground = v));
+				rows.add(new Toggle("menu_animations", () -> config.menuAnimations, v -> config.menuAnimations = v));
 				if (dev.orbit.cosmetic.client.lobby.Lobby.available()) {
 					rows.add(new Choice<>("lobby", ClientConfig.LobbyMode.values(), () -> config.lobby, v -> config.lobby = v));
 					rows.add(new Toggle("save_lobby_world", () -> config.saveLobbyWorld, v -> config.saveLobbyWorld = v));
@@ -551,7 +556,7 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		scroll = Mth.clamp(scroll - scrollY * 20, 0, Math.max(0, contentHeight - contentH));
+		smooth.by(-scrollY * 24, contentHeight - contentH);
 		return true;
 	}
 

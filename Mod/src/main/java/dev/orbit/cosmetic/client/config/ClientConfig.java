@@ -101,6 +101,8 @@ public final class ClientConfig {
 	public String updatePromptSkipped = "";
 	/** Orbit's screens on a grid; off shows Minecraft's own menu background. */
 	public boolean gridBackground = true;
+	/** Orbit's screens open and switch with a little movement, and their lists scroll smoothly. */
+	public boolean menuAnimations = true;
 
 	/** How the grid looks. */
 	public enum GridStyle {
@@ -137,6 +139,10 @@ public final class ClientConfig {
 	public TitleStyle title = TitleStyle.MINECRAFT;
 	/** Orbit's buttons drawn with Minecraft's button texture. */
 	public boolean vanillaButtons = false;
+	/** With Essential: its buttons are on the main and pause menus instead of Orbit's (the square switch toggles). */
+	public boolean essentialMenu = false;
+	/** With Essential: its own menu layout ("FULL", "MINIMAL"), given back when its buttons are shown again. */
+	public String essentialLayout = "FULL";
 
 	/** How good recordings look: the encoder's quality level (lower is better, and larger). */
 	public enum RecordQuality {

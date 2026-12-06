@@ -63,6 +63,9 @@ public final class ConfigFileScreen extends OrbitScreen {
 	private final List<Hit> hits = new ArrayList<>();
 	private @Nullable MultiLineEditBox textBox;
 	private double scroll;
+
+	/** The list glides as it scrolls. */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 	private int contentHeight;
 	/** Files backed up during this game (once each). */
 	private static final Set<Path> BACKED_UP = new HashSet<>();
@@ -538,7 +541,7 @@ public final class ConfigFileScreen extends OrbitScreen {
 		if (textMode) {
 			return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
 		}
-		scroll = Clamp.clamp(scroll - scrollY * 30, 0, Math.max(0, contentHeight - (listBottom() - listTop())));
+		smooth.by(-scrollY * 30, contentHeight - (listBottom() - listTop()));
 		return true;
 	}
 }

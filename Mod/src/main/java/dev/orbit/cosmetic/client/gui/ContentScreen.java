@@ -75,6 +75,9 @@ public final class ContentScreen extends OrbitScreen {
 	private @Nullable String armedRemove;
 	private @Nullable EditBox searchBox;
 	private double scroll;
+
+	/** The list glides as it scrolls. */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 	private int contentHeight;
 	private int searchGeneration;
 	private final List<Hit> hits = new ArrayList<>();
@@ -738,7 +741,7 @@ public final class ContentScreen extends OrbitScreen {
 			return true;
 		}
 		int height = listBottom() - listTop();
-		scroll = Clamp.clamp(scroll - scrollY * 30, 0, Math.max(0, contentHeight - height));
+		smooth.by(-scrollY * 30, contentHeight - height);
 		return true;
 	}
 }

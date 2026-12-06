@@ -55,6 +55,8 @@ public final class ChatTabs {
 	/** The conversation open in the Friends tab, or null for the list. */
 	private static @Nullable UUID open;
 	private static int scroll;
+	/** The open tab glides as it scrolls. */
+	private static final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = new dev.orbit.cosmetic.client.gui.ui.SmoothScroll(() -> scroll, v -> scroll = (int) Math.round(v), null);
 	private static int maxScroll;
 	/** Server messages that came while another tab was shown. */
 	private static int unseenHere;
@@ -311,6 +313,7 @@ public final class ChatTabs {
 	 */
 	public static boolean draw(OrbitGraphics graphics, ChatComponent game, int mouseX, int mouseY) {
 		gameChat = game;
+		smooth.step();
 		HudComponent component = component();
 		if (component == null) {
 			return false;
@@ -613,7 +616,7 @@ public final class ChatTabs {
 		}
 		boolean list = tab == Tab.FRIENDS && open == null;
 		// Up shows older messages (further up the list).
-		scroll = Clamp.clamp(scroll + (int) Math.round(amount * (list ? -ROW / 2.0 : 12)), 0, maxScroll);
+		smooth.by(amount * (list ? -ROW / 2.0 : 18), maxScroll);
 		return true;
 	}
 

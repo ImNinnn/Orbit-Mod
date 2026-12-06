@@ -41,6 +41,9 @@ public final class AccountScreen extends OrbitScreen {
 	private @Nullable EditBox offlineName;
 	private final List<Hit> hits = new ArrayList<>();
 	private double scroll;
+
+	/** The list glides as it scrolls. */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 	private int contentHeight;
 
 	private record Hit(int x, int y, int w, int h, Runnable action) {
@@ -323,7 +326,7 @@ public final class AccountScreen extends OrbitScreen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		scroll = Clamp.clamp(scroll - scrollY * 30, 0, Math.max(0, contentHeight - (listBottom() - listTop())));
+		smooth.by(-scrollY * 30, contentHeight - (listBottom() - listTop()));
 		return true;
 	}
 }

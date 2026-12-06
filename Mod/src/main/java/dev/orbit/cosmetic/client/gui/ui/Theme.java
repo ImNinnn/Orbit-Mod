@@ -55,8 +55,13 @@ public final class Theme {
 
 	/** The full-screen background: dark with a faint grid. */
 	public static void background(OrbitGraphics graphics, int width, int height) {
-		graphics.fill(0, 0, width, height, BACKGROUND);
-		grid(graphics, 0, 0, width, height);
+		background(graphics, width, height, 1);
+	}
+
+	/** The background, as see-through as {@code alpha} (0 to 1) makes it: fading in. */
+	public static void background(OrbitGraphics graphics, int width, int height, float alpha) {
+		graphics.fill(0, 0, width, height, faded(BACKGROUND, alpha));
+		grid(graphics, 0, 0, width, height, OrbitClient.get().config().gridStyle, alpha);
 	}
 
 	/** The grid in an area: in place, or (the moving style) drifting in two layers. */

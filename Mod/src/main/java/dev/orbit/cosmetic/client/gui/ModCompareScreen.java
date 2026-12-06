@@ -69,6 +69,9 @@ public final class ModCompareScreen extends OrbitScreen {
 	private boolean failed;
 	private final List<Hit> hits = new ArrayList<>();
 	private double scroll;
+
+	/** The list glides as it scrolls. */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 	private int contentHeight;
 
 	private record Hit(int x, int y, int w, int h, Runnable action) {
@@ -551,7 +554,7 @@ public final class ModCompareScreen extends OrbitScreen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		int height = listBottom() - listTop();
-		scroll = Clamp.clamp(scroll - scrollY * 30, 0, Math.max(0, contentHeight - height));
+		smooth.by(-scrollY * 30, contentHeight - height);
 		return true;
 	}
 }

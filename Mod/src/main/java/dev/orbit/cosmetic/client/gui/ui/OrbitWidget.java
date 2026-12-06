@@ -25,7 +25,26 @@ public abstract class OrbitWidget extends AbstractWidget {
 
 	@Override
 	protected final void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		draw(OrbitGraphics.of(graphics), mouseX, mouseY, partialTick);
+		OrbitGraphics orbit = OrbitGraphics.of(graphics);
+		float shown = OrbitBaseScreen.waveAt(getX(), getY());
+		if (shown == 1) {
+			// (Not moving: past the wave, or no wave.)
+			draw(orbit, mouseX, mouseY, partialTick);
+			return;
+		}
+		if (shown <= 0) {
+			return;
+		}
+		// Coming in with the screen's wave: rising a little and growing to its size.
+		float centreX = getX() + getWidth() / 2f;
+		float centreY = getY() + getHeight() / 2f;
+		float size = 0.7f + 0.3f * shown;
+		orbit.push();
+		orbit.translate(centreX, centreY + (1 - shown) * 8);
+		orbit.scale(size, size);
+		orbit.translate(-centreX, -centreY);
+		draw(orbit, mouseX, mouseY, partialTick);
+		orbit.pop();
 	}
 
 	/** Draws the widget (at getX(), getY(), getWidth() by getHeight()). */

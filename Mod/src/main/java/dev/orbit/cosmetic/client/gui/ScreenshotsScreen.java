@@ -43,6 +43,9 @@ public final class ScreenshotsScreen extends OrbitScreen {
 	private String search = "";
 	private @org.jspecify.annotations.Nullable EditBox searchBox;
 	private double scroll;
+
+	/** The list glides as it scrolls. */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 	private int contentHeight;
 	/** Tiles drawn last frame, for the mouse. */
 	private final List<Placed> placed = new ArrayList<>();
@@ -308,7 +311,7 @@ public final class ScreenshotsScreen extends OrbitScreen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		int gridHeight = panelHeight() - HEADER - TABS - 4 - PAD;
-		scroll = Clamp.clamp(scroll - scrollY * 30, 0, Math.max(0, contentHeight - gridHeight));
+		smooth.by(-scrollY * 30, contentHeight - gridHeight);
 		return true;
 	}
 

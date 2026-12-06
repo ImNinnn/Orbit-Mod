@@ -40,6 +40,9 @@ public final class HostScreen extends OrbitScreen {
 	private @Nullable List<LevelSummary> worlds;
 	private boolean worldsFailed;
 	private double scroll;
+
+	/** The list glides as it scrolls. */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 	/** The game mode for players who join: the world's own until changed here. */
 	private @Nullable GameType mode;
 	private boolean cheats;
@@ -328,7 +331,8 @@ public final class HostScreen extends OrbitScreen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		scroll -= scrollY * ROW;
+		// (Kept in range as the list is drawn.)
+		smooth.by(-scrollY * ROW, Double.MAX_VALUE);
 		return true;
 	}
 

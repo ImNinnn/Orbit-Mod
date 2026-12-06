@@ -51,6 +51,8 @@ public final class FloatingChats {
 		long active;
 		int scroll;
 		int maxScroll;
+		/** The messages glide as they scroll. */
+		final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = new dev.orbit.cosmetic.client.gui.ui.SmoothScroll(() -> scroll, v -> scroll = (int) Math.round(v), null);
 		@Nullable String lastId;
 
 		public Window(HudComponent component, UUID friend, String name, @Nullable String lastId) {
@@ -307,6 +309,7 @@ public final class FloatingChats {
 
 	private static void drawWindow(OrbitGraphics graphics, Window window, int screenX, int screenY, float scale, int screenMouseX, int screenMouseY, boolean interactive) {
 		Font font = Minecraft.getInstance().font;
+		window.smooth.step();
 		HudComponent component = window.component;
 		List<Social.Entry> chat = OrbitClient.get().social().chat(window.friend);
 		int mouseX = (int) Math.floor((screenMouseX - screenX) / scale);
@@ -506,7 +509,7 @@ public final class FloatingChats {
 		if (window == null || window.hidden) {
 			return false;
 		}
-		window.scroll = Clamp.clamp(window.scroll + (int) Math.round(amount * 12), 0, window.maxScroll);
+		window.smooth.by(amount * 18, window.maxScroll);
 		window.active = System.currentTimeMillis();
 		return true;
 	}

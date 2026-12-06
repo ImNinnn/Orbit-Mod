@@ -63,6 +63,8 @@ public final class OrbitData {
 		public long jokeCoinBalance = 375;
 		/** Risky: party commands on servers with their own parties (Hypixel) sent on their own, not on a click. */
 		public boolean autoServerParty = false;
+		/** The tour of Orbit was seen (or skipped) on this computer: not shown on its own again. */
+		public boolean tutorialSeen = false;
 
 		/** Orbit Cloud may be used: the current terms were accepted. */
 		public boolean hasAcceptedTerms() {

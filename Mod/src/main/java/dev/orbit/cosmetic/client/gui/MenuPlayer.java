@@ -36,7 +36,8 @@ import java.util.WeakHashMap;
 /**
  * The player on the title and pause screens: your skin wearing your cosmetics, now and then playing one of your
  * emotes, with the Wardrobe button (and Players, in a world) under its feet. Opposite it, on the other side of the
- * vanilla buttons, is Orbit's stack of buttons: Host, Social, Screenshots, Settings and Statistics. With Essential,
+ * vanilla buttons, is Orbit's stack of buttons: Host, Social, Screenshots, Settings and Statistics. With Essential
+ * (when its menu cannot be switched off, see EssentialMenu),
  * which draws its own player there, the player moves to the left edge and the stack to the right edge.
  */
 public final class MenuPlayer {
@@ -68,9 +69,11 @@ public final class MenuPlayer {
 			boolean menu = screen instanceof TitleScreen || screen instanceof PauseScreen && !hooks.widgets().isEmpty();
 			*///?}
 			if (menu) {
+				EssentialMenu.opened(screen);
 				OPTIONS.put(screen, optionsButton(hooks.widgets()));
 				boolean title = screen instanceof TitleScreen;
 				addButtons(screen, hooks.widgets());
+				addSwitch(screen, hooks.widgets());
 				if (title) {
 					// Where Minecraft put its buttons, and how wide Orbit's are: so when the lobby makes way for its menu.
 					ORIGINAL.put(screen, rects(hooks.widgets()));
@@ -95,8 +98,16 @@ public final class MenuPlayer {
 						placeButtons(screen);
 					}
 					move(screen);
+					showOrbit(screen, !EssentialMenu.showing());
+					if (!lobby) {
+						placeSwitch(screen, hooks.widgets());
+					}
 				});
 				hooks.afterDraw((graphics, mouseX, mouseY, partialTick) -> {
+					if (EssentialMenu.showing()) {
+						// Essential's menu: its player and buttons, not Orbit's.
+						return;
+					}
 					if (isLobby(screen)) {
 						badges(screen, graphics);
 						LobbyMenu.draw(screen, graphics, mouseX, mouseY);
@@ -109,13 +120,84 @@ public final class MenuPlayer {
 				hooks.onScroll((mouseX, mouseY, amount) -> isLobby(screen) && LobbyMenu.scroll(screen, mouseX, mouseY, amount));
 				// Only the left button: another may be the sneak or jump key.
 				hooks.onClick((mouseX, mouseY) -> dev.orbit.cosmetic.client.hud.HudInput.mouseDown(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT)
-					&& (isLobby(screen) ? LobbyMenu.click(screen, mouseX, mouseY) : clickPlayer(screen, hooks.widgets(), mouseX, mouseY)));
+					&& !EssentialMenu.showing() && (isLobby(screen) ? LobbyMenu.click(screen, mouseX, mouseY) : clickPlayer(screen, hooks.widgets(), mouseX, mouseY)));
 			}
 		});
 	}
 
+	/** Essential's menu shows beside Orbit's (no switch to hide it): Orbit's player and buttons keep to the edges. */
+	private static boolean essentialBeside() {
+		return ESSENTIAL && !EssentialMenu.available();
+	}
+
 	private static boolean isLobby(Screen screen) {
-		return screen instanceof TitleScreen && Lobby.on();
+		return screen instanceof TitleScreen && Lobby.on() && !EssentialMenu.showing();
+	}
+
+	// ---------------------------------------------------------------- Essential's buttons or Orbit's
+
+	/** The square switch between Essential's buttons and Orbit's, on each menu (with Essential only). */
+	private static final Map<Screen, FlatButton> SWITCH = new WeakHashMap<>();
+
+	private static void addSwitch(Screen screen, List<AbstractWidget> widgets) {
+		if (!EssentialMenu.available()) {
+			return;
+		}
+		boolean essential = EssentialMenu.showing();
+		FlatButton button = FlatButton.icon(0, 0, 20, essential ? "orbit" : "essential",
+			Component.translatable(essential ? "orbit_cosmetic.menu.show_orbit" : "orbit_cosmetic.menu.show_essential"), FlatButton.Style.SECONDARY,
+			b -> EssentialMenu.toggle(screen));
+		if (essential) {
+			button.iconColor(Theme.RED);
+		}
+		widgets.add(button);
+		SWITCH.put(screen, button);
+	}
+
+	/** Orbit's buttons shown, or hidden while Essential's are. */
+	private static void showOrbit(Screen screen, boolean shown) {
+		if (shown) {
+			// (Shown as they are placed.)
+			return;
+		}
+		for (Map<Screen, List<FlatButton>> each : List.of(BUTTONS, UNDER)) {
+			List<FlatButton> buttons = each.get(screen);
+			if (buttons != null) {
+				buttons.forEach(button -> button.visible = false);
+			}
+		}
+		FlatButton update = UPDATE.get(screen);
+		if (update != null) {
+			update.visible = false;
+		}
+	}
+
+	/** The switch beside the Options button, left of what is already there (the language button on the title screen). */
+	private static void placeSwitch(Screen screen, List<AbstractWidget> widgets) {
+		FlatButton button = SWITCH.get(screen);
+		AbstractWidget options = OPTIONS.get(screen);
+		if (button == null) {
+			return;
+		}
+		if (options == null) {
+			button.setPosition(4, 4);
+			return;
+		}
+		int x = options.getX() - 24;
+		int y = options.getY() + (options.getHeight() - 20) / 2;
+		boolean taken = true;
+		while (taken && x > 0) {
+			taken = false;
+			for (AbstractWidget widget : widgets) {
+				if (widget != button && widget.visible && widget.getWidth() > 0 && widget.getX() < x + 20 && widget.getX() + widget.getWidth() > x
+					&& widget.getY() < y + 20 && widget.getY() + widget.getHeight() > y) {
+					taken = true;
+					x -= 24;
+					break;
+				}
+			}
+		}
+		button.setPosition(Math.max(2, x), y);
 	}
 
 	// ---------------------------------------------------------------- switching menus
@@ -195,13 +277,13 @@ public final class MenuPlayer {
 		}
 		int row = row(screen);
 		int feetY = row - 6;
-		int size = Math.min(56, Math.min(ESSENTIAL ? space / 4 : space / 2, height / 6));
+		int size = Math.min(56, Math.min(essentialBeside() ? space / 4 : space / 2, height / 6));
 		// The head (and raised arms) must stay on screen.
 		size = Math.min(size, (feetY - 24) * 10 / 24);
 		if (size < 12) {
 			return null;
 		}
-		int centerX = ESSENTIAL ? size * 3 / 2 + 6 : space / 2 + 4;
+		int centerX = essentialBeside() ? size * 3 / 2 + 6 : space / 2 + 4;
 		return new int[] {centerX, feetY, size, row};
 	}
 
@@ -223,7 +305,7 @@ public final class MenuPlayer {
 	 * are square, with only their icons (and their names as tooltips).
 	 */
 	private static int stackWidth(Screen screen) {
-		int space = ESSENTIAL ? 120 : screen.width / 2 - 110;
+		int space = essentialBeside() ? 120 : screen.width / 2 - 110;
 		var font = net.minecraft.client.Minecraft.getInstance().font;
 		int needed = font.width(Component.translatable("orbit_cosmetic.menu.stats")) + 6 + 12 + 6 + 24;
 		for (String key : STACK_LABELS) {
@@ -319,7 +401,7 @@ public final class MenuPlayer {
 		int stackHeight = (buttons.size() - (shared ? 1 : 0)) * 24 - 4;
 		int bottom = row(screen) + 20;
 		int space = screen.width / 2 - 110;
-		if (bottom - stackHeight < 4 || !ESSENTIAL && space < buttonWidth + 8) {
+		if (bottom - stackHeight < 4 || !essentialBeside() && space < buttonWidth + 8) {
 			int total = -4;
 			for (FlatButton button : buttons) {
 				total += button.getWidth() + 4;
@@ -332,7 +414,7 @@ public final class MenuPlayer {
 			placeUpdateArrow(screen, buttons);
 			return;
 		}
-		int x = ESSENTIAL ? screen.width - buttonWidth - 6 : screen.width - space / 2 - 4 - buttonWidth / 2;
+		int x = essentialBeside() ? screen.width - buttonWidth - 6 : screen.width - space / 2 - 4 - buttonWidth / 2;
 		int y = bottom - stackHeight;
 		for (int i = 0; i < buttons.size(); i++) {
 			FlatButton button = buttons.get(i);
@@ -432,6 +514,9 @@ public final class MenuPlayer {
 
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+			if (EssentialMenu.showing()) {
+				return;
+			}
 			OrbitGraphics graphics = OrbitGraphics.of(extractor);
 			announcement(screen, graphics);
 		}
@@ -458,7 +543,7 @@ public final class MenuPlayer {
 		FlatButton first = Lists.first(under);
 		FlatButton last = Lists.last(under);
 		int center = (first.getX() + last.getX() + last.getWidth()) / 2;
-		int maxWidth = Clamp.clamp((ESSENTIAL ? 120 : screen.width / 2 - 110) - 8, 80, 170);
+		int maxWidth = Clamp.clamp((essentialBeside() ? 120 : screen.width / 2 - 110) - 8, 80, 170);
 		List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.literal(text), maxWidth - 14);
 		lines = lines.subList(0, Math.min(3, lines.size()));
 		int width = 14;

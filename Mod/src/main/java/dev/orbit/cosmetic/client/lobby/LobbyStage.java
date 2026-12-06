@@ -69,10 +69,11 @@ final class LobbyStage extends ClientLevel {
 	private @Nullable LobbyWorld world;
 
 	private LobbyStage(ClientPacketListener connection, RegistryAccess access) {
+		// (Not Peaceful: monsters could not be made there, and the lobby shows what was around.)
 		//? if >=26.2 {
-		super(connection, new ClientLevelData(Difficulty.PEACEFUL, false, false), Level.OVERWORLD, type(access), 2, 2, Minecraft.getInstance().levelExtractor, false, 0, 63);
+		super(connection, new ClientLevelData(Difficulty.NORMAL, false, false), Level.OVERWORLD, type(access), 2, 2, Minecraft.getInstance().levelExtractor, false, 0, 63);
 		//?} else
-		/*super(connection, new ClientLevelData(Difficulty.PEACEFUL, false, false), Level.OVERWORLD, type(access), 2, 2, Minecraft.getInstance().levelRenderer, false, 0, 63);*/
+		/*super(connection, new ClientLevelData(Difficulty.NORMAL, false, false), Level.OVERWORLD, type(access), 2, 2, Minecraft.getInstance().levelRenderer, false, 0, 63);*/
 	}
 
 	private static Holder<net.minecraft.world.level.dimension.DimensionType> type(RegistryAccess access) {

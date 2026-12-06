@@ -33,6 +33,8 @@ final class ContentFilterPanel {
 	private final Runnable changed;
 	private final List<Hit> hits = new ArrayList<>();
 	private double scroll;
+	/** The filters glide as they scroll. */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = new dev.orbit.cosmetic.client.gui.ui.SmoothScroll(() -> scroll, v -> scroll = v, null);
 	private int contentHeight;
 	private int height;
 	private List<ContentCategory> categories = List.of();
@@ -79,6 +81,7 @@ final class ContentFilterPanel {
 	void draw(OrbitGraphics graphics, ContentFilter filter, ContentKind kind, String sourceId, ContentQuery game, int x, int y, int w, int h, int mouseX,
 		int mouseY) {
 		load(ContentManager.get(), sourceId, kind);
+		smooth.step();
 		height = h;
 		hits.clear();
 		Theme.panel(graphics, x, y, w, h, Theme.PANEL_2);
@@ -249,6 +252,6 @@ final class ContentFilterPanel {
 	}
 
 	void scroll(double amount) {
-		scroll = Clamp.clamp(scroll - amount * 30, 0, Math.max(0, contentHeight - height));
+		smooth.by(-amount * 30, contentHeight - height);
 	}
 }

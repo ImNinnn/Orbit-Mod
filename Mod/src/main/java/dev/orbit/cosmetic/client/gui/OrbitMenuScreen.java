@@ -252,6 +252,9 @@ public final class OrbitMenuScreen extends OrbitScreen {
 	private List<Placed> placed = List.of();
 	private int contentHeight;
 	private double scroll;
+
+	/** The grid glides as it scrolls (its tiles' click spots follow). */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v, this::placeTileSpots);
 	private final Map<String, PreviewModel> previews = new HashMap<>();
 	/** Alternate textures picked for catalog items: shown, and given to the cosmetic when it is claimed. */
 	private static final Map<String, Integer> catalogStyles = new HashMap<>();
@@ -1713,8 +1716,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (Theme.inside(mouseX, mouseY, gridX, gridY, gridW + 4, gridH)) {
-			scroll = Clamp.clamp(scroll - scrollY * (cellH / 2.0), 0, Math.max(0, contentHeight - gridH));
-			placeTileSpots();
+			smooth.by(-scrollY * (cellH / 2.0), contentHeight - gridH);
 			return true;
 		}
 		if (section == Section.EMOTES && Theme.inside(mouseX, mouseY, rightX, wheelTop(), rightW, panelY + panelH - wheelTop())) {

@@ -109,6 +109,10 @@ public final class SocialScreen extends OrbitScreen {
 	/** Particles of shared emotes and cosmetics, read from their settings once, by message. */
 	private final Map<String, List<ParticleSettings>> sharedParticles = new HashMap<>();
 	private double chatScroll;
+	/** How far the conversation can scroll: to its first message (unknown until all of it was laid out once). */
+	private double chatMax = Double.MAX_VALUE;
+	/** The conversation glides as it scrolls. */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll chatSmooth = smoothScroll(() -> chatScroll, v -> chatScroll = v);
 	private int listScroll;
 	private @Nullable UUID scrolledTo;
 	private String layout = "";
@@ -501,7 +505,7 @@ public final class SocialScreen extends OrbitScreen {
 		}
 		if (tab == Tab.CHAT && (event.key() == InputConstants.KEY_PAGEUP || event.key() == InputConstants.KEY_PAGEDOWN)) {
 			int page = Math.max(40, ph() - HEADER - TABS - 80);
-			chatScroll = Math.max(0, chatScroll + (event.key() == InputConstants.KEY_PAGEUP ? page : -page));
+			chatSmooth.by(event.key() == InputConstants.KEY_PAGEUP ? page : -page, chatMax);
 			return true;
 		}
 		return super.keyPressed(event);
@@ -821,7 +825,8 @@ public final class SocialScreen extends OrbitScreen {
 		// Laid out from the newest message (at the bottom) up.
 		graphics.enableScissor(x, areaTop, x + w, areaBottom);
 		int y = areaBottom - 4 + (int) chatScroll;
-		for (int i = chat.size() - 1; i >= 0 && y > areaTop - 400; i--) {
+		int i;
+		for (i = chat.size() - 1; i >= 0 && y > areaTop - 400; i--) {
 			Social.Entry entry = chat.get(i);
 			boolean mine = me != null && entry.mine(me);
 			y -= entry(graphics, entry, mine, x, 0, w, areaTop, areaBottom, partialTick, false);
@@ -834,6 +839,11 @@ public final class SocialScreen extends OrbitScreen {
 			}
 		}
 		graphics.disableScissor();
+		// Laid out to the first message: it can scroll no further than that message at the top.
+		chatMax = i < 0 ? Math.max(0, chatScroll - (y - (areaTop + 4))) : Double.MAX_VALUE;
+		if (chatScroll > chatMax) {
+			chatScroll = chatMax;
+		}
 		// Every shared cosmetic of the conversation in one picture, clipped to the messages.
 		PreviewBatch.grid(graphics, x, areaTop, x + w, areaBottom, chatPreviews);
 		if (chat.isEmpty()) {
@@ -1467,7 +1477,7 @@ public final class SocialScreen extends OrbitScreen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (tab == Tab.CHAT && mouseX > px() + LIST) {
-			chatScroll = Math.max(0, chatScroll + scrollY * 24);
+			chatSmooth.by(scrollY * 24, chatMax);
 			return true;
 		}
 		if (tab == Tab.CHAT) {

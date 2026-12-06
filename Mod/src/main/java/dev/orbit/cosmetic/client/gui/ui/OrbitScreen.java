@@ -48,13 +48,36 @@ public abstract class OrbitScreen extends OrbitBaseScreen {
 		if (isSmallWindow() || !orbit().config().gridBackground) {
 			drawMinecraftBackground(graphics, mouseX, mouseY, partialTick);
 		} else {
-			Theme.background(graphics, width, height);
+			float shown = backgroundShown();
+			if (shown < 1) {
+				// Opening: the grid fades in over what was behind (the game, or the menu's panorama).
+				drawMinecraftBackground(graphics, mouseX, mouseY, partialTick);
+			}
+			Theme.background(graphics, width, height, shown);
 		}
+		contentBegins(graphics);
 	}
 
 	@Override
 	public void onClose() {
+		goingBack();
 		Compat.setScreen(parent);
+	}
+
+	@Override
+	protected boolean animatesOpening() {
+		return !isSmallWindow();
+	}
+
+	@Override
+	protected int contentTop() {
+		return panel()[1];
+	}
+
+	@Override
+	protected int[] contentSpan() {
+		int[] panel = panel();
+		return new int[] {panel[0], panel[2]};
 	}
 
 	/** A titled panel header: the title, and a back button when there is somewhere to go back to. */

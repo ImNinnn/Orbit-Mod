@@ -507,6 +507,9 @@ public final class LobbyWorld implements BlockAndTintGetter {
 		int headX = (int) Math.floor(feetX);
 		int headZ = (int) Math.floor(feetZ);
 		boolean roof = hasSky ? skyLight(headX, floor + 1, headZ) < 10 && roofed(floor) : roofed(floor);
+		// Without a sky (the Nether), a roof is the dimension's ceiling: only what hangs from it goes, the trees and
+		// what else stands under it stay.
+		BitSet ceiling = roof && !hasSky ? ceiling(floor) : null;
 		for (int y = 0; y < HEIGHT; y++) {
 			int over = y0 + y - floor;
 			for (int z = 0; z < SIZE; z++) {
@@ -516,7 +519,7 @@ public final class LobbyWorld implements BlockAndTintGetter {
 					if (states[index].isAir() || over <= 0 && states[index].hasBlockEntity() || !states[index].getFluidState().isEmpty()) {
 						continue;
 					}
-					if (roof && over >= 4) {
+					if (ceiling != null ? ceiling.get(index) : roof && over >= 4) {
 						out.set(index);
 						continue;
 					}
@@ -558,6 +561,60 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	/** Whether one cannot walk through the block there. */
 	private boolean solid(int x, int y, int z) {
 		return !whole(x, y, z).getCollisionShape(this, new BlockPos(x, y, z)).isEmpty();
+	}
+
+	/**
+	 * The ceiling over the players: the blocks at least 4 over their feet joined to the top of what was copied (and
+	 * through it to what is above) or to what is over their heads, so what stands on the ground under it, however
+	 * high, is not part of it.
+	 */
+	private BitSet ceiling(int floor) {
+		BitSet found = new BitSet(states.length);
+		int lowest = Math.max(0, floor + 4 - y0);
+		if (lowest >= HEIGHT) {
+			return found;
+		}
+		int[] queue = new int[states.length];
+		int head = 0;
+		int tail = 0;
+		for (int i = index(0, HEIGHT - 1, 0); i < states.length; i++) {
+			if (!states[i].isAir()) {
+				found.set(i);
+				queue[tail++] = i;
+			}
+		}
+		// And from what is over their heads (a cave's roof with air above it).
+		int headX = (int) Math.floor(feetX) - x0;
+		int headZ = (int) Math.floor(feetZ) - z0;
+		if (headX >= 0 && headZ >= 0 && headX < SIZE && headZ < SIZE) {
+			for (int y = lowest; y < HEIGHT - 1; y++) {
+				int i = index(headX, y, headZ);
+				if (!states[i].isAir() && !found.get(i)) {
+					found.set(i);
+					queue[tail++] = i;
+				}
+			}
+		}
+		while (head < tail) {
+			int i = queue[head++];
+			int x = i % SIZE;
+			int z = i / SIZE % SIZE;
+			int y = i / (SIZE * SIZE);
+			for (int side = 0; side < 6; side++) {
+				int nx = x + (side == 0 ? 1 : side == 1 ? -1 : 0);
+				int ny = y + (side == 2 ? 1 : side == 3 ? -1 : 0);
+				int nz = z + (side == 4 ? 1 : side == 5 ? -1 : 0);
+				if (nx < 0 || nz < 0 || nx >= SIZE || nz >= SIZE || ny < lowest || ny >= HEIGHT) {
+					continue;
+				}
+				int next = index(nx, ny, nz);
+				if (!found.get(next) && !states[next].isAir()) {
+					found.set(next);
+					queue[tail++] = next;
+				}
+			}
+		}
+		return found;
 	}
 
 	private boolean roofed(int floor) {

@@ -39,6 +39,9 @@ public final class PlayersScreen extends OrbitScreen {
 	private FlatButton statsButton;
 	private FlatButton blockButton;
 	private double scroll;
+
+	/** The list glides as it scrolls. */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 	private int panelX;
 	private int panelY;
 	private int panelW;
@@ -183,7 +186,7 @@ public final class PlayersScreen extends OrbitScreen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		scroll = Clamp.clamp(scroll - scrollY * ROW, 0, Math.max(0, players.size() * ROW - (listBottom() - listTop())));
+		smooth.by(-scrollY * ROW, players.size() * ROW - (listBottom() - listTop()));
 		return true;
 	}
 

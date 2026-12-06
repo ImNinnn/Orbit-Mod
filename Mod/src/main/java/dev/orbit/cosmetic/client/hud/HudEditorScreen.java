@@ -128,6 +128,12 @@ public final class HudEditorScreen extends OrbitScreen {
 		Compat.setScreen(new HudEditorScreen(parent));
 	}
 
+	/** The HUD is edited in place, over the game: nothing unfolds. */
+	@Override
+	protected boolean animatesOpening() {
+		return false;
+	}
+
 	@Override
 	public boolean isPauseScreen() {
 		return false;
@@ -409,6 +415,9 @@ public final class HudEditorScreen extends OrbitScreen {
 	private final List<Hotspot> categorySpots = new ArrayList<>();
 	private @Nullable EditBox addSearch;
 	private int addScroll;
+
+	/** The cards glide as they scroll. */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll addSmooth = smoothScroll(() -> addScroll, v -> addScroll = (int) Math.round(v), this::placeCards);
 
 	/** The categories' column: with their names where there is room, else their icons alone. */
 	private int addSidebar() {
@@ -1305,7 +1314,7 @@ public final class HudEditorScreen extends OrbitScreen {
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (mode == Mode.ADD) {
 			setFocused(getFocused() instanceof EditBox box ? box : null);
-			addScroll = Clamp.clamp(addScroll - (int) Math.round(scrollY * 24), 0, maxAddScroll());
+			addSmooth.by(-scrollY * 24, maxAddScroll());
 			return true;
 		}
 		if (mode == Mode.ADD_CHAT || mode == Mode.PROFILES || mode == Mode.LAYERS) {

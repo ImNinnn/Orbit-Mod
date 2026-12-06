@@ -12,6 +12,13 @@ import net.minecraft.client.input.MouseButtonEvent;
 //?}
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import dev.orbit.cosmetic.client.OrbitClient;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.DoubleConsumer;
+import java.util.function.DoubleSupplier;
 
 /**
  * Every screen of Orbit's: it draws with {@link OrbitGraphics} in {@link #draw} and {@link #drawBackground}, and
@@ -38,12 +45,221 @@ public abstract class OrbitBaseScreen extends Screen {
 
 	@Override
 	public final void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+		stepScrolls();
 		//? if <1.21.6 {
 		/*// Before 1.21.6 the game asks a screen for its background from within its own drawing, before the widgets (and
 		// before 1.20.2 not at all): it is drawn first here instead, as later versions do.
-		drawBackground(OrbitGraphics.of(graphics), mouseX, mouseY, partialTick);
+		background(OrbitGraphics.of(graphics), mouseX, mouseY, partialTick);
 		*///?}
-		draw(OrbitGraphics.of(graphics), mouseX, mouseY, partialTick);
+		OrbitGraphics orbit = OrbitGraphics.of(graphics);
+		boolean moved = beginMoving(orbit);
+		try {
+			draw(orbit, mouseX, mouseY, partialTick);
+		} finally {
+			endMoving(orbit, moved);
+		}
+		lastDrawn = getClass();
+		lastAnimated = animatesOpening();
+		lastDrawnAt = System.nanoTime();
+		if (opening == Opening.OPEN && progress() < 1) {
+			drawOpeningLine(orbit);
+		}
+	}
+
+	// ---------------------------------------------------------------- opening, switching, smooth lists
+
+	/** How a screen came: opened over the game or a menu, from another of Orbit's screens, back from one; or still. */
+	private enum Opening {
+		NONE, OPEN, FORWARD, BACK
+	}
+
+	/** How long opening and switching take, in seconds. */
+	private static final float OPEN_SECONDS = 0.34f;
+	private static final float SWITCH_SECONDS = 0.26f;
+	/** How long the buttons' wave lasts, from the first to the last, and each one's coming. */
+	private static final float WAVE_SECONDS = 0.22f;
+	private static final float WIDGET_SECONDS = 0.26f;
+
+	/** The kind of Orbit screen drawn last, whether it moved as it opened, and when: what a new screen came from. */
+	private static @Nullable Class<?> lastDrawn;
+	private static boolean lastAnimated;
+	private static long lastDrawnAt;
+	/** The next screen is the one this one went back to. */
+	private static boolean goingBack;
+
+	private Opening opening = Opening.NONE;
+	private long openedAt;
+	private final List<SmoothScroll> scrolls = new ArrayList<>();
+	/** The background began moving with the content (see {@link #contentBegins}). */
+	private boolean backgroundMoved;
+
+	/** Whether the screen opens and switches with movement (Orbit's full screens; not overlays like the emote wheel). */
+	protected boolean animatesOpening() {
+		return false;
+	}
+
+	/** Where the screen's content begins: the line the opening screen unfolds down from. */
+	protected int contentTop() {
+		return 0;
+	}
+
+	/** The width of the line the opening screen unfolds from, as x and width. */
+	protected int[] contentSpan() {
+		return new int[] {0, width};
+	}
+
+	@Override
+	public void added() {
+		super.added();
+		long now = System.nanoTime();
+		Class<?> before = now - lastDrawnAt < 250_000_000L ? lastDrawn : null;
+		boolean back = goingBack;
+		goingBack = false;
+		if (!animatesOpening() || !OrbitClient.get().config().menuAnimations || before == getClass()) {
+			// (The same screen made again, to show a change: nothing moves.)
+			opening = Opening.NONE;
+			return;
+		}
+		opening = before == null || !lastAnimated ? Opening.OPEN : back ? Opening.BACK : Opening.FORWARD;
+		openedAt = now;
+	}
+
+	/** The next screen shown is the one this goes back to (it comes in from the other side). */
+	protected static void goingBack() {
+		goingBack = true;
+	}
+
+	private float seconds() {
+		return (System.nanoTime() - openedAt) / 1e9f;
+	}
+
+	/** How far the opening or switch has come: 0 to 1, eased. */
+	private float progress() {
+		if (opening == Opening.NONE) {
+			return 1;
+		}
+		float t = Math.min(1, seconds() / (opening == Opening.OPEN ? OPEN_SECONDS : SWITCH_SECONDS));
+		float out = 1 - t;
+		return 1 - out * out * out;
+	}
+
+	/** How far the background has faded in (from the game or menu behind): 1 unless the screen is opening. */
+	protected final float backgroundShown() {
+		if (opening != Opening.OPEN) {
+			return 1;
+		}
+		float t = Math.min(1, seconds() / 0.22f);
+		return t * (2 - t);
+	}
+
+	/** The bottom of what has unfolded so far, while the screen opens. */
+	private int unfolded() {
+		int top = contentTop();
+		return top + Math.round(progress() * (height - top));
+	}
+
+	/**
+	 * Starts moving what the screen draws: unfolding down from its top line as it opens, sliding in from the side as
+	 * it switches. Whether anything was started (to end in {@link #endMoving}).
+	 */
+	private boolean beginMoving(OrbitGraphics graphics) {
+		if (opening == Opening.NONE || progress() >= 1) {
+			return false;
+		}
+		if (opening == Opening.OPEN) {
+			graphics.enableScissor(0, 0, width, unfolded());
+		} else {
+			graphics.push();
+			graphics.translate((opening == Opening.BACK ? -1 : 1) * 28 * (1 - progress()), 0);
+		}
+		return true;
+	}
+
+	private void endMoving(OrbitGraphics graphics, boolean moved) {
+		if (!moved) {
+			return;
+		}
+		if (opening == Opening.OPEN) {
+			graphics.disableScissor();
+		} else {
+			graphics.pop();
+		}
+	}
+
+	/**
+	 * Called by a background once its backdrop (the grid) is drawn: what it draws next (its panels) moves with the
+	 * content as the screen opens or switches.
+	 */
+	protected final void contentBegins(OrbitGraphics graphics) {
+		if (!backgroundMoved) {
+			backgroundMoved = beginMoving(graphics);
+		}
+	}
+
+	/** The bright line at the bottom of what has unfolded. */
+	private void drawOpeningLine(OrbitGraphics graphics) {
+		int[] span = contentSpan();
+		int y = unfolded();
+		float fade = 1 - progress();
+		graphics.layer();
+		graphics.fill(span[0], y - 1, span[0] + span[1], y, Theme.faded(Theme.RED, Math.min(1, fade * 2.5f)));
+	}
+
+	/**
+	 * How far a widget at this place has come in (0 to a little over 1, then 1): the buttons come in a wave from
+	 * the top as the screen opens or switches.
+	 */
+	static float waveAt(int x, int y) {
+		if (!(dev.orbit.cosmetic.client.compat.Compat.screen() instanceof OrbitBaseScreen screen) || screen.opening == Opening.NONE) {
+			return 1;
+		}
+		float elapsed = screen.seconds();
+		if (elapsed > WAVE_SECONDS + WIDGET_SECONDS + 0.1f) {
+			return 1;
+		}
+		int top = screen.contentTop();
+		float down = Math.max(0, Math.min(1, (y - top) / (float) Math.max(1, screen.height - top)));
+		float across = Math.max(0, Math.min(1, x / (float) Math.max(1, screen.width)));
+		float start = (screen.opening == Opening.OPEN ? 0.06f : 0) + WAVE_SECONDS * (0.8f * down + 0.2f * across);
+		float t = Math.max(0, Math.min(1, (elapsed - start) / WIDGET_SECONDS));
+		if (t <= 0) {
+			return 0;
+		}
+		// Eased past the end and back: each button settles into place.
+		float c1 = 1.5f;
+		float back = t - 1;
+		return 1 + (c1 + 1) * back * back * back + c1 * back * back;
+	}
+
+	/**
+	 * A list's scroll that glides (see {@link SmoothScroll}): made once per screen, with the field it moves, and
+	 * stepped before every frame. What to do each time it moves, or null.
+	 */
+	protected final SmoothScroll smoothScroll(DoubleSupplier get, DoubleConsumer set, @Nullable Runnable moved) {
+		SmoothScroll scroll = new SmoothScroll(get, set, moved);
+		scrolls.add(scroll);
+		return scroll;
+	}
+
+	protected final SmoothScroll smoothScroll(DoubleSupplier get, DoubleConsumer set) {
+		return smoothScroll(get, set, null);
+	}
+
+	private void stepScrolls() {
+		for (SmoothScroll scroll : scrolls) {
+			scroll.step();
+		}
+	}
+
+	/** The background, then the end of what its panels started moving. */
+	private void background(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		backgroundMoved = false;
+		try {
+			drawBackground(graphics, mouseX, mouseY, partialTick);
+		} finally {
+			endMoving(graphics, backgroundMoved);
+			backgroundMoved = false;
+		}
 	}
 
 	/** Draws the screen over its background: by default only its widgets (see {@link #drawWidgets}). */
@@ -73,7 +289,8 @@ public abstract class OrbitBaseScreen extends Screen {
 			return;
 		}
 		*///?}
-		drawBackground(OrbitGraphics.of(graphics), mouseX, mouseY, partialTick);
+		stepScrolls();
+		background(OrbitGraphics.of(graphics), mouseX, mouseY, partialTick);
 	}
 	//?}
 	// (Before 1.20.2 a screen draws its background itself, as this one does in extractRenderState.)

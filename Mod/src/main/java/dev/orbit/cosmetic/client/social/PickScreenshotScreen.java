@@ -23,6 +23,9 @@ final class PickScreenshotScreen extends OrbitScreen {
 	private final List<int[]> tiles = new ArrayList<>();
 	private double scroll;
 
+	/** The list glides as it scrolls. */
+	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
+
 	/** {@code videos}: videos can be picked too. */
 	PickScreenshotScreen(@Nullable Screen parent, boolean videos, Consumer<ScreenshotLibrary.Shot> picked) {
 		super(Component.translatable("orbit_cosmetic.social.pick_picture"), parent);
@@ -91,7 +94,7 @@ final class PickScreenshotScreen extends OrbitScreen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		scroll = Math.max(0, scroll - scrollY * 30);
+		smooth.by(-scrollY * 30, Double.MAX_VALUE);
 		return true;
 	}
 }
