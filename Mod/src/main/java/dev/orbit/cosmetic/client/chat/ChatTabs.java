@@ -292,7 +292,8 @@ public final class ChatTabs {
 	private static int[] chatArea(int screenWidth, int screenHeight) {
 		var options = Minecraft.getInstance().options;
 		float scale = chatScale();
-		int width = Math.round(ChatComponent.getWidth(options.chatWidth().get()) + 8 * scale);
+		// As wide as the game draws its lines' background: 4 before them and 8 after, in the chat's scale.
+		int width = Math.round((float) (Math.ceil(ChatComponent.getWidth(options.chatWidth().get()) / scale) + 12) * scale);
 		int height = Math.round(ChatComponent.getHeight(options.chatHeightFocused().get()) * scale);
 		int bottom = screenHeight - 40;
 		int top = Math.max(TABS + 2, bottom - height);
@@ -338,7 +339,9 @@ public final class ChatTabs {
 			// The game's own chat as it is, the tabs just over its top line.
 			int tabsTop = tabsTop(area);
 			if (component.background) {
-				graphics.fill(x, tabsTop, x + w, tabsTop + TABS, PANEL);
+				// As see-through as the game's lines under it (its text background opacity), not Orbit's darker panel.
+				int opacity = Math.round(minecraft.options.textBackgroundOpacity().get().floatValue() * 255);
+				graphics.fill(x, tabsTop, x + w, tabsTop + TABS, opacity << 24);
 			}
 			drawTabs(graphics, component, x, tabsTop, w, mouseX, mouseY);
 			graphics.layer();
