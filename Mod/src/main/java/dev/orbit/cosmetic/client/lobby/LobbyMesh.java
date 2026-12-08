@@ -165,7 +165,18 @@ final class LobbyMesh {
 						}
 						// The fluid renderer writes the place within the chunk section.
 						builder.offset(x - (pos.getX() & 15), y - (pos.getY() & 15), z - (pos.getZ() & 15));
+						//? if >=26.4 {
+						/*// Since 26.4 the fluid renderer hands over quads, with their tint, shade and light.
+						fluids.tesselate(world, pos, (layer, fx, fy, fz, quad, tint, brightness, light) -> {
+							for (int i = 0; i < 4; i++) {
+								Vector3fc p = quad.position(i);
+								long uv = quad.packedUV(i);
+								builder.vertex(fx + p.x(), fy + p.y(), fz + p.z(), shade(tint, brightness), UVPair.unpackU(uv), UVPair.unpackV(uv), light, layer);
+							}
+						}, state, fluid);
+						*///?} else {
 						fluids.tesselate(world, pos, builder::layer, state, fluid);
+						//?}
 						builder.offset(0, 0, 0);
 					}
 					if (state.getRenderShape() == RenderShape.MODEL) {
@@ -176,7 +187,12 @@ final class LobbyMesh {
 								if (i == 0 && quad.materialInfo().sprite().contents().isAnimated()) {
 									builder.animated.add(quad.materialInfo().sprite());
 								}
+								//? if >=26.4 {
+								/*// (Since 26.4 a quad has one colour, and each corner its own shade.)
+								builder.vertex(qx + p.x(), qy + p.y(), qz + p.z(), shade(instance.getColor(), instance.getBrightness(i)), UVPair.unpackU(uv), UVPair.unpackV(uv),
+								*///?} else {
 								builder.vertex(qx + p.x(), qy + p.y(), qz + p.z(), instance.getColor(i), UVPair.unpackU(uv), UVPair.unpackV(uv),
+								//?}
 									instance.getLightCoordsWithEmission(i, quad.materialInfo().lightEmission()), quad.materialInfo().layer());
 							}
 						}, x, y, z, world, pos, state, models.get(state), state.getSeed(pos));
@@ -557,6 +573,12 @@ final class LobbyMesh {
 				vertex(matrix, p, out, c[at] - halfX, c[at + 2], c[at + 1] - halfZ, bottom, su, v1);
 			}
 		}
+	}
+
+	/** A colour (ARGB) darkened by a shade, 0 to 255 (255 keeps it). */
+	private static int shade(int argb, int shade) {
+		int s = shade & 255;
+		return argb & 0xFF000000 | ((argb >> 16 & 255) * s / 255) << 16 | ((argb >> 8 & 255) * s / 255) << 8 | (argb & 255) * s / 255;
 	}
 
 	private static void vertex(org.joml.Matrix4f matrix, Vector3f p, VertexConsumer out, float x, float y, float z, int color, float u, float v) {

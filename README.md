@@ -2,7 +2,7 @@
 
 **Website: [orbitcosmetics.dev](https://orbitcosmetics.dev)** · [Creator guide](https://orbitcosmetics.dev/guide.html)
 
-**The ultimate QoL and Utility Mod** for Minecraft Java Edition **1.20.1 to 26.3** (Fabric, Forge 1.20.1, NeoForge
+**The ultimate QoL and Utility Mod** for Minecraft Java Edition **1.20.1 to 26.4** (Fabric, Forge 1.20.1, NeoForge
 1.21.1): your HUD, recordings, screenshots, mods, accounts and friends in one client-side mod, with cosmetics and
 emotes that other Orbit players see on any server.
 
@@ -38,6 +38,7 @@ emotes that other Orbit players see on any server.
 | 26.1, 26.1.1, 26.1.2 | Fabric | `Mod/versions/26.1/build/libs/orbit-mod-mc26.1-<version>.jar` |
 | 26.2 | Fabric | `Mod/versions/26.2/build/libs/orbit-mod-mc26.2-<version>.jar` |
 | 26.3 | Fabric | `Mod/versions/26.3/build/libs/orbit-mod-mc26.3-<version>.jar` |
+| 26.4 | Fabric | `Mod/versions/26.4/build/libs/orbit-mod-mc26.4-<version>.jar` |
 
 Install the jar for your Minecraft version and loader in `mods/`:
 
@@ -314,7 +315,7 @@ Minecraft's services.
 **Social** has two tabs. **Friends** lists your friends (online or when they were last online), friend requests
 you received or sent, and the players you blocked. **Add friend** sends a request by Minecraft name; **Import
 Minecraft friends** sends a request to everyone on your Minecraft friend list who uses Orbit (Minecraft 26.2 and
-26.3). When two players ask each other, they are friends right away.
+later). When two players ask each other, they are friends right away.
 
 **Messages** are your conversations: text, screenshots (the picture button), cosmetics, emotes and body parts
 (the send button of a selected item in the Orbit menu, with an **Add** button for your friend, which puts a copy
@@ -850,7 +851,7 @@ server with `-Dorbit.backendUrl=...`, which released games ignore).
 
 Development runs (run directories are under `run/`):
 
-* `./gradlew :Mod:26.3:runClient` (or `:Mod:26.1`, `:Mod:26.2`, `:Mod:1.21.11`, `:Mod:1.21.10`, `:Mod:1.21.8`, `:Mod:1.21.1`, `:Mod:1.20.1`,
+* `./gradlew :Mod:26.4:runClient` (or `:Mod:26.3`, `:Mod:26.1`, `:Mod:26.2`, `:Mod:1.21.11`, `:Mod:1.21.10`, `:Mod:1.21.8`, `:Mod:1.21.1`, `:Mod:1.20.1`,
   `:Mod:1.20.1-forge`, `:Mod:1.21.1-neoforge`).
 * `./gradlew :Mod:1.21.11:prodClient` runs the jar players get in a normal game (no development names), with Fabric
   API only and on that version's Java: the way to check a release for an obfuscated Minecraft version.

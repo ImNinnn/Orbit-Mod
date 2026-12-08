@@ -47,7 +47,7 @@ public final class SwitchButton extends OrbitWidget {
 	@Override
 	protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		boolean on = get.getAsBoolean();
-		boolean hot = isHoveredOrFocused();
+		boolean hot = (isHovered() || isFocused());
 		int x = getX();
 		int y = getY();
 		graphics.fill(x, y, getRight(), getBottom(), hot ? Theme.PANEL_HOVER : Theme.PANEL_2);

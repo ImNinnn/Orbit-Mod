@@ -167,7 +167,7 @@ final class GroupPickScreen extends OrbitScreen {
 			Hotspot row = rows.get(i);
 			Social.Person friend = choices.get(scroll + i);
 			boolean on = picked.contains(friend.uuid());
-			if (row.isHoveredOrFocused() || on) {
+			if ((row.isHovered() || row.isFocused()) || on) {
 				graphics.fill(row.getX(), row.getY(), row.getRight(), row.getBottom(), on ? Theme.PANEL_HOVER : Theme.PANEL_2);
 			}
 			SocialPopups.face(graphics, friend.uuid(), friend.name(), row.getX() + 3, row.getY() + 2, 11);

@@ -61,7 +61,13 @@ public final class SessionSwitch {
 		Object friends = null;
 		try {
 			//? if >=26.3 {
+			//? if >=26.4 {
+			/*// (Since 26.4 the services are told the game's version, as the game does.)
+			var services = com.mojang.authlib.services.MinecraftServicesDiscoveryService.create(minecraft.getProxy(),
+				net.minecraft.SharedConstants.getCurrentVersion().id());
+			*///?} else {
 			var services = com.mojang.authlib.services.MinecraftServicesDiscoveryService.create(minecraft.getProxy());
+			//?}
 			if (online) {
 				api = services.createUserApiService(user.getAccessToken());
 			}

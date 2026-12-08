@@ -97,7 +97,13 @@ final class FrameGrabber {
 		}
 		GpuBuffer into = buffer;
 		onTheWay++;
+		//? if >=26.4 {
+		/*// Since 26.4 the copy has no callback: a task waits for it behind a fence, as the game's screenshots do.
+		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture, into, 0, 0);
+		RenderSystem.queueFencedTask(() -> {
+		*///?} else {
 		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture, into, 0, () -> {
+		//?}
 			onTheWay--;
 			if (!closed) {
 				//? if >=26.2 {
@@ -112,7 +118,11 @@ final class FrameGrabber {
 			} else {
 				buffers.add(into);
 			}
+		//? if >=26.4 {
+		/*});
+		*///?} else {
 		}, 0);
+		//?}
 	}
 
 	/** Looks for pictures that have arrived. */

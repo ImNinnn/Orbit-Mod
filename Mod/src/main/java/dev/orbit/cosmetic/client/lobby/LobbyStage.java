@@ -70,7 +70,9 @@ final class LobbyStage extends ClientLevel {
 
 	private LobbyStage(ClientPacketListener connection, RegistryAccess access) {
 		// (Not Peaceful: monsters could not be made there, and the lobby shows what was around.)
-		//? if >=26.2 {
+		//? if >=26.4 {
+		/*super(connection, new ClientLevelData(Difficulty.NORMAL, false, false), Level.OVERWORLD, type(access), 2, 2, Minecraft.getInstance().levelExtractor, 63);
+		*///?} else if >=26.2 {
 		super(connection, new ClientLevelData(Difficulty.NORMAL, false, false), Level.OVERWORLD, type(access), 2, 2, Minecraft.getInstance().levelExtractor, false, 0, 63);
 		//?} else
 		/*super(connection, new ClientLevelData(Difficulty.NORMAL, false, false), Level.OVERWORLD, type(access), 2, 2, Minecraft.getInstance().levelRenderer, false, 0, 63);*/
@@ -106,7 +108,11 @@ final class LobbyStage extends ClientLevel {
 		}
 		Minecraft minecraft = Minecraft.getInstance();
 		CommonListenerCookie cookie = new CommonListenerCookie(new LevelLoadTracker(), minecraft.getGameProfile(), telemetry(minecraft),
+			//? if >=26.4 {
+			/*access, FeatureFlags.DEFAULT_FLAGS, null, null, null, Map.of(), null, Map.of(), ServerLinks.EMPTY, Map.of(), false, net.minecraft.commands.SuggestionBox.EMPTY);
+			*///?} else {
 			access, FeatureFlags.DEFAULT_FLAGS, null, null, null, Map.of(), null, Map.of(), ServerLinks.EMPTY, Map.of(), false);
+			//?}
 		return new LobbyStage(new ClientPacketListener(minecraft, new Connection(PacketFlow.CLIENTBOUND), cookie), access);
 	}
 
@@ -541,6 +547,24 @@ final class LobbyStage extends ClientLevel {
 	/** Someone standing in the lobby. */
 	static final class Actor extends RemotePlayer {
 		private static int nextId = -70_000;
+		//? if >=26.4 {
+		/*private boolean floating;
+
+		@Override
+		public boolean isInWater() {
+			return floating || super.isInWater();
+		}
+
+		@Override
+		public boolean isUnderWater() {
+			return floating || super.isUnderWater();
+		}
+
+		@Override
+		public boolean isEyeInFluid(net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> type) {
+			return floating && type == net.minecraft.tags.FluidTags.WATER || super.isEyeInFluid(type);
+		}
+		*///?}
 		private OrbitSkin skin;
 
 		Actor(LobbyStage stage, GameProfile profile, OrbitSkin skin) {
@@ -572,8 +596,13 @@ final class LobbyStage extends ClientLevel {
 		void act(boolean sneaking, boolean inAir, boolean floating) {
 			// Floating: as someone keeping still under water does in the game, sinking slowly (model packs animate
 			// that: swimming down).
+			//? if >=26.4 {
+			/*// (Since 26.4 the water an entity is in is worked out apart: the queries below answer for it.)
+			this.floating = floating;
+			*///?} else {
 			wasTouchingWater = floating;
 			wasEyeInWater = floating;
+			//?}
 			setShiftKeyDown(sneaking);
 			setPose(sneaking ? net.minecraft.world.entity.Pose.CROUCHING : net.minecraft.world.entity.Pose.STANDING);
 			setOnGround(!inAir && !floating);

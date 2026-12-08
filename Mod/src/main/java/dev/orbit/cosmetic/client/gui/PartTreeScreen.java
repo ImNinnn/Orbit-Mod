@@ -150,7 +150,14 @@ public final class PartTreeScreen extends OrbitScreen {
 
 			//? if >=1.21.9 {
 			@Override
+			//? if >=26.4 {
+			/*public void extractContent(GuiGraphicsExtractor extractor, boolean hovered) {
+				int mouseX = extractor.mouseX();
+				int mouseY = extractor.mouseY();
+				float a = extractor.partialTicks();
+			*///?} else {
 			public void extractContent(GuiGraphicsExtractor extractor, int mouseX, int mouseY, boolean hovered, float a) {
+			//?}
 				draw(OrbitGraphics.of(extractor), getContentX(), getContentY());
 			}
 

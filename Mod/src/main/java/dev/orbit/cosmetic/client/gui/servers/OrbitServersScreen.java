@@ -260,7 +260,14 @@ public final class OrbitServersScreen extends OrbitBaseScreen {
 
 		//? if >=1.21.9 {
 		@Override
+		//? if >=26.4 {
+		/*public void extractContent(GuiGraphicsExtractor extractor, boolean hovered) {
+			int mouseX = extractor.mouseX();
+			int mouseY = extractor.mouseY();
+			float partialTick = extractor.partialTicks();
+		*///?} else {
 		public void extractContent(GuiGraphicsExtractor extractor, int mouseX, int mouseY, boolean hovered, float partialTick) {
+		//?}
 			draw(OrbitGraphics.of(extractor), getContentX(), getContentY(), getContentWidth());
 		}
 

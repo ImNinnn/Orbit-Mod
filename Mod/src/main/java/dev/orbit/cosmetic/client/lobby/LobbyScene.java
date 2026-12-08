@@ -397,8 +397,8 @@ final class LobbyScene {
 		boolean following = false;
 		if (me) {
 			Minecraft minecraft = Minecraft.getInstance();
-			double x = minecraft.mouseHandler.xpos();
-			double y = minecraft.mouseHandler.ypos();
+			double x = minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
+			double y = minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
 			if (x != mouseX || y != mouseY) {
 				mouseX = x;
 				mouseY = y;
@@ -428,8 +428,8 @@ final class LobbyScene {
 		}
 		if (me && now > member.aroundUntil) {
 			Minecraft minecraft = Minecraft.getInstance();
-			double mouseX = minecraft.mouseHandler.xpos() * width / Math.max(1, minecraft.getWindow().getScreenWidth());
-			double mouseY = minecraft.mouseHandler.ypos() * height / Math.max(1, minecraft.getWindow().getScreenHeight());
+			double mouseX = minecraft.mouseHandler.getScaledXPos(minecraft.getWindow()) * width / Math.max(1, minecraft.getWindow().getGuiScaledWidth());
+			double mouseY = minecraft.mouseHandler.getScaledYPos(minecraft.getWindow()) * height / Math.max(1, minecraft.getWindow().getGuiScaledHeight());
 			Spot spot = spot(member.id, "", member.x, member.y, member.z, width, height);
 			float reach = size(height) * 4;
 			// The viewer's right is the player's left; looking at the viewer is looking up a little.
@@ -787,7 +787,11 @@ final class LobbyScene {
 			flashSoundAt = -1;
 			if (LobbyMenu.here()) {
 				Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+					//? if >=26.4 {
+					/*net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvents.WEATHER_END_FLASH), 1, 0.5F));
+					*///?} else {
 					net.minecraft.sounds.SoundEvents.WEATHER_END_FLASH, 1, 0.5F));
+					//?}
 			}
 		}
 	}
@@ -989,8 +993,8 @@ final class LobbyScene {
 		graphics.layer();
 		Minecraft minecraft = Minecraft.getInstance();
 		// Follows the mouse a little.
-		double mx = minecraft.mouseHandler.xpos() / Math.max(1, minecraft.getWindow().getScreenWidth()) - 0.5;
-		double my = minecraft.mouseHandler.ypos() / Math.max(1, minecraft.getWindow().getScreenHeight()) - 0.5;
+		double mx = minecraft.mouseHandler.getScaledXPos(minecraft.getWindow()) / Math.max(1, minecraft.getWindow().getGuiScaledWidth()) - 0.5;
+		double my = minecraft.mouseHandler.getScaledYPos(minecraft.getWindow()) / Math.max(1, minecraft.getWindow().getGuiScaledHeight()) - 0.5;
 		long now = Util.getNanos();
 		float ease = (float) (1 - Math.exp(-Math.min(0.25, (now - lastFrame) / 1.0e9) * 4));
 		lastFrame = now;

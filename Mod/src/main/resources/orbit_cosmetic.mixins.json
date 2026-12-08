@@ -6,6 +6,8 @@
 	"compatibilityLevel": "JAVA_${java}",
 	"client": [
 		"SplashManagerMixin",
+		"SkinTextureDownloaderMixin",
+		"EntityPortraitWidgetMixin",
 		"AbstractSelectionListMixin",
 		"AbstractHorseAccessor",
 		"AbstractWidgetAccessor",

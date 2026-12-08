@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.social;
 
+import dev.orbit.cosmetic.client.gui.ui.Widgets;
 import dev.orbit.cosmetic.common.util.Lists;
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.input.OrbitChar;
@@ -594,7 +595,7 @@ public final class SocialScreen extends OrbitScreen {
 			spots.put(key, spot);
 		}
 		spot.place(x, y, w, h, clipTop, clipBottom);
-		spot.visible = true;
+		Widgets.setVisible(spot, true);
 		drawn.add(key);
 		if (key.equals(focusAgain)) {
 			setFocused(spot);
@@ -637,7 +638,7 @@ public final class SocialScreen extends OrbitScreen {
 		// What was not drawn this frame cannot be pressed.
 		for (Map.Entry<String, Hotspot> spot : spots.entrySet()) {
 			if (!drawn.contains(spot.getKey())) {
-				spot.getValue().visible = false;
+				Widgets.setVisible(spot.getValue(), false);
 			}
 		}
 		if (input != null) {
@@ -981,7 +982,7 @@ public final class SocialScreen extends OrbitScreen {
 			Hotspot add = spot("group:add", Component.translatable("orbit_cosmetic.social.group.add"), x + MEMBERS - 17, top + 3, 14, 14,
 				h -> Compat.setScreen(new GroupPickScreen(this, group)));
 			add.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.social.group.add")));
-			Theme.icon(graphics, "plus", x + MEMBERS - 15, top + 6, add.isHoveredOrFocused() ? Theme.TEXT : Theme.MUTED);
+			Theme.icon(graphics, "plus", x + MEMBERS - 15, top + 6, (add.isHovered() || add.isFocused()) ? Theme.TEXT : Theme.MUTED);
 			add.drawFocus(graphics);
 		}
 		int y = top + 20;
@@ -1016,7 +1017,7 @@ public final class SocialScreen extends OrbitScreen {
 				Hotspot more = spot("group:menu:" + uuid, Component.translatable("orbit_cosmetic.social.member.menu", member.name()), x + MEMBERS - 16, y + 4, 12, 12,
 					h -> openMemberMenu(group, member, x + MEMBERS - 16, h.getY() + 14));
 				more.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.social.member.menu", member.name())));
-				boolean hot = more.isHoveredOrFocused() || memberMenu != null && memberMenu.player().equals(uuid);
+				boolean hot = (more.isHovered() || more.isFocused()) || memberMenu != null && memberMenu.player().equals(uuid);
 				for (int dot = 0; dot < 3; dot++) {
 					graphics.fill(x + MEMBERS - 14 + dot * 4, y + 9, x + MEMBERS - 12 + dot * 4, y + 11, hot ? Theme.TEXT : Theme.FAINT);
 				}
@@ -1185,7 +1186,7 @@ public final class SocialScreen extends OrbitScreen {
 			int bx = x + w - bw - 6;
 			UUID chat = open;
 			Hotspot button = spot(entry.id() + ":party", join, bx, y + 7, bw, 18, areaTop, areaBottom, h2 -> social().startParty(chat));
-			graphics.fill(bx, y + 7, bx + bw, y + 25, button.isHoveredOrFocused() ? 0xFFE02626 : 0xFFC21E1E);
+			graphics.fill(bx, y + 7, bx + bw, y + 25, (button.isHovered() || button.isFocused()) ? 0xFFE02626 : 0xFFC21E1E);
 			graphics.text(font, join, bx + 6, y + 12, Theme.TEXT, false);
 			button.drawFocus(graphics);
 		}
@@ -1219,12 +1220,12 @@ public final class SocialScreen extends OrbitScreen {
 			|| delete.isFocused() || edit != null && edit.isFocused();
 		for (Hotspot action : edit == null ? List.of(delete) : List.of(edit, delete)) {
 			if (shown) {
-				boolean hot = action.isHoveredOrFocused();
+				boolean hot = (action.isHovered() || action.isFocused());
 				graphics.fill(action.getX(), action.getY(), action.getX() + 14, action.getY() + 14, hot ? Theme.PANEL_HOVER : Theme.PANEL_2);
 				Theme.icon(graphics, action == delete ? "trash" : "edit", action.getX() + 3, action.getY() + 3, action == delete && hot ? Theme.RED : Theme.MUTED);
 				action.setTooltip(Tooltip.create(action.getMessage()));
 			}
-			action.visible = shown;
+			Widgets.setVisible(action, shown);
 		}
 	}
 
@@ -1321,7 +1322,7 @@ public final class SocialScreen extends OrbitScreen {
 	private void button(OrbitGraphics graphics, Hotspot spot, Component label, int fill, int hover) {
 		int bx = spot.getX();
 		int by = spot.getY();
-		boolean hot = spot.isHoveredOrFocused();
+		boolean hot = (spot.isHovered() || spot.isFocused());
 		Theme.buttonFace(graphics, bx, by, spot.getWidth(), spot.getHeight(), true, hot, hot ? hover : fill, 0xFF000000 | fill | 0x404040);
 		graphics.centeredText(font, label, bx + spot.getWidth() / 2, by + (spot.getHeight() - 8) / 2, Theme.TEXT);
 	}
@@ -1463,7 +1464,7 @@ public final class SocialScreen extends OrbitScreen {
 					Component label = Component.translatable("orbit_cosmetic.social.action." + action[1]);
 					Hotspot spot = spot("friend:" + uuid + ":" + action[1], Component.literal(name + ": ").append(label), bx, y + 5, 18, 18, h -> run.run());
 					spot.setTooltip(Tooltip.create(label));
-					boolean hot = spot.isHoveredOrFocused();
+					boolean hot = (spot.isHovered() || spot.isFocused());
 					graphics.fill(bx, y + 5, bx + 18, y + 23, hot ? Theme.PANEL_HOVER : Theme.PANEL_2);
 					graphics.outline(bx, y + 5, 18, 18, hot ? Theme.EDGE_HOT : Theme.BORDER);
 					Theme.icon(graphics, action[0], bx + 5, y + 10, action[1].equals("block") ? Theme.RED : action[1].equals("accept") ? Theme.GREEN : Theme.TEXT);

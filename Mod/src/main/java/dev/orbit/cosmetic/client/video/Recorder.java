@@ -199,7 +199,11 @@ public final class Recorder {
 	}
 
 	private static void click(float pitch) {
+		//? if >=26.4 {
+		/*Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch, 0.25F));
+		*///?} else {
 		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch));
+		//?}
 	}
 
 	/** Takes the capture down; what it has is finished off the game thread. */

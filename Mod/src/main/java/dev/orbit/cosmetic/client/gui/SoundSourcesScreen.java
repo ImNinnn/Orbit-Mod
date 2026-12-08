@@ -288,7 +288,7 @@ public final class SoundSourcesScreen extends OrbitScreen {
 			Object line = lines.get(scroll + i);
 			Hotspot spot = picks.get(i);
 			if (line instanceof AudioSource source && spot != null) {
-				if (spot.isHoveredOrFocused()) {
+				if ((spot.isHovered() || spot.isFocused())) {
 					graphics.fill(x, y, x + w, y + PICK_ROW - 1, Theme.PANEL_HOVER);
 				}
 				Theme.icon(graphics, source.kind == AudioSource.Kind.APP ? "speaker" : "mic", x + 5, y + 3, Theme.MUTED);

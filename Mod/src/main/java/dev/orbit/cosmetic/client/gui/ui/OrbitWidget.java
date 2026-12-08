@@ -24,7 +24,14 @@ public abstract class OrbitWidget extends AbstractWidget {
 	}
 
 	@Override
+	//? if >=26.4 {
+	/*protected final void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		float partialTick = graphics.partialTicks();
+	*///?} else {
 	protected final void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	//?}
 		OrbitGraphics orbit = OrbitGraphics.of(graphics);
 		float shown = OrbitBaseScreen.waveAt(getX(), getY());
 		if (shown <= 0) {

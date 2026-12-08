@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.gui.servers;
 
+import dev.orbit.cosmetic.client.gui.ui.Widgets;
 import dev.orbit.cosmetic.common.util.Lists;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import dev.orbit.cosmetic.client.input.OrbitClick;
@@ -51,7 +52,7 @@ public final class ServerTabs {
 				// The tabs take the title's place.
 				for (var widget : hooks.widgets()) {
 					if (widget instanceof StringWidget text && text.getMessage().getString().equals(screen.getTitle().getString())) {
-						text.visible = false;
+						Widgets.setVisible(text, false);
 					}
 				}
 				JoinMultiplayerScreenAccessor multiplayer = (JoinMultiplayerScreenAccessor) screen;
@@ -122,8 +123,9 @@ public final class ServerTabs {
 			return false;
 		}
 		boolean inWorld = Minecraft.getInstance().level != null;
-		Identifier header = inWorld ? Screen.INWORLD_HEADER_SEPARATOR : Screen.HEADER_SEPARATOR;
-		Identifier footer = inWorld ? Screen.INWORLD_FOOTER_SEPARATOR : Screen.FOOTER_SEPARATOR;
+		// (The game's own separators, named here: its in-world ones are private since 26.4.)
+		Identifier header = inWorld ? Identifier.withDefaultNamespace("textures/gui/inworld_header_separator.png") : Screen.HEADER_SEPARATOR;
+		Identifier footer = inWorld ? Identifier.withDefaultNamespace("textures/gui/inworld_footer_separator.png") : Screen.FOOTER_SEPARATOR;
 		int y = list.getY() - 2;
 		graphics.texture(header, list.getX(), y, 0, 0, Math.max(0, tabs[0] - list.getX()), 2, 32, 2);
 		graphics.texture(header, tabs[1], y, 0, 0, Math.max(0, list.getRight() - tabs[1]), 2, 32, 2);
@@ -166,7 +168,7 @@ public final class ServerTabs {
 
 		@Override
 		protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
-			boolean hot = isHoveredOrFocused();
+			boolean hot = (isHovered() || isFocused());
 			Identifier sprite = selected ? hot ? SELECTED_HOT : SELECTED : hot ? NORMAL_HOT : NORMAL;
 			graphics.sprite(sprite, getX(), getY(), getWidth(), getHeight());
 			Font font = Minecraft.getInstance().font;

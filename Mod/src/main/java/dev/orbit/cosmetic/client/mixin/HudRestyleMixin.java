@@ -30,7 +30,10 @@ abstract class HudRestyleMixin {
 		}
 	}
 
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*@Inject(method = "extractEffects(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("HEAD"), cancellable = true)
+	private void orbit$effects(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+	*///?} else if >=26.1 {
 	@Inject(method = "extractEffects(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"), cancellable = true)
 	private void orbit$effects(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker tick, CallbackInfo ci) {
 	//?} else if >=1.21 {

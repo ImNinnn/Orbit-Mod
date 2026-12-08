@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.gui;
 
+import dev.orbit.cosmetic.client.gui.ui.Widgets;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
@@ -58,7 +59,7 @@ public final class VideoViewScreen extends OrbitScreen {
 		nameBox.setTextColor(Theme.TEXT);
 		nameBox.setMaxLength(100);
 		nameBox.setValue(shot.stem());
-		nameBox.visible = !received;
+		Widgets.setVisible(nameBox, !received);
 		addRenderableWidget(nameBox);
 		String[] actions = received ? new String[] {"download", "copy", "play", "folder"} : new String[] {"edit", "favorite", "copy", "send", "play", "folder", "trash"};
 		int size = 18;

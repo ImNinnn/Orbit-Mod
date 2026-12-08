@@ -473,7 +473,7 @@ public final class HudComponent {
 		dock = DOCK_NONE;
 		placeX(x, screenWidth);
 		int roomY = screenHeight - scaledHeight();
-		fy = roomY <= 0 ? 0 : Mth.clamp(y / (float) roomY, 0, 1);
+		fy = roomY <= 0 ? 0 : Clamp.clamp(y / (float) roomY, 0, 1);
 	}
 
 	/** Holds on to its left edge, middle or right edge, whichever third of the screen it is in (or the edge it touches). */
@@ -1450,7 +1450,7 @@ public final class HudComponent {
 				continue;
 			}
 			float edge = 1 - Math.abs(px - half) / half;
-			int alpha = Math.round(Mth.clamp(edge * 1.5F, 0, 1) * 255);
+			int alpha = Math.round(Clamp.clamp(edge * 1.5F, 0, 1) * 255);
 			if (alpha < 8) {
 				continue;
 			}
@@ -1463,7 +1463,7 @@ public final class HudComponent {
 		// What the camera sees, across: from the vertical field of view and the window's shape.
 		var window = Minecraft.getInstance().getWindow();
 		double aspect = window.getWidth() / (double) Math.max(1, window.getHeight());
-		double vertical = Math.toRadians(Mth.clamp(sample ? 70 : Zoom.lastFov, 1, 170));
+		double vertical = Math.toRadians(Clamp.clamp(sample ? 70 : Zoom.lastFov, 1, 170));
 		float across = (float) Math.toDegrees(2 * Math.atan(Math.tan(vertical / 2) * aspect));
 		int line = Math.min(w - 8, Math.round(across * perDegree));
 		int left = Math.round(half - line / 2F);
@@ -1691,7 +1691,7 @@ public final class HudComponent {
 			if (minecraft.gameMode != null && minecraft.gameMode.isDestroying()) {
 				MultiPlayerGameModeAccessor mode = (MultiPlayerGameModeAccessor) minecraft.gameMode;
 				if (pos.equals(mode.orbit$destroyBlockPos())) {
-					progress = Mth.clamp(mode.orbit$destroyProgress(), 0, 1);
+					progress = Clamp.clamp(mode.orbit$destroyProgress(), 0, 1);
 				}
 			}
 			boolean unbreakable = state.getDestroySpeed(level, pos) < 0;
@@ -1940,7 +1940,7 @@ public final class HudComponent {
 		int barX = 38;
 		int barW = w - barX - 6;
 		graphics.fill(barX, 17, barX + barW, 22, 0x80000000);
-		graphics.fill(barX, 17, barX + Math.round(barW * Mth.clamp(health / max, 0, 1)), 22, accentColor());
+		graphics.fill(barX, 17, barX + Math.round(barW * Clamp.clamp(health / max, 0, 1)), 22, accentColor());
 		graphics.outline(barX - 1, 16, barW + 2, 7, 0x60000000);
 		String hearts = "❤ " + formatHealth(Math.max(0, health)) + "/" + formatHealth(max);
 		graphics.text(font, hearts, barX, 27, Theme.MUTED, false);
@@ -2376,13 +2376,13 @@ public final class HudComponent {
 		try {
 			HudComponent component = new HudComponent(UUID.fromString(json.get("id").getAsString()), Type.valueOf(json.get("type").getAsString()));
 			if (json.has("anchor")) {
-				component.anchor = Mth.clamp(json.get("anchor").getAsInt(), LEFT, RIGHT);
-				component.ax = Mth.clamp(json.get("ax").getAsFloat(), 0, 1);
+				component.anchor = Clamp.clamp(json.get("anchor").getAsInt(), LEFT, RIGHT);
+				component.ax = Clamp.clamp(json.get("ax").getAsFloat(), 0, 1);
 			} else {
-				component.legacyX = Mth.clamp(json.get("x").getAsFloat(), 0, 1);
+				component.legacyX = Clamp.clamp(json.get("x").getAsFloat(), 0, 1);
 			}
-			component.fy = Mth.clamp(json.get("y").getAsFloat(), 0, 1);
-			component.scale = Mth.clamp(json.get("scale").getAsFloat(), MIN_SCALE, MAX_SCALE);
+			component.fy = Clamp.clamp(json.get("y").getAsFloat(), 0, 1);
+			component.scale = Clamp.clamp(json.get("scale").getAsFloat(), MIN_SCALE, MAX_SCALE);
 			if (json.has("variant")) {
 				component.variant = Math.max(0, List.of(component.type.variants).indexOf(json.get("variant").getAsString()));
 			}
@@ -2411,7 +2411,7 @@ public final class HudComponent {
 			component.discordParts = json.has("discordParts") ? json.get("discordParts").getAsInt() & 15 : 0;
 			component.mediaParts = json.has("mediaParts") ? json.get("mediaParts").getAsInt() & MEDIA_ALL : MEDIA_ALL;
 			component.avoid = json.has("avoid") ? json.get("avoid").getAsInt() & 3 : 0;
-			component.dock = json.has("dock") ? Mth.clamp(json.get("dock").getAsInt(), DOCK_NONE, DOCK_BESIDE) : DOCK_NONE;
+			component.dock = json.has("dock") ? Clamp.clamp(json.get("dock").getAsInt(), DOCK_NONE, DOCK_BESIDE) : DOCK_NONE;
 			if (component.type == Type.CHAT) {
 				component.chatW = Clamp.clamp(json.get("w").getAsInt(), dev.orbit.cosmetic.client.social.FloatingChats.MIN_W, 800);
 				component.chatH = Clamp.clamp(json.get("h").getAsInt(), dev.orbit.cosmetic.client.social.FloatingChats.MIN_H, 600);
@@ -2424,7 +2424,7 @@ public final class HudComponent {
 			}
 			if (json.has("parent")) {
 				component.parent = UUID.fromString(json.get("parent").getAsString());
-				component.side = Mth.clamp(json.get("side").getAsInt(), SIDE_RIGHT, SIDE_ABOVE);
+				component.side = Clamp.clamp(json.get("side").getAsInt(), SIDE_RIGHT, SIDE_ABOVE);
 				component.gap = Math.max(0, json.get("gap").getAsFloat());
 				component.offset = json.get("offset").getAsFloat();
 			}

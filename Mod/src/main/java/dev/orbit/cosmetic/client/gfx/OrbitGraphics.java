@@ -330,13 +330,22 @@ public final class OrbitGraphics {
 	public void entity(LivingEntity entity, int x0, int y0, int x1, int y1, int size, float bodyRot, float headRot, float pitch) {
 		entityPose = new float[] {bodyRot, headRot, pitch};
 		try {
+			//? if >=26.4 {
+			/*// (Since 26.4 the drawing reads the mouse itself: EntityPortraitWidgetMixin keeps it facing straight.)
+			net.minecraft.client.gui.screens.social.EntityPortraitWidget.extractEntityInInventoryFollowsMouse(graphics, x0, y0, x1, y1, size, 0.0625F, entity);
+			*///?} else {
 			InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, x0, y0, x1, y1, size, 0.0625F, (x0 + x1) / 2F, (y0 + y1) / 2F, entity);
+			//?}
 		} finally {
 			entityPose = null;
 		}
 	}
 
 	/** Called by InventoryScreenMixin with the pose the inventory drawing is about to use; {@link #entity} replaces it. */
+	public static boolean posingEntity() {
+		return entityPose != null;
+	}
+
 	public static void poseEntity(EntityRenderState state) {
 		if (entityPose != null && state instanceof LivingEntityRenderState living) {
 			living.bodyRot = entityPose[0];

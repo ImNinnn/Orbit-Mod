@@ -190,7 +190,7 @@ public final class QuickMenuEditScreen extends OrbitScreen {
 				graphics.fill(spot.getX() + 2, spot.getY() + 2, spot.getRight() - 2, spot.getBottom() - 2, 0x40000000);
 				Theme.dashed(graphics, spot.getX() + 2, spot.getY() + 2, size - 4, size - 4, Theme.BORDER);
 			} else {
-				QuickMenuScreen.drawSquare(graphics, font, action, spot.getX(), spot.getY(), size, spot.isHoveredOrFocused(), true);
+				QuickMenuScreen.drawSquare(graphics, font, action, spot.getX(), spot.getY(), size, (spot.isHovered() || spot.isFocused()), true);
 			}
 			if (i == selected) {
 				graphics.outline(spot.getX() + 1, spot.getY() + 1, size - 2, size - 2, Theme.RED);
@@ -214,7 +214,7 @@ public final class QuickMenuEditScreen extends OrbitScreen {
 			Hotspot row = rows.get(i);
 			QuickMenuLayout.Action action = choice.action();
 			boolean isCurrent = action.equals(current);
-			if (row.isHoveredOrFocused() || isCurrent) {
+			if ((row.isHovered() || row.isFocused()) || isCurrent) {
 				graphics.fill(lx, y, lx + lw, y + ROW - 1, isCurrent ? Theme.PANEL_HOVER : Theme.PANEL_2);
 			}
 			if (action.kind() != QuickMenuLayout.Kind.EMPTY) {

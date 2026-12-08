@@ -220,10 +220,17 @@ public final class MenuPanorama {
 			//? if >=1.21.5 {
 			Identifier cube = Identifier.fromNamespaceAndPath("orbit_cosmetic", "panorama/" + id);
 			Cube texture = new Cube(cube, stack(sides));
+			//? if >=26.4 {
+			/*// Since 26.4 a texture is made by a provider when it is first asked for: asked for here, since the panorama
+			// first asks for it inside a render pass, where uploading is not allowed.
+			Minecraft.getInstance().getTextureManager().registerProvider(cube, texture);
+			Minecraft.getInstance().getTextureManager().getTexture(cube);
+			*///?} else {
 			try (var contents = texture.loadContents(Minecraft.getInstance().getResourceManager())) {
 				texture.apply(contents);
 			}
 			Minecraft.getInstance().getTextureManager().register(cube, texture);
+			//?}
 			shown = new Identifier[] {cube};
 			//?} else {
 			/*Identifier[] textures = new Identifier[6];
@@ -278,16 +285,25 @@ public final class MenuPanorama {
 	}
 
 	/** Minecraft's cube texture, with Orbit's pictures (read again from the kept files when resources reload). */
+	//? if >=26.4 {
+	/*private static final class Cube extends net.minecraft.client.renderer.texture.CubemapTextureProvider {
+	*///?} else {
 	private static final class Cube extends net.minecraft.client.renderer.texture.CubeMapTexture {
+	//?}
 		private com.mojang.blaze3d.platform.@Nullable NativeImage first;
 
 		Cube(Identifier id, com.mojang.blaze3d.platform.NativeImage stacked) {
+			//? if <26.4
 			super(id);
 			first = stacked;
 		}
 
 		@Override
+		//? if >=26.4 {
+		/*public net.minecraft.client.renderer.texture.TextureContents prepareState(net.minecraft.server.packs.resources.ResourceManager resources, Identifier id) throws IOException {
+		*///?} else {
 		public net.minecraft.client.renderer.texture.TextureContents loadContents(net.minecraft.server.packs.resources.ResourceManager resources) throws IOException {
+		//?}
 			var image = first;
 			first = null;
 			if (image == null) {

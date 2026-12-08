@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.gui;
 
+import dev.orbit.cosmetic.client.gui.ui.Widgets;
 import dev.orbit.cosmetic.client.DiscordVoice;
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.gui.ui.FlatButton;
@@ -118,9 +119,9 @@ public final class DiscordAppScreen extends OrbitScreen {
 		save.active = valid();
 		// The secret stays hidden while it is not being edited (screenshots, streams).
 		boolean hide = !secret.isFocused() && !secret.getValue().isEmpty();
-		secret.visible = !hide;
+		Widgets.setVisible(secret, !hide);
 		drawWidgets(graphics, mouseX, mouseY, partialTick);
-		secret.visible = true;
+		Widgets.setVisible(secret, true);
 		if (hide) {
 			graphics.text(font, Component.literal("•".repeat(Math.min(secret.getValue().length(), 32))), secret.getX(), secret.getY(), Theme.MUTED, false);
 		}

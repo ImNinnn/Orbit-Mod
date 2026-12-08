@@ -91,7 +91,7 @@ public final class PartyBanner {
 	}
 
 	private static int alpha(int color, float factor) {
-		return Math.round((color >>> 24) * Mth.clamp(factor, 0, 1)) << 24 | (color & 0xFFFFFF);
+		return Math.round((color >>> 24) * Clamp.clamp(factor, 0, 1)) << 24 | (color & 0xFFFFFF);
 	}
 
 	// ---------------------------------------------------------------- stars
@@ -119,8 +119,8 @@ public final class PartyBanner {
 			int y = (int) (bottom - risen);
 			// A little sway as it rises.
 			int x = left + (int) (across * (w - size)) + (int) Math.round(Math.sin(seconds * 0.8 + i) * 2);
-			float fade = Mth.clamp((float) (risen / travel), 0, 1);
-			float alpha = 0.55F * (1 - fade * fade) * Mth.clamp((float) risen / 12F, 0, 1);
+			float fade = Clamp.clamp((float) (risen / travel), 0, 1);
+			float alpha = 0.55F * (1 - fade * fade) * Clamp.clamp((float) risen / 12F, 0, 1);
 			if (alpha <= 0.02F) {
 				continue;
 			}

@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.gui;
 
+import dev.orbit.cosmetic.client.gui.ui.Widgets;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
@@ -251,7 +252,7 @@ public final class ConfigFileScreen extends OrbitScreen {
 				}
 				updateSave();
 			});
-			field.visible = false;
+			Widgets.setVisible(field, false);
 			fields.put(entry, addRenderableWidget(field));
 		}
 	}
@@ -440,7 +441,7 @@ public final class ConfigFileScreen extends OrbitScreen {
 			boolean visible = y >= top && y + ROW <= bottom;
 			EditBox field = fields.get(entry);
 			if (field != null) {
-				field.visible = visible;
+				Widgets.setVisible(field, visible);
 				field.setX(x + width - CONTROL + 4);
 				field.setY(y + 7);
 			}
@@ -487,7 +488,7 @@ public final class ConfigFileScreen extends OrbitScreen {
 			default -> {
 				Theme.panel(graphics, cx, y + 3, CONTROL - 4, 16, invalid.contains(entry) ? 0xFF3A1E22 : Theme.BACKGROUND);
 				EditBox field = fields.get(entry);
-				if (field != null && !field.visible) {
+				if (field != null && !Widgets.visible(field)) {
 					// A row only partly shown: its value, without the field.
 					graphics.text(font, Component.literal(font.plainSubstrByWidth(entry.value(), CONTROL - 12)), cx + 4, y + 7, Theme.MUTED, false);
 				}

@@ -110,7 +110,7 @@ public class FlatButton extends OrbitWidget {
 
 	@Override
 	protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		boolean hot = active && (isHoveredOrFocused() || selected);
+		boolean hot = active && ((isHovered() || isFocused()) || selected);
 		boolean raised = style != Style.GHOST;
 		// Raised buttons sink their content by one pixel above the bottom shadow, like vanilla's.
 		int sink = raised ? 1 : 0;
@@ -118,7 +118,7 @@ public class FlatButton extends OrbitWidget {
 			int fill = !active ? Theme.PANEL_2 : hot ? style.hover : style.fill;
 			// With Minecraft's texture, the main action is tinted red and dangerous ones pink.
 			int tint = style == Style.PRIMARY ? 0xFFFF6A6A : style == Style.DANGER ? 0xFFFFA0A0 : -1;
-			boolean vanilla = Theme.buttonFace(graphics, getX(), getY(), getWidth(), getHeight(), active, isHoveredOrFocused(), fill, tint);
+			boolean vanilla = Theme.buttonFace(graphics, getX(), getY(), getWidth(), getHeight(), active, (isHovered() || isFocused()), fill, tint);
 			if (active && !vanilla) {
 				graphics.fill(getX() + 1, getY() + 1, getRight() - 1, getY() + 2, Theme.shade(fill, 1.35F));
 				graphics.fill(getX() + 1, getY() + 2, getX() + 2, getBottom() - 3, Theme.shade(fill, 1.15F));

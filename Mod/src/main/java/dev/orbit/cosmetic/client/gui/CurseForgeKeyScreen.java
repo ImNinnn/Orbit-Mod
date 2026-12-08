@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.gui;
 
+import dev.orbit.cosmetic.client.gui.ui.Widgets;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.gui.ui.FlatButton;
@@ -87,9 +88,9 @@ public final class CurseForgeKeyScreen extends OrbitScreen {
 	protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		// The key stays hidden while the field is not being edited (screenshots, streams).
 		if (field != null && !field.isFocused() && !field.getValue().isEmpty()) {
-			field.visible = false;
+			Widgets.setVisible(field, false);
 			drawWidgets(graphics, mouseX, mouseY, partialTick);
-			field.visible = true;
+			Widgets.setVisible(field, true);
 			graphics.text(font, Component.literal("•".repeat(Math.min(field.getValue().length(), 40))), field.getX(), field.getY(), Theme.MUTED, false);
 		} else {
 			drawWidgets(graphics, mouseX, mouseY, partialTick);

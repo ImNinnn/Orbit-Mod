@@ -30,8 +30,14 @@ abstract class ChatComponentMixin {
 		Hosting.chatLine(message);
 	}
 
+	// (Since 26.4 the chat is not told where the mouse is: one int, the ticks, instead of three.)
+	//? if >=26.4 {
+	/*@ModifyVariable(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
+		at = @At("HEAD"), argsOnly = true)
+	*///?} else {
 	@ModifyVariable(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
 		at = @At("HEAD"), argsOnly = true)
+	//?}
 	private ChatComponent.DisplayMode orbit$peek(ChatComponent.DisplayMode mode) {
 		return mode == ChatComponent.DisplayMode.BACKGROUND && OrbitKeys.peekingChat() ? ChatComponent.DisplayMode.FOREGROUND : mode;
 	}
@@ -79,7 +85,17 @@ abstract class ChatComponentMixin {
 		return shown;
 	}
 
-	//? if >=26.1 {
+	//? if >=26.4 {
+	/*@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
+		at = @At("HEAD"), cancellable = true)
+	private void orbit$style(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, int ticks, ChatComponent.DisplayMode mode, boolean insertions, CallbackInfo ci) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		// Where the game says that chatting is restricted, its own chat stays.
+		if (mode.restrictedPrompt != null) {
+			return;
+		}
+	*///?} else if >=26.1 {
 	@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
 		at = @At("HEAD"), cancellable = true)
 	private void orbit$style(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, int ticks, int mouseX, int mouseY, ChatComponent.DisplayMode mode, boolean insertions,
@@ -117,7 +133,11 @@ abstract class ChatComponentMixin {
 	//? if >=26.1 {
 	@Inject(method = "captureClickableText(Lnet/minecraft/client/gui/ActiveTextCollector;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V", at = @At("HEAD"), cancellable = true)
 	private void orbit$clickable(net.minecraft.client.gui.ActiveTextCollector collector, int height, int ticks, ChatComponent.DisplayMode mode, CallbackInfo ci) {
+		//? if >=26.4 {
+		/*if (mode.restrictedPrompt != null) {
+		*///?} else {
 		if (mode.showRestrictedPrompt) {
+		//?}
 			return;
 		}
 	//?} else {

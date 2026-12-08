@@ -315,7 +315,7 @@ final class PartyBars {
 	private static void drawExperience(OrbitGraphics graphics, Font font, PartyLink.@Nullable Status status, int left, int y, int width) {
 		boolean known = shown(status);
 		graphics.sprite(XP_BACKGROUND, left, y, width, 5);
-		int progress = known ? (int) (Mth.clamp(status.extra().xpProgress(), 0, 1) * (width + 1)) : 0;
+		int progress = known ? (int) (Clamp.clamp(status.extra().xpProgress(), 0, 1) * (width + 1)) : 0;
 		if (progress > 0) {
 			graphics.spritePart(XP_PROGRESS, width, 5, 0, 0, left, y, Math.min(progress, width), 5);
 		}
@@ -380,11 +380,11 @@ final class PartyBars {
 
 	/** Shanks from the right, hungry ones with the hunger effect; AppleSkin's exhaustion under them, saturation over. */
 	private static void drawFood(OrbitGraphics graphics, PartyLink.@Nullable Status status, boolean known, int y, int right, long tick, Random random) {
-		int food = known ? Mth.clamp(status.hunger(), 0, 20) : 0;
+		int food = known ? Clamp.clamp(status.hunger(), 0, 20) : 0;
 		boolean hungry = known && status.has(PartyLink.HUNGER);
 		if (known && appleSkin && status.exhaustion() > 0) {
 			// AppleSkin: how close the next point of saturation or hunger is to going, from the right.
-			int width = (int) (Mth.clamp(status.exhaustion() / 4.0F, 0, 1) * 81);
+			int width = (int) (Clamp.clamp(status.exhaustion() / 4.0F, 0, 1) * 81);
 			graphics.fill(right - width, y, right, y + 9, 0x50D8D8D8);
 		}
 		boolean jitter = known && status.saturation() <= 0 && tick % (food * 3L + 1) == 0;
@@ -476,11 +476,11 @@ final class PartyBars {
 				switch (part) {
 					case HEALTH_PART -> drawHealthBar(graphics, status, track, now, x, row, width);
 					case HUNGER_PART -> drawHungerBar(graphics, status, track, now, x, row, width);
-					case XP_PART -> graphics.fill(x, row, x + Math.round(width * Mth.clamp(status.extra().xpProgress(), 0, 1)), row + 2, XP);
-					case ARMOR_PART -> graphics.fill(x, row, x + Math.round(width * Mth.clamp(status.extra().armor() / 20F, 0, 1)), row + 2, ARMOR);
+					case XP_PART -> graphics.fill(x, row, x + Math.round(width * Clamp.clamp(status.extra().xpProgress(), 0, 1)), row + 2, XP);
+					case ARMOR_PART -> graphics.fill(x, row, x + Math.round(width * Clamp.clamp(status.extra().armor() / 20F, 0, 1)), row + 2, ARMOR);
 					default -> {
 						if (airShown(status)) {
-							float air = Mth.clamp(status.extra().air() / (float) Math.max(1, status.extra().maxAir()), 0, 1);
+							float air = Clamp.clamp(status.extra().air() / (float) Math.max(1, status.extra().maxAir()), 0, 1);
 							graphics.fill(x, row, x + Math.round(width * air), row + 2, AIR_COLOR);
 						}
 					}
@@ -494,33 +494,33 @@ final class PartyBars {
 		// Health and absorption share the bar as hearts share the rows: the absorption after the health's room.
 		float room = Math.max(status.maxHealth(), track.health);
 		float total = room + Mth.ceil(status.absorption());
-		int health = Math.round(width * Mth.clamp(track.health / total, 0, 1));
-		int roomEnd = Math.round(width * Mth.clamp(room / total, 0, 1));
+		int health = Math.round(width * Clamp.clamp(track.health / total, 0, 1));
+		int roomEnd = Math.round(width * Clamp.clamp(room / total, 0, 1));
 		int color = healthColor(status);
 		boolean lost = track.display > track.health && track.blinkUntil > now;
 		boolean flash = lost && blinkOn(track.blinkUntil, now);
 		graphics.fill(x, y, x + health, y + 3, flash ? Theme.mix(color, 0xFFFFFFFF, 0.45F) : color);
 		if (lost) {
-			int before = Math.round(width * Mth.clamp(Math.min(track.display, room) / total, 0, 1));
+			int before = Math.round(width * Clamp.clamp(Math.min(track.display, room) / total, 0, 1));
 			graphics.fill(x + health, y, x + before, y + 3, flash ? 0xFFFFFFFF : 0x80FFFFFF);
 		}
 		if (status.absorption() > 0) {
-			int absorption = Math.round(width * Mth.clamp(status.absorption() / total, 0, 1));
+			int absorption = Math.round(width * Clamp.clamp(status.absorption() / total, 0, 1));
 			graphics.fill(x + roomEnd, y, x + Math.min(width, roomEnd + absorption), y + 3, Heart.of(status) == Heart.WITHERED ? WITHERED : ABSORBING);
 		}
 	}
 
 	private static void drawHungerBar(OrbitGraphics graphics, PartyLink.Status status, Track track, long now, int x, int y, int width) {
-		int hunger = Math.round(width * Mth.clamp(status.hunger() / 20F, 0, 1));
+		int hunger = Math.round(width * Clamp.clamp(status.hunger() / 20F, 0, 1));
 		int hungerColor = status.has(PartyLink.HUNGER) ? HUNGRY : HUNGER;
 		boolean hungerFlash = blinkOn(track.hungerFlashUntil, now);
 		graphics.fill(x, y, x + hunger, y + 2, hungerFlash ? Theme.mix(hungerColor, 0xFFFFFFFF, 0.45F) : hungerColor);
 		if (track.hungerFlashUntil > now) {
-			int before = Math.round(width * Mth.clamp(track.hungerBefore / 20F, 0, 1));
+			int before = Math.round(width * Clamp.clamp(track.hungerBefore / 20F, 0, 1));
 			graphics.fill(x + hunger, y, x + before, y + 2, hungerFlash ? 0xFFFFFFFF : 0x80FFFFFF);
 		}
 		if (appleSkin) {
-			graphics.fill(x, y + 1, x + Math.round(width * Mth.clamp(status.saturation() / 20F, 0, 1)), y + 2, SATURATION);
+			graphics.fill(x, y + 1, x + Math.round(width * Clamp.clamp(status.saturation() / 20F, 0, 1)), y + 2, SATURATION);
 		}
 	}
 

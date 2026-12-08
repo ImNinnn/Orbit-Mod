@@ -45,6 +45,18 @@ stonecutter {
 				}
 			}
 		}
+		// 26.4: the GUI's texture pipeline has a class of its own; OSHI 7 (its FFM build) moved SystemInfo.
+		def pre26_4 = stonecutter.eval(stonecutter.current.version, '<26.4')
+		renames(pre26_4, [
+			['\\bGuiPipeline\\.TEXTURED\\b', 'RenderPipelines.GUI_TEXTURED', '\\bRenderPipelines\\.GUI_TEXTURED\\b', 'GuiPipeline.TEXTURED'],
+			['import net\\.minecraft\\.client\\.gui\\.GuiPipeline;', 'import net.minecraft.client.renderer.RenderPipelines;',
+			 'import net\\.minecraft\\.client\\.renderer\\.RenderPipelines;', 'import net.minecraft.client.gui.GuiPipeline;'],
+		], '**/gfx/OrbitGraphics.java')
+		// 26.4 dropped the mouse and partial tick from screens' drawing, and named the first-person arm "submitHand".
+		renames(pre26_4, [['extractRenderState\\(Lnet/minecraft/client/gui/GuiGraphicsExtractor;\\)V', 'extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V',
+			'extractRenderState\\(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF\\)V', 'extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V']], '**/mixin/LobbyTitleMixin.java')
+		renames(pre26_4, [['method = "submitHand"', 'method = "renderHand"', 'method = "renderHand"', 'method = "submitHand"']], '**/mixin/AvatarRendererMixin.java')
+		renames(pre26_4, [['import oshi\\.ffm\\.SystemInfo;', 'import oshi.SystemInfo;', 'import oshi\\.SystemInfo;', 'import oshi.ffm.SystemInfo;']], '**/hud/Battery.java')
 		// 26.1 renamed the GUI's "render" methods "extract".
 		renames(pre26, [
 			['\\bextractWidgetRenderState\\b', 'renderWidget', '\\brenderWidget\\b', 'extractWidgetRenderState'],

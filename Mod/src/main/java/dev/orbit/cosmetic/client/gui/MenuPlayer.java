@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.gui;
 
+import dev.orbit.cosmetic.client.gui.ui.Widgets;
 import dev.orbit.cosmetic.common.util.Lists;
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
@@ -163,12 +164,12 @@ public final class MenuPlayer {
 		for (Map<Screen, List<FlatButton>> each : List.of(BUTTONS, UNDER)) {
 			List<FlatButton> buttons = each.get(screen);
 			if (buttons != null) {
-				buttons.forEach(button -> button.visible = false);
+				buttons.forEach(button -> Widgets.setVisible(button, false));
 			}
 		}
 		FlatButton update = UPDATE.get(screen);
 		if (update != null) {
-			update.visible = false;
+			Widgets.setVisible(update, false);
 		}
 	}
 
@@ -189,7 +190,7 @@ public final class MenuPlayer {
 		while (taken && x > 0) {
 			taken = false;
 			for (AbstractWidget widget : widgets) {
-				if (widget != button && widget.visible && widget.getWidth() > 0 && widget.getX() < x + 20 && widget.getX() + widget.getWidth() > x
+				if (widget != button && Widgets.visible(widget) && widget.getWidth() > 0 && widget.getX() < x + 20 && widget.getX() + widget.getWidth() > x
 					&& widget.getY() < y + 20 && widget.getY() + widget.getHeight() > y) {
 					taken = true;
 					x -= 24;
@@ -321,7 +322,7 @@ public final class MenuPlayer {
 	 */
 	private static int row(Screen screen) {
 		AbstractWidget options = OPTIONS.get(screen);
-		if (options == null || !options.visible) {
+		if (options == null || !Widgets.visible(options)) {
 			return screen.height / 2 + 66;
 		}
 		return options.getY() + (screen instanceof PauseScreen ? 24 : 0);
@@ -513,7 +514,14 @@ public final class MenuPlayer {
 		}
 
 		@Override
+		//? if >=26.4 {
+		/*protected void extractWidgetRenderState(GuiGraphicsExtractor extractor) {
+			int mouseX = extractor.mouseX();
+			int mouseY = extractor.mouseY();
+			float partialTick = extractor.partialTicks();
+		*///?} else {
 		protected void extractWidgetRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+		//?}
 			if (EssentialMenu.showing()) {
 				return;
 			}
@@ -574,7 +582,7 @@ public final class MenuPlayer {
 		}
 		int[] area = screen instanceof TitleScreen && OrbitClient.get().config().menuPlayer ? area(screen) : null;
 		if (area == null || !Theme.inside(mouseX, mouseY, area[0] - area[2] / 2, area[1] - area[2] * 2, area[2], area[2] * 2)
-			|| widgets.stream().anyMatch(widget -> widget.visible && widget.isMouseOver(mouseX, mouseY))) {
+			|| widgets.stream().anyMatch(widget -> Widgets.visible(widget) && widget.isMouseOver(mouseX, mouseY))) {
 			return false;
 		}
 		PlayerMenu.openOwn(screen, (int) mouseX, (int) mouseY);

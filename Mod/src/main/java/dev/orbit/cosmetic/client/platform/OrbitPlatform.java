@@ -346,17 +346,29 @@ public final class OrbitPlatform {
 	//? if >=1.21.6 {
 	/** A HUD layer right under the chat (so screens, toasts and the chat go over it). */
 	public static void hudUnderChat(Identifier id, HudLayer layer) {
+		//? if >=26.4 {
+		/*HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id, graphics -> layer.draw(OrbitGraphics.of(graphics), graphics.deltaTracker().getGameTimeDeltaPartialTick(false)));
+		*///?} else {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id, (graphics, tick) -> layer.draw(OrbitGraphics.of(graphics), tick.getGameTimeDeltaPartialTick(false)));
+		//?}
 	}
 
 	/** A HUD layer right over another of Orbit's. */
 	public static void hudAfter(Identifier after, Identifier id, HudLayer layer) {
+		//? if >=26.4 {
+		/*HudElementRegistry.attachElementAfter(after, id, graphics -> layer.draw(OrbitGraphics.of(graphics), graphics.deltaTracker().getGameTimeDeltaPartialTick(false)));
+		*///?} else {
 		HudElementRegistry.attachElementAfter(after, id, (graphics, tick) -> layer.draw(OrbitGraphics.of(graphics), tick.getGameTimeDeltaPartialTick(false)));
+		//?}
 	}
 
 	/** A HUD layer over all the others. */
 	public static void hudOnTop(Identifier id, HudLayer layer) {
+		//? if >=26.4 {
+		/*HudElementRegistry.addLast(id, graphics -> layer.draw(OrbitGraphics.of(graphics), graphics.deltaTracker().getGameTimeDeltaPartialTick(false)));
+		*///?} else {
 		HudElementRegistry.addLast(id, (graphics, tick) -> layer.draw(OrbitGraphics.of(graphics), tick.getGameTimeDeltaPartialTick(false)));
+		//?}
 	}
 	//?} else {
 	/*// Before 1.21.6 Fabric API only calls back after the whole HUD: Orbit keeps its layers in order itself, and draws
@@ -448,12 +460,20 @@ public final class OrbitPlatform {
 
 		/** Before the screen draws anything. */
 		public void beforeDraw(ScreenDraw draw) {
+			//? if >=26.4 {
+			/*ScreenEvents.beforeExtract(screen).register((current, graphics) -> draw.draw(OrbitGraphics.of(graphics), graphics.mouseX(), graphics.mouseY(), graphics.partialTicks()));
+			*///?} else {
 			ScreenEvents.beforeExtract(screen).register((current, graphics, mouseX, mouseY, partialTick) -> draw.draw(OrbitGraphics.of(graphics), mouseX, mouseY, partialTick));
+			//?}
 		}
 
 		/** After the screen drew everything. */
 		public void afterDraw(ScreenDraw draw) {
+			//? if >=26.4 {
+			/*ScreenEvents.afterExtract(screen).register((current, graphics) -> draw.draw(OrbitGraphics.of(graphics), graphics.mouseX(), graphics.mouseY(), graphics.partialTicks()));
+			*///?} else {
 			ScreenEvents.afterExtract(screen).register((current, graphics, mouseX, mouseY, partialTick) -> draw.draw(OrbitGraphics.of(graphics), mouseX, mouseY, partialTick));
+			//?}
 		}
 
 		//? if >=1.21.9 {

@@ -28,7 +28,7 @@ stonecutter {
 	centralScript = 'build.gradle'
 	kotlinController = false
 	create(':Mod') {
-		versions('1.20.1', '1.21.1', '1.21.8', '1.21.10', '1.21.11', '26.1', '26.2', '26.3')
+		versions('1.20.1', '1.21.1', '1.21.8', '1.21.10', '1.21.11', '26.1', '26.2', '26.3', '26.4')
 		// Other loaders: a project named <Minecraft version>-<loader> (Mod/forge.gradle and Mod/neoforge.gradle build them).
 		vers('1.20.1-forge', '1.20.1')
 		vers('1.21.1-neoforge', '1.21.1')

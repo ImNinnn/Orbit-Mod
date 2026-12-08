@@ -40,6 +40,17 @@ public final class OrbitMixinPlugin implements IMixinConfigPlugin {
 		if (mixinClassName.endsWith(".LevelRendererMixin")) {
 			return !hasFabricWorldEvents();
 		}
+		//? if <26.4 {
+		// Only 26.4 textures lose their pixels (and before 1.21.2 there is no such class); the inventory's creature
+		// drawing moved to EntityPortraitWidget in 26.4.
+		if (mixinClassName.endsWith(".SkinTextureDownloaderMixin") || mixinClassName.endsWith(".EntityPortraitWidgetMixin")) {
+			return false;
+		}
+		//?} else {
+		/*if (mixinClassName.endsWith(".InventoryScreenMixin")) {
+			return false;
+		}
+		*///?}
 		return true;
 	}
 

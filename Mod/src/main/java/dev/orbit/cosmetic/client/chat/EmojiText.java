@@ -31,7 +31,12 @@ public final class EmojiText {
 
 	private static List<Run> runs(Component component) {
 		List<Run> runs = new ArrayList<>();
+		// (26.4 named the visit without a length limit "visitUnbounded".)
+		//? if >=26.4 {
+		/*component.visitUnbounded((FormattedText.StyledContentConsumer<Object>) (style, text) -> {
+		*///?} else {
 		component.visit((FormattedText.StyledContentConsumer<Object>) (style, text) -> {
+		//?}
 			addRuns(runs, text, style);
 			return Optional.empty();
 		}, Style.EMPTY);

@@ -163,7 +163,7 @@ public final class UpdatePromptScreen extends OrbitScreen {
 		if (checkbox != null) {
 			int cx = checkbox.getX();
 			int cy = checkbox.getY();
-			boolean hot = checkbox.isHoveredOrFocused();
+			boolean hot = (checkbox.isHovered() || checkbox.isFocused());
 			graphics.fill(cx, cy + 1, cx + 10, cy + 11, hot ? Theme.TEXT : Theme.BORDER_LIGHT);
 			graphics.fill(cx + 1, cy + 2, cx + 9, cy + 10, Theme.PANEL_2);
 			if (dontShow) {

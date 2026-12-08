@@ -44,7 +44,14 @@ public abstract class OrbitBaseScreen extends Screen {
 	*///?}
 
 	@Override
+	//? if >=26.4 {
+	/*public final void extractRenderState(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		float partialTick = graphics.partialTicks();
+	*///?} else {
 	public final void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	//?}
 		stepScrolls();
 		//? if <1.21.6 {
 		/*// Before 1.21.6 the game asks a screen for its background from within its own drawing, before the widgets (and
@@ -265,7 +272,9 @@ public abstract class OrbitBaseScreen extends Screen {
 
 	/** Draws the screen's widgets (buttons, text boxes...), as Minecraft does. */
 	protected final void drawWidgets(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		//? if >=1.21.6 {
+		//? if >=26.4 {
+		/*super.extractRenderState(graphics.raw());
+		*///?} else if >=1.21.6 {
 		super.extractRenderState(graphics.raw(), mouseX, mouseY, partialTick);
 		//?} else {
 		/*drawingWidgets = true;
@@ -279,7 +288,14 @@ public abstract class OrbitBaseScreen extends Screen {
 
 	//? if >=1.20.2 {
 	@Override
+	//? if >=26.4 {
+	/*public final void extractBackground(GuiGraphicsExtractor graphics) {
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		float partialTick = graphics.partialTicks();
+	*///?} else {
 	public final void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	//?}
 		//? if <1.21.6 {
 		/*if (drawingWidgets) {
 			return;
@@ -298,7 +314,9 @@ public abstract class OrbitBaseScreen extends Screen {
 
 	/** Minecraft's own menu background (the blurred world, or the panorama). */
 	protected final void drawMinecraftBackground(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		//? if >=1.20.2 {
+		//? if >=26.4 {
+		/*super.extractBackground(graphics.raw());
+		*///?} else if >=1.20.2 {
 		super.extractBackground(graphics.raw(), mouseX, mouseY, partialTick);
 		//?} else {
 		/*super.extractBackground(graphics.raw());

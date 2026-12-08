@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.lobby;
 
+import dev.orbit.cosmetic.client.gui.ui.Widgets;
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.gui.ui.FlatButton;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -80,12 +81,23 @@ public final class LobbyMenu {
 		}
 
 		@Override
+		//? if >=26.4 {
+		/*public void extractWidgetRenderState(GuiGraphicsExtractor extractor) {
+			int mouseX = extractor.mouseX();
+			int mouseY = extractor.mouseY();
+			float partialTick = extractor.partialTicks();
+		*///?} else {
 		public void extractWidgetRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float partialTick) {
+		//?}
 			OrbitGraphics graphics = OrbitGraphics.of(extractor);
 			EmojiInput.replace(this);
 			graphics.fill(getX() - 5, getY() - 5, getX() + getWidth() + 3, getY() + 13, 0xE0141416);
 			graphics.outline(getX() - 5, getY() - 5, getWidth() + 8, 18, isFocused() ? Theme.BORDER_LIGHT : Theme.BORDER);
+			//? if >=26.4 {
+			/*super.extractWidgetRenderState(extractor);
+			*///?} else {
 			super.extractWidgetRenderState(extractor, mouseX, mouseY, partialTick);
+			//?}
 		}
 	}
 
@@ -160,7 +172,7 @@ public final class LobbyMenu {
 				default -> {
 					if (widget instanceof PlainTextButton && widget.getHeight() <= 10) {
 						copyright = widget;
-					} else if (widget instanceof Field || widget.getWidth() <= 0 || !widget.visible || stack != null && stack.contains(widget)
+					} else if (widget instanceof Field || widget.getWidth() <= 0 || !Widgets.visible(widget) || stack != null && stack.contains(widget)
 						|| under != null && under.contains(widget) || widget == update) {
 						continue;
 					} else {
@@ -255,7 +267,7 @@ public final class LobbyMenu {
 		Field field = FIELDS.get(screen);
 		if (field != null) {
 			boolean party = OrbitClient.get().social().party() != null;
-			field.visible = party;
+			Widgets.setVisible(field, party);
 			field.active = party;
 			// In the middle, clear of the games (and of Host beside them, for the lines over it).
 			int end = (stack != null && stack.size() == 7 ? stack.get(0).getX() : gx) - EDGE;
@@ -422,7 +434,7 @@ public final class LobbyMenu {
 
 	private static void chat(Screen screen, OrbitGraphics graphics, Font font, List<Map.Entry<Social.Entry, Long>> recent, int mouseX, int mouseY) {
 		Field field = FIELDS.get(screen);
-		if (field == null || !field.visible) {
+		if (field == null || !Widgets.visible(field)) {
 			return;
 		}
 		int y = field.getY() - 18;
@@ -479,7 +491,7 @@ public final class LobbyMenu {
 	// ---------------------------------------------------------------- clicks
 
 	private static LobbyScene.@Nullable Spot spotAt(List<LobbyScene.Spot> spots, Screen screen, double mouseX, double mouseY) {
-		if (screen.children().stream().anyMatch(child -> child instanceof AbstractWidget widget && widget.visible && widget.isMouseOver(mouseX, mouseY))) {
+		if (screen.children().stream().anyMatch(child -> child instanceof AbstractWidget widget && Widgets.visible(widget) && widget.isMouseOver(mouseX, mouseY))) {
 			return null;
 		}
 		for (int i = spots.size() - 1; i >= 0; i--) {
@@ -496,7 +508,7 @@ public final class LobbyMenu {
 	public static void hide(Screen screen) {
 		Field field = FIELDS.get(screen);
 		if (field != null) {
-			field.visible = false;
+			Widgets.setVisible(field, false);
 			field.active = false;
 			if (screen.getFocused() == field) {
 				screen.setFocused(null);
@@ -507,7 +519,7 @@ public final class LobbyMenu {
 	/** True when the lobby took the click. */
 	public static boolean click(Screen screen, double mouseX, double mouseY) {
 		Field field = FIELDS.get(screen);
-		var emoji = field != null && field.visible ? EmojiInput.at(mouseX, mouseY) : null;
+		var emoji = field != null && Widgets.visible(field) ? EmojiInput.at(mouseX, mouseY) : null;
 		if (emoji != null) {
 			EmojiInput.put(field, emoji);
 			return true;
@@ -554,7 +566,7 @@ public final class LobbyMenu {
 	/** The mouse wheel over the lobby (not over a button or a player's menu) zooms on it. */
 	public static boolean scroll(Screen screen, double mouseX, double mouseY, double amount) {
 		if (PlayerMenu.isOpen(screen) || amount == 0
-			|| screen.children().stream().anyMatch(child -> child instanceof AbstractWidget widget && widget.visible && widget.isMouseOver(mouseX, mouseY))) {
+			|| screen.children().stream().anyMatch(child -> child instanceof AbstractWidget widget && Widgets.visible(widget) && widget.isMouseOver(mouseX, mouseY))) {
 			return false;
 		}
 		LobbyScene.scroll(amount);

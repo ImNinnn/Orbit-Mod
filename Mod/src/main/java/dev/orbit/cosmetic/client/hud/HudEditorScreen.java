@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.hud;
 
+import dev.orbit.cosmetic.client.gui.ui.Widgets;
 import dev.orbit.cosmetic.common.util.Lists;
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.input.OrbitClick;
@@ -1446,7 +1447,7 @@ public final class HudEditorScreen extends OrbitScreen {
 			underneath = top ? b[1] < 40 : b[1] + b[3] > height - 40;
 		}
 		for (FlatButton button : toolbar) {
-			button.visible = !underneath;
+			Widgets.setVisible(button, !underneath);
 		}
 		if (!underneath) {
 			graphics.centeredText(font, Component.translatable("orbit_cosmetic.hud.hint").withStyle(ChatFormatting.GRAY), width / 2, top ? 28 : height - 36,
@@ -1534,7 +1535,7 @@ public final class HudEditorScreen extends OrbitScreen {
 			for (int i = 0; i < listRows.size(); i++) {
 				Hotspot row = listRows.get(i);
 				HudComponent component = layers.get(listScroll + i);
-				if (row.isHoveredOrFocused()) {
+				if ((row.isHovered() || row.isFocused())) {
 					graphics.fill(row.getX(), row.getY(), row.getRight(), row.getBottom(), Theme.PANEL_2);
 				}
 				// Its accent, its name and style, and what it is linked to or pinned in.
@@ -1562,7 +1563,7 @@ public final class HudEditorScreen extends OrbitScreen {
 				Hotspot row = listRows.get(i);
 				HudLayout.Profile profile = profiles.get(listScroll + i);
 				boolean current = profile == HudLayout.activeProfile();
-				if (row.isHoveredOrFocused() || current) {
+				if ((row.isHovered() || row.isFocused()) || current) {
 					graphics.fill(row.getX(), row.getY(), row.getRight(), row.getBottom(), current ? Theme.PANEL_HOVER : Theme.PANEL_2);
 				}
 				graphics.text(font, Theme.clip(font, Component.literal(profile.name), LIST_W - 40), row.getX() + 6, row.getY() + 4, Theme.TEXT, false);
@@ -1584,7 +1585,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		for (int i = 0; i < listRows.size(); i++) {
 			Hotspot row = listRows.get(i);
 			Social.Person person = conversations.get(listScroll + i);
-			if (row.isHoveredOrFocused()) {
+			if ((row.isHovered() || row.isFocused())) {
 				graphics.fill(row.getX(), row.getY(), row.getRight(), row.getBottom(), Theme.PANEL_2);
 			}
 			SocialPopups.face(graphics, person.uuid(), person.name(), row.getX() + 3, row.getY() + 2, 11);
@@ -1607,13 +1608,13 @@ public final class HudEditorScreen extends OrbitScreen {
 			Hotspot spot = categorySpots.get(i);
 			Category each = Category.values()[i];
 			boolean open = !searching && each == category;
-			if (open || spot.isHoveredOrFocused()) {
+			if (open || (spot.isHovered() || spot.isFocused())) {
 				graphics.fill(spot.getX(), spot.getY(), spot.getRight(), spot.getBottom(), open ? Theme.PANEL_HOVER : Theme.PANEL_2);
 			}
 			if (open) {
 				graphics.fill(spot.getX(), spot.getY(), spot.getX() + 2, spot.getBottom(), Theme.RED);
 			}
-			int color = open || spot.isHoveredOrFocused() ? Theme.TEXT : Theme.MUTED;
+			int color = open || (spot.isHovered() || spot.isFocused()) ? Theme.TEXT : Theme.MUTED;
 			Theme.icon(graphics, each.icon, spot.getX() + 7, spot.getY() + 4, color);
 			if (side >= 60) {
 				graphics.text(font, Theme.clip(font, each.label(), side - 28), spot.getX() + 21, spot.getY() + 5, color, false);
@@ -1654,7 +1655,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		int cardW = spot.getWidth();
 		int cardH = spot.getHeight();
 		boolean on = card.type() != HudComponent.Type.CHAT || FloatingChats.available();
-		boolean hot = on && spot.isHoveredOrFocused();
+		boolean hot = on && (spot.isHovered() || spot.isFocused());
 		// The preview on a darker ground, the name in a strip under it.
 		graphics.fill(x, y, x + cardW, y + cardH, hot ? Theme.PANEL_HOVER : Theme.PANEL_2);
 		graphics.fill(x + 1, y + 1, x + cardW - 1, y + cardH - 14, Theme.BACKGROUND);

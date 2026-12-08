@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.gui;
 
+import dev.orbit.cosmetic.client.gui.ui.Widgets;
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.gfx.OrbitTextures;
 import dev.orbit.cosmetic.client.gfx.OrbitImage;
@@ -109,7 +110,7 @@ public final class ScreenshotEditScreen extends OrbitScreen {
 		nameBox.setTextColor(Theme.TEXT);
 		nameBox.setMaxLength(100);
 		nameBox.setValue(name);
-		nameBox.visible = picked == null;
+		Widgets.setVisible(nameBox, picked == null);
 		addRenderableWidget(nameBox);
 		Component saveLabel = Component.translatable(picked != null ? "orbit_cosmetic.screenshots.edit.use" : "orbit_cosmetic.screenshots.edit.save");
 		int saveW = font.width(saveLabel) + 30;

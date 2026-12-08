@@ -66,7 +66,7 @@ public final class SquareToggle extends OrbitWidget {
 	@Override
 	protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		boolean lit = on.getAsBoolean();
-		boolean hot = isHoveredOrFocused();
+		boolean hot = (isHovered() || isFocused());
 		int x = getX();
 		int y = getY();
 		graphics.fill(x, y, getRight(), getBottom(), danger ? hot ? 0xFF73292F : 0xFF5A2328 : hot ? Theme.PANEL_HOVER : Theme.PANEL_2);

@@ -177,9 +177,9 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 		@Override
 		void drag(double mouseX, int x, int width) {
 			int sx = x + width - 96;
-			double fraction = Mth.clamp((mouseX - sx) / 86.0, 0, 1);
+			double fraction = Clamp.clamp((mouseX - sx) / 86.0, 0, 1);
 			double raw = min + fraction * (max - min);
-			setter.accept(Mth.clamp(Math.round(raw / step) * step, min, max));
+			setter.accept(Clamp.clamp(Math.round(raw / step) * step, min, max));
 			save();
 		}
 	}

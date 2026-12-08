@@ -24,8 +24,14 @@ abstract class LobbyScreenMixin {
 	@Shadow
 	public int height;
 
+	//? if >=26.4 {
+	/*@Inject(method = "extractPanorama(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("HEAD"), cancellable = true)
+	private void orbit$lobby(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		float partialTick = graphics.partialTicks();
+	*///?} else {
 	@Inject(method = "extractPanorama(Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V", at = @At("HEAD"), cancellable = true)
 	private void orbit$lobby(GuiGraphicsExtractor graphics, float partialTick, CallbackInfo ci) {
+	//?}
 		if (Lobby.on() && Lobby.switching() < 0) {
 			Lobby.drawBackground(OrbitGraphics.of(graphics), width, height, partialTick);
 			ci.cancel();
@@ -36,8 +42,14 @@ abstract class LobbyScreenMixin {
 	 * While the menus switch, the lobby over the panorama: its sky fades in over it (or out), its blocks come in a wave
 	 * (or go).
 	 */
+	//? if >=26.4 {
+	/*@Inject(method = "extractPanorama(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("RETURN"))
+	private void orbit$switching(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+		float partialTick = graphics.partialTicks();
+	*///?} else {
 	@Inject(method = "extractPanorama(Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V", at = @At("RETURN"))
 	private void orbit$switching(GuiGraphicsExtractor graphics, float partialTick, CallbackInfo ci) {
+	//?}
 		float shown = Lobby.switching();
 		if (shown > 0) {
 			Lobby.drawBackground(OrbitGraphics.of(graphics), width, height, partialTick, shown);

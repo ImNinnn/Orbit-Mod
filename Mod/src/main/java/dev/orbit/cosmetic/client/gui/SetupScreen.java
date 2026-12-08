@@ -246,7 +246,7 @@ public final class SetupScreen extends OrbitScreen {
 				}
 			} else if (item instanceof Toggle toggle) {
 				Hotspot spot = spots.get(at++);
-				boolean hot = spot.isHoveredOrFocused();
+				boolean hot = (spot.isHovered() || spot.isFocused());
 				if (hot) {
 					graphics.fill(spot.getX(), spot.getY(), spot.getRight(), spot.getBottom(), Theme.PANEL_2);
 				}
@@ -269,7 +269,7 @@ public final class SetupScreen extends OrbitScreen {
 		int y = spot.getY();
 		int w = spot.getWidth();
 		boolean chosen = cards.value().getAsInt() == choice;
-		boolean hot = spot.isHoveredOrFocused();
+		boolean hot = (spot.isHovered() || spot.isFocused());
 		graphics.fill(x, y, x + w, y + h, hot ? Theme.PANEL_HOVER : Theme.PANEL_2);
 		graphics.fill(x + 1, y + 1, x + w - 1, y + h - 14, Theme.BACKGROUND);
 		graphics.enableScissor(x + 1, y + 1, x + w - 1, y + h - 14);

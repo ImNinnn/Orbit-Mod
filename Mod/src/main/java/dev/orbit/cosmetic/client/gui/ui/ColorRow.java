@@ -94,7 +94,7 @@ public final class ColorRow {
 			int sx = swatch.getX();
 			int sy = swatch.getY();
 			boolean chosen = colors[i] == color;
-			graphics.fill(sx, sy, sx + 14, sy + 14, chosen || swatch.isHoveredOrFocused() ? Theme.RED : Theme.EDGE);
+			graphics.fill(sx, sy, sx + 14, sy + 14, chosen || (swatch.isHovered() || swatch.isFocused()) ? Theme.RED : Theme.EDGE);
 			graphics.fill(sx + 1, sy + 1, sx + 13, sy + 13, 0xFF000000 | colors[i]);
 			swatch.drawFocus(graphics);
 		}

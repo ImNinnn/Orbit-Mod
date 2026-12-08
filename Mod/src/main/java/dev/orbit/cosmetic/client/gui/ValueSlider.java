@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.gui;
 
+import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.input.OrbitClick;
 import dev.orbit.cosmetic.client.gui.ui.OrbitWidget;
 import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
@@ -29,7 +30,7 @@ final class ValueSlider extends OrbitWidget {
 		this.step = step;
 		this.label = label;
 		this.onChange = onChange;
-		this.value = Mth.clamp(current, min, max);
+		this.value = Clamp.clamp(current, min, max);
 		setMessage(label.apply(this.value));
 	}
 
@@ -38,8 +39,8 @@ final class ValueSlider extends OrbitWidget {
 	}
 
 	private void setFromMouse(double mouseX) {
-		double fraction = Mth.clamp((mouseX - getX() - 3) / (getWidth() - 6.0), 0, 1);
-		double snapped = Mth.clamp(Math.round((min + fraction * (max - min)) / step) * step, min, max);
+		double fraction = Clamp.clamp((mouseX - getX() - 3) / (getWidth() - 6.0), 0, 1);
+		double snapped = Clamp.clamp(Math.round((min + fraction * (max - min)) / step) * step, min, max);
 		if (snapped != value) {
 			value = snapped;
 			setMessage(label.apply(value));
@@ -59,7 +60,7 @@ final class ValueSlider extends OrbitWidget {
 
 	@Override
 	protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		graphics.fill(getX(), getY(), getRight(), getBottom(), isHoveredOrFocused() ? Theme.PANEL_HOVER : Theme.PANEL_2);
+		graphics.fill(getX(), getY(), getRight(), getBottom(), (isHovered() || isFocused()) ? Theme.PANEL_HOVER : Theme.PANEL_2);
 		graphics.outline(getX(), getY(), getWidth(), getHeight(), Theme.BORDER);
 		double fraction = (value - min) / (max - min);
 		int fillTo = getX() + 1 + (int) ((getWidth() - 2) * fraction);
