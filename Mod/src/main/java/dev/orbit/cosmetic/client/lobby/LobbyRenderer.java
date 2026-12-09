@@ -27,6 +27,8 @@ import org.joml.Vector3f;
 public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 	private static final net.minecraft.resources.Identifier RAIN = net.minecraft.resources.Identifier.withDefaultNamespace("textures/environment/rain.png");
 	private static final net.minecraft.resources.Identifier SNOW = net.minecraft.resources.Identifier.withDefaultNamespace("textures/environment/snow.png");
+	/** The kinds of block entity whose renderer threw in the lobby: left out until the game restarts. */
+	private static final java.util.Set<Class<?>> FAILED = new java.util.HashSet<>();
 	private final Projection projection = new Projection();
 	private final ProjectionMatrixBuffer projectionBuffer = new ProjectionMatrixBuffer("Orbit lobby");
 
@@ -146,7 +148,16 @@ public final class LobbyRenderer extends PictureInPictureRenderer<LobbyBatch> {
 			poseStack.translate(placed.x() + 0.5F, placed.y() + 0.5F, placed.z() + 0.5F);
 			poseStack.scale(grown, grown, grown);
 			poseStack.translate(-0.5F, -0.5F, -0.5F);
-			minecraft.getBlockEntityRenderDispatcher().submit(placed.state(), poseStack, collector, camera);
+			if (!FAILED.contains(placed.state().getClass())) {
+				try {
+					minecraft.getBlockEntityRenderDispatcher().submit(placed.state(), poseStack, collector, camera);
+				} catch (RuntimeException e) {
+					// A renderer that can't draw in the menus (it needs something only a world brings) loses its kind
+					// of block entity from the lobby, rather than the frame and the game.
+					FAILED.add(placed.state().getClass());
+					dev.orbit.cosmetic.client.OrbitClient.LOGGER.warn("Lobby: {} left out, its renderer failed", placed.state().getClass().getSimpleName(), e);
+				}
+			}
 			poseStack.popPose();
 		}
 		for (LobbyCritters.Shown entity : batch.entities()) {

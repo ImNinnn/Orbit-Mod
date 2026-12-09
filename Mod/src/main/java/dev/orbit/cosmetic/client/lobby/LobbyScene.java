@@ -642,10 +642,29 @@ final class LobbyScene {
 
 	private static @Nullable BlockEntityRenderState extract(BlockEntity entity, float partialTick) {
 		//? if >=26.2 {
-		return Minecraft.getInstance().getBlockEntityRenderDispatcher().tryExtractRenderState(entity, partialTick, null, false);
+		BlockEntityRenderState state = Minecraft.getInstance().getBlockEntityRenderDispatcher().tryExtractRenderState(entity, partialTick, null, false);
 		//?} else
-		/*return Minecraft.getInstance().getBlockEntityRenderDispatcher().tryExtractRenderState(entity, partialTick, null);*/
+		/*BlockEntityRenderState state = Minecraft.getInstance().getBlockEntityRenderDispatcher().tryExtractRenderState(entity, partialTick, null);*/
+		//? if >=26.3 {
+		// A pot's sherds are items, whose data only comes with a world: in the menus it isn't there yet, and the pot's
+		// renderer would throw looking up their patterns. The pot shows plain sides then.
+		if (state instanceof net.minecraft.client.renderer.blockentity.state.DecoratedPotRenderState pot && !itemsReady(pot.decorations)) {
+			pot.decorations = net.minecraft.world.level.block.entity.PotDecorations.EMPTY;
+		}
+		//?}
+		return state;
 	}
+
+	//? if >=26.3 {
+	private static boolean itemsReady(net.minecraft.world.level.block.entity.PotDecorations decorations) {
+		for (var side : List.of(decorations.back(), decorations.left(), decorations.right(), decorations.front())) {
+			if (side.isPresent() && !side.get().item().areComponentsBound()) {
+				return false;
+			}
+		}
+		return true;
+	}
+	//?}
 
 	// ---------------------------------------------------------------- where things are on the screen
 
