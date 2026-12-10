@@ -468,20 +468,32 @@ public final class HudLayout {
 
 	/**
 	 * The top of what the game draws over the hunger bar's place: the hunger bar (9 high, 39 up from the bottom), or a
-	 * mount's rows of hearts in its place, and the air bubbles over them while they show.
+	 * mount's rows of hearts in its place, and the air bubbles over them while they show. In creative and spectator
+	 * there is no hunger bar: the top of the hotbar (its picked slot), or of the bar over it while one shows (a
+	 * mount's jump, the locator).
 	 */
 	static int hungerTop(int screenHeight) {
-		int top = screenHeight - 39;
-		var player = Minecraft.getInstance().player;
+		Minecraft minecraft = Minecraft.getInstance();
+		var player = minecraft.player;
 		if (player == null) {
-			return top;
+			return screenHeight - 39;
 		}
+		boolean hearts = player.getVehicle() instanceof net.minecraft.world.entity.LivingEntity;
+		boolean survival = minecraft.gameMode == null || minecraft.gameMode.canHurtPlayer();
+		if (!survival && !hearts) {
+			boolean bar = player.jumpableVehicle() != null;
+			//? if >=1.21.6 {
+			bar |= player.connection.getWaypointManager().hasWaypoints();
+			//?}
+			return screenHeight - (bar ? 29 : 23);
+		}
+		int top = screenHeight - 39;
 		if (player.getVehicle() instanceof net.minecraft.world.entity.LivingEntity mount) {
 			// Ten hearts a row, thirty at most; a row is 10 high.
-			int hearts = Math.min(30, (int) (mount.getMaxHealth() + 0.5F) / 2);
-			top -= Math.max(0, (hearts + 9) / 10 - 1) * 10;
+			int rows = Math.min(30, (int) (mount.getMaxHealth() + 0.5F) / 2);
+			top -= Math.max(0, (rows + 9) / 10 - 1) * 10;
 		}
-		if (player.isUnderWater() || player.getAirSupply() < player.getMaxAirSupply()) {
+		if (survival && (player.isUnderWater() || player.getAirSupply() < player.getMaxAirSupply())) {
 			top -= 10;
 		}
 		return top;

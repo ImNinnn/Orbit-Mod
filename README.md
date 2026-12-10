@@ -148,7 +148,8 @@ tabs, scoreboard, effects, the ammunition on the hotbar's slots and your armour 
 there is kept, and a member docked where something else docks lines up beyond it). A group docked by the hotbar
 follows it; any component or group dragged near the hotbar's sides docks there too, and **FPS** or **Player name**
 also snaps over the hunger bar, against its right end and no wider than it, going up with the air bubbles and a
-mount's hearts. **Align** (any component, *Auto* by default) keeps a component to its left edge, middle or right
+mount's hearts (in creative, where there is no hunger bar, right on the hotbar). There without a background, it is
+only its text, fitted against the bar or the hotbar like the game's own numbers. **Align** (any component, *Auto* by default) keeps a component to its left edge, middle or right
 edge as its text changes; linked over or under another, it lines up with that one's left edge, middle or right edge.
 
 * **FPS**.

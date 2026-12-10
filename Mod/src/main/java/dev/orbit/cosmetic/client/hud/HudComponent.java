@@ -382,7 +382,7 @@ public final class HudComponent {
 	public int width() {
 		Font font = font();
 		return switch (type) {
-			case FPS -> Math.max(48, font.width(fpsText()) + 12);
+			case FPS -> snug() ? font.width(fpsText()) + 1 : Math.max(48, font.width(fpsText()) + 12);
 			case COORDINATES -> is("line") ? steady(lineWidth(coordinateParts())) : Math.max(60, steady(stackedWidth(coordinateParts())));
 			case ROTATION -> is("line") ? steady(lineWidth(rotationParts())) : Math.max(70, steady(stackedWidth(rotationParts())));
 			case KEYSTROKES -> is("all_keys") ? 150 : 58;
@@ -425,7 +425,7 @@ public final class HudComponent {
 				yield Math.max(110, steady(name + 44));
 			}
 			case PLAYER_NAME -> {
-				int w = Math.max(40, steady(font.width(playerName()) + 12));
+				int w = snug() ? font.width(playerName()) + 1 : Math.max(40, steady(font.width(playerName()) + 12));
 				// Over the hunger bar: never past it (the name is cut).
 				yield dock == DOCK_HUNGER ? Math.min(w, (int) (HUNGER_W / Math.max(0.01F, scale))) : w;
 			}
@@ -444,9 +444,18 @@ public final class HudComponent {
 		};
 	}
 
+	/**
+	 * Over the hunger bar with no background: only its text (and shadow), so it sits right on the bar or the hotbar
+	 * with nothing around it, like the game's own numbers.
+	 */
+	private boolean snug() {
+		return dock == DOCK_HUNGER && !background && (type == Type.FPS || type == Type.PLAYER_NAME);
+	}
+
 	public int height() {
 		return switch (type) {
-			case FPS, TIME -> 14;
+			case FPS -> snug() ? 9 : 14;
+			case TIME -> 14;
 			case COORDINATES -> is("line") ? 14 : 34;
 			case ROTATION -> is("line") ? 14 : 34;
 			case KEYSTROKES -> is("all_keys") ? 16 : 64;
@@ -462,7 +471,7 @@ public final class HudComponent {
 			}
 			case LAST_HIT -> 42;
 			case PARTY -> partyHeight();
-			case PLAYER_NAME -> 14;
+			case PLAYER_NAME -> snug() ? 9 : 14;
 			case ITEM_COUNT -> is("hotbar") ? 22 : 20;
 			case SPACE_LEFT -> 20;
 			case MEDIA -> mediaHeight();
@@ -689,7 +698,7 @@ public final class HudComponent {
 		switch (type) {
 			case FPS -> {
 				drawFrame(graphics, 0, 0, w, h, 1);
-				graphics.text(font, fpsText(), 6, 3, text(), false);
+				graphics.text(font, fpsText(), snug() ? 0 : 6, snug() ? 0 : 3, text(), !background);
 			}
 			case COORDINATES, ROTATION, TIME -> {
 				drawFrame(graphics, 0, 0, w, h, 1);
@@ -779,7 +788,7 @@ public final class HudComponent {
 			case PLAYER_NAME -> {
 				drawFrame(graphics, 0, 0, w, h, 1);
 				// Cut where it is narrower than the name (over the hunger bar).
-				graphics.text(font, Theme.clip(font, playerName(), w - 10), 6, 3, text(), !background);
+				graphics.text(font, Theme.clip(font, playerName(), snug() ? w - 1 : w - 10), snug() ? 0 : 6, snug() ? 0 : 3, text(), !background);
 			}
 			case ITEM_COUNT -> {
 				if (is("hotbar")) {
