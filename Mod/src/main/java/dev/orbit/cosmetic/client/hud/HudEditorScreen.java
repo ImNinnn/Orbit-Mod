@@ -57,7 +57,9 @@ public final class HudEditorScreen extends OrbitScreen {
 	private static final int SNAP = 4;
 	private static final int GRIP = 6;
 	private static final int LINK = 9;
-	private static final int SETTINGS_W = ColorRow.WIDTH + 16;
+	/** How many squares every component has (see sharedSquares): the settings box is at least as wide as their row. */
+	private static final int SHARED_SQUARES = 11;
+	private static final int SETTINGS_W = Math.max(ColorRow.WIDTH, SHARED_SQUARES * (SquareToggle.SIZE + 5) - 5) + 16;
 	private static final int CARD_W = 92;
 	private static final int CARD_H = 62;
 	private static final int CARD_GAP = 5;
