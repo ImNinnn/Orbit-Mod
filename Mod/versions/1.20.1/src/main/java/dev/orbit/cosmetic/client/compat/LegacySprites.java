@@ -102,6 +102,8 @@ public final class LegacySprites {
 				return Region.of(WIDGETS, 0, 0, 182, 22);
 			case "hud/hotbar_offhand_left":
 				return Region.of(WIDGETS, 24, 22, 29, 24);
+			case "hud/hotbar_offhand_right":
+				return Region.of(WIDGETS, 53, 22, 29, 24);
 			case "hud/experience_bar_background":
 				return Region.of(ICONS, 0, 64, 182, 5);
 			case "hud/experience_bar_progress":

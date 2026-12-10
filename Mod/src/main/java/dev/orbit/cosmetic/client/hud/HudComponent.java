@@ -61,7 +61,10 @@ public final class HudComponent {
 		LAST_HIT(true),
 		PARTY(false, "full", "compact", "vanilla"),
 		PLAYER_NAME(true),
-		ITEM_COUNT(true, "box", "hotbar"),
+		/** How many of an item the player carries; the arrows style: what the bow or crossbow shoots next, and how many. */
+		ITEM_COUNT(true, "box", "hotbar", "arrows"),
+		/** How many inventory slots are empty (or, in the other style, taken). */
+		SPACE_LEFT(true, "empty_slots", "used_slots"),
 		MEDIA(false, "standard", "big"),
 		RECORDING(false),
 		/** A conversation with a friend or a group (see FloatingChats). */
@@ -101,9 +104,9 @@ public final class HudComponent {
 		}
 	}
 
-	/** What the full armour and item components write next to an item. */
+	/** What the full armour and item components write next to an item (nothing: the item alone). */
 	public enum Detail {
-		DURABILITY, PERCENT, NAME;
+		DURABILITY, PERCENT, NAME, ITEM_ONLY;
 
 		public Component label() {
 			return Component.translatable("orbit_cosmetic.hud.detail." + name().toLowerCase(Locale.ROOT));
@@ -144,6 +147,11 @@ public final class HudComponent {
 	public static final int DOCK_BESIDE = 2;
 	private static final Identifier HOTBAR = Identifier.withDefaultNamespace("hud/hotbar");
 	private static final Identifier HOTBAR_OFFHAND = Identifier.withDefaultNamespace("hud/hotbar_offhand_left");
+	private static final Identifier HOTBAR_OFFHAND_RIGHT = Identifier.withDefaultNamespace("hud/hotbar_offhand_right");
+	/** The armour pieces the armour component shows (head first, one bit each). */
+	public static final int ARMOR_ALL = 15;
+	/** The main inventory: the hotbar and the three rows above it. */
+	private static final int INVENTORY_SLOTS = 36;
 	/** A row of the held item or armour component with the game's slots: as tall as the off hand's slot. */
 	private static final int SLOT_ROW = 24;
 	private static final EquipmentSlot[] ARMOR_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
@@ -177,6 +185,12 @@ public final class HudComponent {
 	public boolean hideEmpty;
 	/** Armour: only the slots with something in them. */
 	public boolean hideEmptySlots;
+	/** Armour: which pieces it shows (bit 0 the helmet ... bit 3 the boots). */
+	public int armorParts = ARMOR_ALL;
+	/** Armour, held item, item amount and space left: the item on the right, its text before it. */
+	public boolean itemRight;
+	/** Armour and held item: durability written in the colour of the item's durability bar. */
+	public boolean durabilityColor;
 	/** What the party component shows of each member (see PartyBars: health, hunger, experience, armour...). */
 	public int partyParts = PartyBars.DEFAULT_PARTS;
 	/** The held item and full armour components: items in the game's hotbar slots (the off hand's own) instead of bare. */
@@ -245,7 +259,12 @@ public final class HudComponent {
 
 	/** A component to show as an example (the add menu's cards). */
 	static HudComponent sample(Type type) {
-		HudComponent component = new HudComponent(new UUID(0, type.ordinal()), type);
+		return sample(type, new UUID(0, type.ordinal()));
+	}
+
+	/** An example with an ID of its own (several of a type in a bundle's card). */
+	static HudComponent sample(Type type, UUID id) {
+		HudComponent component = new HudComponent(id, type);
 		component.sample = true;
 		return component;
 	}
@@ -266,6 +285,14 @@ public final class HudComponent {
 
 	public String variantId() {
 		return type.variants.length == 0 ? "" : type.variants[Math.floorMod(variant, type.variants.length)];
+	}
+
+	/** Draws it in that variant (its ID: "arrows"...); an unknown one leaves it as it is. */
+	void setVariant(String variantId) {
+		int index = List.of(type.variants).indexOf(variantId);
+		if (index >= 0) {
+			variant = index;
+		}
 	}
 
 	/** Whether the component is drawn in that variant ("hotbar", "vanilla"...). */
@@ -298,6 +325,21 @@ public final class HudComponent {
 
 	public boolean isArmorHotbar() {
 		return type == Type.ARMOR && is("hotbar");
+	}
+
+	/** Whether the item and its text swap sides (the setting applies). */
+	public boolean hasItemSide() {
+		return type == Type.ITEM || type == Type.ARMOR && is("full") || type == Type.SPACE_LEFT || type == Type.ITEM_COUNT && !is("hotbar");
+	}
+
+	/** Whether the text can be in the durability bar's colour (the setting applies). */
+	public boolean hasDurabilityColor() {
+		return (type == Type.ITEM || type == Type.ARMOR && is("full")) && (detail == Detail.DURABILITY || detail == Detail.PERCENT);
+	}
+
+	/** Whether only the item shows, without text. */
+	private boolean itemOnly() {
+		return detail == Detail.ITEM_ONLY && type != Type.PARTY;
 	}
 
 	/** Whether the full armour or item component's text setting applies. */
@@ -338,6 +380,9 @@ public final class HudComponent {
 				if (is("hotbar")) {
 					yield Math.max(1, armorSlots().size()) * 20 + 2;
 				}
+				if (itemOnly()) {
+					yield vanillaSlots ? 28 : 26;
+				}
 				int widest = 0;
 				String[] texts = armorTexts();
 				for (int slot : armorSlots()) {
@@ -345,7 +390,7 @@ public final class HudComponent {
 				}
 				yield Math.max(60, steady(widest + (vanillaSlots ? 36 : 28)));
 			}
-			case ITEM -> Math.max(60, steady(font.width(itemText()) + (vanillaSlots ? 36 : 28)));
+			case ITEM -> itemOnly() ? vanillaSlots ? is("off_hand") ? 35 : 28 : 26 : Math.max(60, steady(font.width(itemText()) + (vanillaSlots ? 36 : 28)));
 			case TIME -> steady(lineWidth(timeParts()));
 			case LOOKING_AT -> {
 				Look look = look();
@@ -366,7 +411,8 @@ public final class HudComponent {
 				yield Math.max(110, steady(name + 44));
 			}
 			case PLAYER_NAME -> Math.max(40, steady(font.width(playerName()) + 12));
-			case ITEM_COUNT -> is("hotbar") ? 182 : Math.max(40, steady(font.width(countText()) + 30));
+			case ITEM_COUNT -> is("hotbar") ? 182 : Math.max(40, steady(font.width(boxText()) + 30));
+			case SPACE_LEFT -> Math.max(40, steady(font.width(boxText()) + 30));
 			case MEDIA -> mediaWidth();
 			case RECORDING -> dev.orbit.cosmetic.client.video.RecordKey.indicatorWidth(font, recordingTime());
 			case CHAT -> chatW;
@@ -400,6 +446,7 @@ public final class HudComponent {
 			case PARTY -> partyHeight();
 			case PLAYER_NAME -> 14;
 			case ITEM_COUNT -> is("hotbar") ? 22 : 20;
+			case SPACE_LEFT -> 20;
 			case MEDIA -> mediaHeight();
 			case RECORDING -> dev.orbit.cosmetic.client.video.RecordKey.INDICATOR_HEIGHT;
 			case CHAT -> chatH;
@@ -519,7 +566,8 @@ public final class HudComponent {
 			case LOOKING_AT -> look() != null;
 			case LAST_HIT -> lastHit() != null;
 			case PARTY -> !partyMembers().isEmpty();
-			case ITEM_COUNT -> is("hotbar") || countItemsCarried() != 0;
+			// The arrows style shows when there are none too (in red): that is when it matters.
+			case ITEM_COUNT -> is("hotbar") || is("arrows") || countItemsCarried() != 0;
 			case MEDIA -> dev.orbit.cosmetic.client.media.SystemMedia.track() != null;
 			case RECORDING -> dev.orbit.cosmetic.client.video.Recorder.get().isRecording();
 			case LOCATIONS -> !locations().isEmpty();
@@ -685,9 +733,9 @@ public final class HudComponent {
 						int i = slots.get(row);
 						boolean low = armor[i] == null ? i == 3 : isLow(armor[i]);
 						if (vanillaSlots) {
-							drawSlotRow(graphics, font, armor[i], texts[i], low, 3, 2 + row * SLOT_ROW, false);
+							drawSlotRow(graphics, font, armor[i], texts[i], low, 3, 2 + row * SLOT_ROW, false, itemRight, w);
 						} else {
-							drawItemRow(graphics, font, armor[i], texts[i], low, 5, 2 + row * 18);
+							drawItemRow(graphics, font, armor[i], texts[i], low, 5, 2 + row * 18, itemRight, w);
 						}
 					}
 				}
@@ -696,9 +744,9 @@ public final class HudComponent {
 				drawFrame(graphics, 0, 0, w, h, 1);
 				ItemStack stack = heldItem();
 				if (vanillaSlots) {
-					drawSlotRow(graphics, font, stack, itemText(), stack != null && isLow(stack), 3, 1, is("off_hand"));
+					drawSlotRow(graphics, font, stack, itemText(), stack != null && isLow(stack), 3, 1, is("off_hand"), itemRight, w);
 				} else {
-					drawItemRow(graphics, font, stack, itemText(), stack != null && isLow(stack), 5, 2);
+					drawItemRow(graphics, font, stack, itemText(), stack != null && isLow(stack), 5, 2, itemRight, w);
 				}
 			}
 			case LOOKING_AT -> drawLookingAt(graphics, font, preview, screenX, screenY, scale);
@@ -712,15 +760,10 @@ public final class HudComponent {
 				if (is("hotbar")) {
 					drawAmmo(graphics, font, preview);
 				} else {
-					drawFrame(graphics, 0, 0, w, h, 1);
-					ItemStack shown = countStack();
-					if (shown != null) {
-						graphics.item(shown, 5, 2);
-					}
-					int carried = countItemsCarried();
-					graphics.text(font, countText(), 25, 6, carried == 0 ? 0xFFFF5555 : text(), false);
+					drawBox(graphics, font, w, h);
 				}
 			}
+			case SPACE_LEFT -> drawBox(graphics, font, w, h);
 			case DISCORD -> drawDiscord(graphics, font);
 			case NOTES -> drawNote(graphics, font);
 			case LOCATIONS -> drawLocations(graphics, font);
@@ -790,6 +833,78 @@ public final class HudComponent {
 
 	private String countText() {
 		return Integer.toString(countItemsCarried());
+	}
+
+	/** The arrows style's ammunition and how many (-1: none needed, in creative); a sample without a player. */
+	private ItemCounts.@Nullable Quiver quiver() {
+		LocalPlayer player = player();
+		if (player == null) {
+			return itemsReady() || sample ? new ItemCounts.Quiver(itemsReady() ? new ItemStack(Items.ARROW) : null, 64) : null;
+		}
+		return ItemCounts.quiver(player);
+	}
+
+	/** Empty inventory slots (or taken ones, in the other style); 15 empty as a sample. */
+	private int slotsCounted() {
+		LocalPlayer player = player();
+		int empty = 15;
+		if (player != null) {
+			empty = 0;
+			for (int slot = 0; slot < INVENTORY_SLOTS; slot++) {
+				if (player.getInventory().getItem(slot).isEmpty()) {
+					empty++;
+				}
+			}
+		}
+		return is("used_slots") ? INVENTORY_SLOTS - empty : empty;
+	}
+
+	/** The number in a box (the item amount, its arrows style, the space left). */
+	private String boxText() {
+		if (type == Type.SPACE_LEFT) {
+			return Integer.toString(slotsCounted());
+		}
+		if (is("arrows")) {
+			ItemCounts.Quiver quiver = quiver();
+			int count = quiver == null ? 64 : quiver.count();
+			return count < 0 ? "\u221E" : Integer.toString(count);
+		}
+		return countText();
+	}
+
+	/** In red when it runs out: no items (or arrows) left, no slot left (or all taken). */
+	private boolean boxEmpty() {
+		if (type == Type.SPACE_LEFT) {
+			return is("used_slots") ? slotsCounted() == INVENTORY_SLOTS : slotsCounted() == 0;
+		}
+		if (is("arrows")) {
+			ItemCounts.Quiver quiver = quiver();
+			return quiver != null && quiver.count() == 0;
+		}
+		return countItemsCarried() == 0;
+	}
+
+	private @Nullable ItemStack boxStack() {
+		if (type == Type.SPACE_LEFT) {
+			return itemsReady() ? new ItemStack(Items.CHEST) : null;
+		}
+		if (is("arrows")) {
+			ItemCounts.Quiver quiver = quiver();
+			return quiver == null ? null : quiver.ammo();
+		}
+		return countStack();
+	}
+
+	/** An item and a number: the item on the left (or the right) and the number beside it. */
+	private void drawBox(OrbitGraphics graphics, Font font, int w, int h) {
+		drawFrame(graphics, 0, 0, w, h, 1);
+		ItemStack shown = boxStack();
+		String text = boxText();
+		int x = itemRight ? w - 21 : 5;
+		if (shown != null) {
+			graphics.item(shown, x, 2);
+		}
+		graphics.text(font, text, itemRight ? x - 4 - font.width(text) : 25, 6, boxEmpty() ? 0xFFFF5555 : text(), !background);
 	}
 
 	/** On the hotbar: each bow and crossbow's ammunition, at the slot's top right (the durability bar stays visible below). */
@@ -1488,7 +1603,7 @@ public final class HudComponent {
 		ItemStack[] armor = armor();
 		List<Integer> slots = new java.util.ArrayList<>();
 		for (int i = 0; i < armor.length; i++) {
-			if (!hideEmptySlots || armor[i] == null || !armor[i].isEmpty()) {
+			if ((armorParts & 1 << i) != 0 && (!hideEmptySlots || armor[i] == null || !armor[i].isEmpty())) {
 				slots.add(i);
 			}
 		}
@@ -1587,17 +1702,39 @@ public final class HudComponent {
 
 	/** An item and its text, one row of the full armour or item component (a grey square for the item when there is none to show). */
 	private void drawItemRow(OrbitGraphics graphics, Font font, @Nullable ItemStack stack, String text, boolean low, int x, int y) {
+		drawItemRow(graphics, font, stack, text, low, x, y, false, 0);
+	}
+
+	/** The same, the item {@code x} from the right edge of {@code w} and the text before it when {@code mirrored}. */
+	private void drawItemRow(OrbitGraphics graphics, Font font, @Nullable ItemStack stack, String text, boolean low, int x, int y, boolean mirrored, int w) {
+		int itemX = mirrored ? w - x - 16 : x;
 		if (stack == null || stack.isEmpty()) {
-			graphics.fill(x, y, x + 16, y + 16, 0x30000000);
+			graphics.fill(itemX, y, itemX + 16, y + 16, 0x30000000);
 			if (stack != null) {
-				graphics.text(font, "-", x + 21, y + 4, Theme.FAINT, false);
+				rowText(graphics, font, "-", itemX, y + 4, 16, mirrored, Theme.FAINT);
 				return;
 			}
 		} else {
-			graphics.item(stack, x, y);
+			graphics.item(stack, itemX, y);
 		}
-		// A quarter or less left: in the accent colour, to catch the eye.
-		graphics.text(font, text, x + 21, y + 4, low ? accentColor() : text(), false);
+		rowText(graphics, font, text, itemX, y + 4, 16, mirrored, rowColor(stack, low));
+	}
+
+	/** A row's text beside its item (from {@code itemX}, {@code itemW} wide): after it, or before it when mirrored. None with the item alone. */
+	private void rowText(OrbitGraphics graphics, Font font, String text, int itemX, int y, int itemW, boolean mirrored, int color) {
+		if (itemOnly()) {
+			return;
+		}
+		// Without the dark panel, shadowed to stay readable over the world.
+		graphics.text(font, text, mirrored ? itemX - 5 - font.width(text) : itemX + itemW + 5, y, color, !background);
+	}
+
+	/** The durability bar's colour (when chosen); a quarter or less left in the accent colour, to catch the eye. */
+	private int rowColor(@Nullable ItemStack stack, boolean low) {
+		if (durabilityColor && hasDurabilityColor() && stack != null && stack.isDamageableItem()) {
+			return 0xFF000000 | stack.getBarColor();
+		}
+		return low ? accentColor() : text();
 	}
 
 	/**
@@ -1605,18 +1742,28 @@ public final class HudComponent {
 	 * or armour component with the vanilla slots, or of the party component's items with durability.
 	 */
 	private void drawSlotRow(OrbitGraphics graphics, Font font, @Nullable ItemStack stack, String text, boolean low, int x, int y, boolean offhand) {
+		drawSlotRow(graphics, font, stack, text, low, x, y, offhand, false, 0);
+	}
+
+	/** The same, the slot {@code x} from the right edge of {@code w} and the text before it when {@code mirrored}. */
+	private void drawSlotRow(OrbitGraphics graphics, Font font, @Nullable ItemStack stack, String text, boolean low, int x, int y, boolean offhand, boolean mirrored,
+		int w) {
+		int slotW = offhand ? 29 : 22;
+		int slotX = mirrored ? w - x - slotW : x;
+		// The off hand's slot sticks out from the hotbar on its side: its square is on the left of the left one's picture.
+		int itemX = offhand && mirrored ? slotX + 10 : slotX + 3;
 		if (offhand) {
-			graphics.sprite(HOTBAR_OFFHAND, x, y, 29, 24);
+			graphics.sprite(mirrored ? HOTBAR_OFFHAND_RIGHT : HOTBAR_OFFHAND, slotX, y, 29, 24);
 		} else {
-			graphics.spritePart(HOTBAR, 182, 22, 0, 0, x, y + 1, 21, 22);
-			graphics.spritePart(HOTBAR, 182, 22, 181, 0, x + 21, y + 1, 1, 22);
+			graphics.spritePart(HOTBAR, 182, 22, 0, 0, slotX, y + 1, 21, 22);
+			graphics.spritePart(HOTBAR, 182, 22, 181, 0, slotX + 21, y + 1, 1, 22);
 		}
 		if (stack != null && !stack.isEmpty()) {
-			graphics.item(stack, x + 3, y + 4);
-			graphics.itemDecorations(font, stack, x + 3, y + 4);
+			graphics.item(stack, itemX, y + 4);
+			graphics.itemDecorations(font, stack, itemX, y + 4);
 		}
 		if (stack != null) {
-			graphics.text(font, stack.isEmpty() ? "-" : text, x + 31, y + 8, stack.isEmpty() ? Theme.FAINT : low ? accentColor() : text(), false);
+			rowText(graphics, font, stack.isEmpty() ? "-" : text, mirrored ? slotX + 1 : slotX, y + 8, 26, mirrored, stack.isEmpty() ? Theme.FAINT : rowColor(stack, low));
 		}
 	}
 
@@ -2335,6 +2482,9 @@ public final class HudComponent {
 		json.addProperty("pinned", pinned);
 		json.addProperty("hideEmpty", hideEmpty);
 		json.addProperty("hideEmptySlots", hideEmptySlots);
+		json.addProperty("armorParts", armorParts);
+		json.addProperty("itemRight", itemRight);
+		json.addProperty("durabilityColor", durabilityColor);
 		json.addProperty("partyParts", partyParts);
 		json.addProperty("vanillaSlots", vanillaSlots);
 		json.addProperty("countItem", countItem);
@@ -2398,6 +2548,9 @@ public final class HudComponent {
 			component.pinned = json.has("pinned") && json.get("pinned").getAsBoolean();
 			component.hideEmpty = json.has("hideEmpty") && json.get("hideEmpty").getAsBoolean();
 			component.hideEmptySlots = json.has("hideEmptySlots") && json.get("hideEmptySlots").getAsBoolean();
+			component.armorParts = json.has("armorParts") && (json.get("armorParts").getAsInt() & ARMOR_ALL) != 0 ? json.get("armorParts").getAsInt() & ARMOR_ALL : ARMOR_ALL;
+			component.itemRight = json.has("itemRight") && json.get("itemRight").getAsBoolean();
+			component.durabilityColor = json.has("durabilityColor") && json.get("durabilityColor").getAsBoolean();
 			component.partyParts = json.has("partyParts") ? json.get("partyParts").getAsInt() : PartyBars.DEFAULT_PARTS;
 			component.vanillaSlots = json.has("vanillaSlots") && json.get("vanillaSlots").getAsBoolean();
 			component.countItem = json.has("countItem") ? json.get("countItem").getAsString() : "minecraft:arrow";

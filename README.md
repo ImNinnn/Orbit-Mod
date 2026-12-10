@@ -137,7 +137,13 @@ and the **accent colour** (the bar on the left, labels, pressed keys and the com
 or a hex code), **Reset size** and **Remove** (or Delete). The arrow keys move the one picked by a pixel (ten with
 Shift). A component whose text gets longer grows away from the nearest side of the screen (to the left on the
 right side, both ways in the middle). **Add component** lists them by category (Information, Player,
-World, Social, Media & notes) with a live preview of each and a search, to add as many times as you like:
+World, Social, Media & notes) with a live preview of each and a search, to add as many times as you like. At the
+bottom of its categories, **Bundles** lists ready-made sets of linked components, added together and already in
+place: *Survival hotbar* puts the arrows your bow shoots next beside the off hand slot with your helmet and
+chestplate and your ender pearls over them, and on the hotbar's other side the space left in your inventory with
+your leggings and boots and your totems over it (each piece's durability in percent, in its durability bar's
+colour). A group docked by the hotbar follows it; any component or group dragged near the hotbar's sides docks
+there too.
 
 * **FPS**.
 * **Coordinates** (X, Y, Z) and **Rotation** (yaw, pitch and the direction you face): stacked, or on one line.
@@ -152,14 +158,21 @@ World, Social, Media & notes) with a live preview of each and a search, to add a
 * **Compass**: a ribbon of directions with the way you look in the middle, or *Long*: as wide as the screen, only
   the directions (the main ones in the accent colour) fading out at its ends, over a thin line as wide as what you
   see (zooming in shortens it).
-* **Armour**: *Full* lists your four pieces with their durability, how much is left in percent, or their names
-  (**Shows**; a piece with a quarter or less left is in the accent colour); *Hotbar* shows them in a small
+* **Armour**: *Full* lists your pieces with their durability, how much is left in percent, their names, or only
+  the items (**Shows**; a piece with a quarter or less left is in the accent colour, or every piece in its
+  durability bar's colour with **Durability colours**); **Helmet**, **Chestplate**, **Leggings** and **Boots**
+  choose the pieces shown, and **Item on the right** puts the text before the items. *Hotbar* shows them in a small
   hotbar like Minecraft's, with durability bars. Dragged near the hotbar, it docks opposite the off hand slot or
   beside it (moving out of the way when the off hand holds something). **Empty slots: hide** shows only the
   pieces you wear, and **Hide if empty** hides it when you wear none.
 * **Held item**: the item in your main hand or off hand, like full Armour (its count when it has no durability);
   **Hide if empty** hides it while that hand is empty. **Vanilla slots** (here and on full Armour) puts the items
   in the game's own hotbar slots, the off hand in its own.
+* **Item amount**: how many of an item you carry (bundles and shulker boxes included), in a *Box*; *Hotbar* writes
+  each bow's and crossbow's ammunition on its hotbar slot; *Arrows* shows what your bow or crossbow shoots next (the
+  one you hold, else the first on your hotbar) and how many of exactly that you have, spectral and tipped arrows
+  apart (in red at none, infinite in creative).
+* **Space left in inventory**: how many of the 36 inventory slots are empty, or (*Used slots*) taken.
 * **Time**: the world's day and time of day, or the real time.
 * **Looking at**: the block or entity under your crosshair, like the Jade mod, on two lines: its icon, name (an
   entity's health beside it) and the mod it is from; for a block, the weakest tool that makes it drop (a diamond pickaxe for ancient debris) with a tick when

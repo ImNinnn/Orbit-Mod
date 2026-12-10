@@ -3,13 +3,16 @@ package dev.orbit.cosmetic.client.hud;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ProjectileWeaponItem;
+
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.Consumer;
 
 /**
  * Counting items for the item amount component: in the whole inventory (armour and off hand too), and inside the
- * bundles and shulker boxes there (a bundle in a shulker box too); and the ammunition a bow or crossbow can shoot.
+ * bundles and shulker boxes there (a bundle in a shulker box too); and the ammunition a bow or crossbow can shoot, or shoots next.
  */
 final class ItemCounts {
 	/** How deep containers are looked into (a bundle in a shulker box). */
@@ -74,6 +77,51 @@ final class ItemCounts {
 			block.getList("Items", 10).forEach(item -> each.accept(ItemStack.of((net.minecraft.nbt.CompoundTag) item)));
 		}
 		*///?}
+	}
+
+	/** What a bow or crossbow shoots next (null before items are ready) and how many of it the player has (-1: none needed). */
+	record Quiver(@Nullable ItemStack ammo, int count) {
+	}
+
+	/**
+	 * What the bow or crossbow held shoots next (else the first one on the hotbar's, else a bow's), as the game chooses
+	 * it (the off hand first, then the inventory in order), and how many of exactly that (the same potion arrows) the
+	 * player has. None: an arrow, and 0.
+	 */
+	static Quiver quiver(Player player) {
+		var inventory = player.getInventory();
+		ItemStack weapon = player.getMainHandItem();
+		if (!(weapon.getItem() instanceof ProjectileWeaponItem)) {
+			weapon = player.getOffhandItem();
+		}
+		if (!(weapon.getItem() instanceof ProjectileWeaponItem)) {
+			weapon = new ItemStack(Items.BOW);
+			for (int slot = 0; slot < 9; slot++) {
+				if (inventory.getItem(slot).getItem() instanceof ProjectileWeaponItem) {
+					weapon = inventory.getItem(slot);
+					break;
+				}
+			}
+		}
+		ItemStack ammo = player.getProjectile(weapon);
+		if (player.getAbilities().instabuild) {
+			return new Quiver(ammo.isEmpty() ? new ItemStack(Items.ARROW) : ammo, -1);
+		}
+		if (ammo.isEmpty()) {
+			return new Quiver(new ItemStack(Items.ARROW), 0);
+		}
+		int total = 0;
+		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+			ItemStack stack = inventory.getItem(slot);
+			//? if >=1.20.5 {
+			boolean same = ItemStack.isSameItemSameComponents(stack, ammo);
+			//?} else
+			/*boolean same = ItemStack.isSameItemSameTags(stack, ammo);*/
+			if (same) {
+				total += stack.getCount();
+			}
+		}
+		return new Quiver(ammo, total);
 	}
 
 	/**

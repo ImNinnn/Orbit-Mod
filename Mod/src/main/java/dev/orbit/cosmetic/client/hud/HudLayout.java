@@ -293,10 +293,11 @@ public final class HudLayout {
 			// On the game's hotbar.
 			return new int[] {screenWidth / 2 - 91, screenHeight - 22};
 		}
-		if (component.dock != HudComponent.DOCK_NONE) {
+		boolean alone = component.parent == null && children(component).isEmpty();
+		if (component.dock != HudComponent.DOCK_NONE && alone) {
 			return dockPosition(component, component.dock, screenWidth, screenHeight);
 		}
-		if (component.parent == null && children(component).isEmpty()) {
+		if (alone) {
 			int[] at = {component.ownX(screenWidth), component.ownY(screenHeight)};
 			at[1] += makeRoom(Map.of(component, at), screenWidth, screenHeight);
 			return at;
@@ -383,7 +384,9 @@ public final class HudLayout {
 	/** Each member's place: the root where it was put, the others along the sides they are attached to, all kept on screen. */
 	private static Map<HudComponent, int[]> groupPositions(HudComponent root, int screenWidth, int screenHeight) {
 		Map<HudComponent, int[]> positions = new IdentityHashMap<>();
-		positions.put(root, new int[] {root.ownX(screenWidth), root.ownY(screenHeight)});
+		// A docked root (a bundle by the hotbar) brings its group with it.
+		positions.put(root, root.dock != HudComponent.DOCK_NONE ? dockPosition(root, root.dock, screenWidth, screenHeight)
+			: new int[] {root.ownX(screenWidth), root.ownY(screenHeight)});
 		Deque<HudComponent> queue = new ArrayDeque<>();
 		queue.add(root);
 		while (!queue.isEmpty()) {
@@ -432,14 +435,16 @@ public final class HudLayout {
 	}
 
 	/**
-	 * Where hotbar armour docks: opposite the off hand slot, or beside it (where the slot is when the off hand holds
-	 * something, where it would be when it does not).
+	 * Where a component (or a group, by its root) docks beside the hotbar: opposite the off hand slot, or beside it
+	 * (where the slot is when the off hand holds something, where it would be when it does not). One lower than the
+	 * hotbar stands in the middle of its height.
 	 */
 	static int[] dockPosition(HudComponent component, int dock, int screenWidth, int screenHeight) {
 		Minecraft minecraft = Minecraft.getInstance();
-		boolean offhandLeft = minecraft.options.mainHand().get() == HumanoidArm.RIGHT;
+		boolean offhandLeft = offhandLeft();
 		int w = component.scaledWidth();
-		int y = screenHeight - component.scaledHeight();
+		int h = component.scaledHeight();
+		int y = h >= 22 ? screenHeight - h : screenHeight - 22 + (22 - h) / 2;
 		int hotbarLeft = screenWidth / 2 - 91;
 		int hotbarRight = screenWidth / 2 + 91;
 		if (dock == HudComponent.DOCK_OPPOSITE) {
@@ -451,12 +456,28 @@ public final class HudLayout {
 		return new int[] {offhandLeft ? hotbarLeft - out - w : hotbarRight + out, y};
 	}
 
+	/** Whether the off hand's slot is on the hotbar's left (the player is right-handed). */
+	static boolean offhandLeft() {
+		return Minecraft.getInstance().options.mainHand().get() == HumanoidArm.RIGHT;
+	}
+
+	/** Adds a ready-made group (a bundle): all of it, or nothing when there is no room. */
+	public static boolean addAll(List<HudComponent> group) {
+		components();
+		if (COMPONENTS.size() + group.size() > MAX_COMPONENTS) {
+			return false;
+		}
+		COMPONENTS.addAll(group);
+		save();
+		return true;
+	}
+
 	/**
 	 * Links two components that touch (and so their groups): the one moved last joins the other's group, then the
 	 * group is rooted again. Returns false when they are in the same group already.
 	 */
 	public static boolean link(HudComponent a, HudComponent b, int screenWidth, int screenHeight) {
-		if (root(a) == root(b) || a.dock != HudComponent.DOCK_NONE || b.dock != HudComponent.DOCK_NONE) {
+		if (root(a) == root(b)) {
 			return false;
 		}
 		// Pinned or not: the whole group is the same.
@@ -483,7 +504,8 @@ public final class HudLayout {
 		child.parent = null;
 		for (HudComponent member : members) {
 			int[] at = positions.get(member);
-			if (member.parent == null) {
+			// A docked root stays docked.
+			if (member.parent == null && member.dock == HudComponent.DOCK_NONE) {
 				member.place(at[0], at[1], screenWidth, screenHeight);
 			}
 		}
@@ -503,7 +525,8 @@ public final class HudLayout {
 	 */
 	public static void reroot(HudComponent member, int screenWidth, int screenHeight) {
 		List<HudComponent> members = group(member);
-		if (members.size() < 2) {
+		// A group docked by the hotbar keeps its docked root.
+		if (members.size() < 2 || root(member).dock != HudComponent.DOCK_NONE) {
 			return;
 		}
 		Map<HudComponent, int[]> positions = snapshot(members, screenWidth, screenHeight);
@@ -571,8 +594,10 @@ public final class HudLayout {
 			}
 		}
 		int[] at = positions.get(root);
-		root.dock = HudComponent.DOCK_NONE;
-		root.place(at[0], at[1], screenWidth, screenHeight);
+		// A docked root (linked to more) keeps its dock; another is held where it is.
+		if (root.dock == HudComponent.DOCK_NONE) {
+			root.place(at[0], at[1], screenWidth, screenHeight);
+		}
 	}
 
 	/** Attaches {@code child} to the side of {@code parent} it is on, at its distance and along offset. */

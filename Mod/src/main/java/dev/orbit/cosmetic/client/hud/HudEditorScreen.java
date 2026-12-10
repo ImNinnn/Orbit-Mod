@@ -61,6 +61,8 @@ public final class HudEditorScreen extends OrbitScreen {
 	private static final int CARD_W = 92;
 	private static final int CARD_H = 62;
 	private static final int CARD_GAP = 5;
+	/** A bundle's card: two rows high, for its picture around the hotbar. */
+	private static final int BUNDLE_H = CARD_H * 2 + CARD_GAP;
 	private static final int ADD_HEADER = 24;
 	private static final int LIST_W = 260;
 	private static final int ROW = 16;
@@ -83,8 +85,8 @@ public final class HudEditorScreen extends OrbitScreen {
 	private record Label(Component text, int x, int y) {
 	}
 
-	/** A card of the add menu. */
-	private record Card(HudComponent.Type type, Hotspot spot) {
+	/** A card of the add menu: a component, or a bundle of them (as wide as the menu). */
+	private record Card(HudComponent.@Nullable Type type, @Nullable HudBundles bundle, Hotspot spot) {
 	}
 
 	/** A link button between two components next to each other (linked or not). */
@@ -236,7 +238,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		List<LinkSpot> spots = new ArrayList<>();
 		List<HudComponent> components = new ArrayList<>();
 		for (HudComponent component : HudLayout.components()) {
-			if (visible(component) && component.dock == HudComponent.DOCK_NONE && !component.isRestyle()) {
+			if (visible(component) && !component.isRestyle()) {
 				components.add(component);
 			}
 		}
@@ -330,6 +332,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		listRows.clear();
 		cards.clear();
 		categorySpots.clear();
+		bundleSpot = null;
 		profileName = null;
 		angleBox = null;
 		int ty = toolbarY();
@@ -379,7 +382,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		ALL("all"),
 		INFO("hud", HudComponent.Type.FPS, HudComponent.Type.COORDINATES, HudComponent.Type.ROTATION, HudComponent.Type.COMPASS, HudComponent.Type.TIME,
 			HudComponent.Type.BATTERY, HudComponent.Type.SCOREBOARD, HudComponent.Type.EFFECTS),
-		PLAYER("player", HudComponent.Type.ARMOR, HudComponent.Type.ITEM, HudComponent.Type.ITEM_COUNT, HudComponent.Type.INVENTORY, HudComponent.Type.PAPERDOLL,
+		PLAYER("player", HudComponent.Type.ARMOR, HudComponent.Type.ITEM, HudComponent.Type.ITEM_COUNT, HudComponent.Type.SPACE_LEFT, HudComponent.Type.INVENTORY, HudComponent.Type.PAPERDOLL,
 			HudComponent.Type.PLAYER_NAME, HudComponent.Type.KEYSTROKES, HudComponent.Type.CPS_MOUSE),
 		WORLD("web", HudComponent.Type.LOOKING_AT, HudComponent.Type.LAST_HIT, HudComponent.Type.ENTITIES, HudComponent.Type.LOCATIONS),
 		SOCIAL("social", HudComponent.Type.CHAT_TABS, HudComponent.Type.CHAT, HudComponent.Type.PARTY, HudComponent.Type.DISCORD),
@@ -411,9 +414,14 @@ public final class HudEditorScreen extends OrbitScreen {
 		}
 	}
 
-	/** Kept while the game runs. */
+	/** Kept while the game runs: the open category, or the bundles. */
 	private static Category category = Category.ALL;
+	private static boolean bundlesOpen;
 	private final List<Hotspot> categorySpots = new ArrayList<>();
+	/** The bundles, at the bottom of the categories' column. */
+	private @Nullable Hotspot bundleSpot;
+	/** Each bundle's samples, for its card. */
+	private static final Map<HudBundles, List<HudComponent>> BUNDLE_SAMPLES = new EnumMap<>(HudBundles.class);
 	private @Nullable EditBox addSearch;
 	private int addScroll;
 
@@ -457,6 +465,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		for (Category each : Category.values()) {
 			Hotspot spot = addRenderableWidget(new Hotspot(each.label(), h -> {
 				category = each;
+				bundlesOpen = false;
 				addScroll = 0;
 				if (addSearch != null) {
 					addSearch.setValue("");
@@ -469,6 +478,16 @@ public final class HudEditorScreen extends OrbitScreen {
 			}
 			categorySpots.add(spot);
 		}
+		bundleSpot = addRenderableWidget(new Hotspot(Component.translatable("orbit_cosmetic.hud.bundles.short"), h -> {
+			bundlesOpen = true;
+			addScroll = 0;
+			if (addSearch != null) {
+				addSearch.setValue("");
+			}
+			fillCards();
+		}));
+		bundleSpot.place(panel[0] + 2, panel[1] + panel[3] - 21, side - 2, 17);
+		bundleSpot.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.hud.bundles.tooltip")));
 		addRenderableWidget(FlatButton.icon(panel[0] + panel[2] - 20, panel[1] + 4, 16, "close", CommonComponents.GUI_CANCEL, FlatButton.Style.GHOST, b -> setMode(Mode.EDIT)));
 		String typed = addSearch == null ? "" : addSearch.getValue();
 		int searchW = Math.min(110, panel[2] - 130);
@@ -495,39 +514,95 @@ public final class HudEditorScreen extends OrbitScreen {
 		cards.forEach(card -> removeWidget(card.spot()));
 		cards.clear();
 		String search = searched();
-		for (HudComponent.Type type : (search.isEmpty() ? category : Category.ALL).components()) {
-			if (!type.label().getString().toLowerCase(java.util.Locale.ROOT).contains(search)) {
-				continue;
+		if (search.isEmpty() && bundlesOpen) {
+			// The bundles alone.
+		} else {
+			for (HudComponent.Type type : (search.isEmpty() ? category : Category.ALL).components()) {
+				if (!type.label().getString().toLowerCase(java.util.Locale.ROOT).contains(search)) {
+					continue;
+				}
+				Hotspot spot = addRenderableWidget(new Hotspot(type.label(), h -> addComponent(type)));
+				if (type == HudComponent.Type.CHAT && !FloatingChats.available()) {
+					spot.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.hud.chat.world")));
+				}
+				cards.add(new Card(type, null, spot));
 			}
-			Hotspot spot = addRenderableWidget(new Hotspot(type.label(), h -> addComponent(type)));
-			if (type == HudComponent.Type.CHAT && !FloatingChats.available()) {
-				spot.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.hud.chat.world")));
+		}
+		if (bundlesOpen || !search.isEmpty()) {
+			for (HudBundles bundle : HudBundles.values()) {
+				if (!bundle.label().getString().toLowerCase(java.util.Locale.ROOT).contains(search)) {
+					continue;
+				}
+				Hotspot spot = addRenderableWidget(new Hotspot(bundle.label(), h -> addBundle(bundle)));
+				spot.setTooltip(Tooltip.create(bundle.description()));
+				cards.add(new Card(null, bundle, spot));
 			}
-			cards.add(new Card(type, spot));
 		}
 		placeCards();
 	}
 
+	/**
+	 * Each card's place before scrolling: x, y, width and height. Components go in a grid; a bundle has a row of its own, as
+	 * wide as the cards' area.
+	 */
+	private int[][] cardPlaces() {
+		int[] area = cardArea();
+		int columns = cardColumns();
+		int cardW = Math.min(CARD_W + 24, (area[2] - 5 + CARD_GAP) / columns - CARD_GAP);
+		int[][] places = new int[cards.size()][];
+		int column = 0;
+		int top = 0;
+		for (int i = 0; i < cards.size(); i++) {
+			if (cards.get(i).bundle() != null) {
+				if (column > 0) {
+					top += CARD_H + CARD_GAP;
+					column = 0;
+				}
+				places[i] = new int[] {area[0], area[1] + top, columns * (cardW + CARD_GAP) - CARD_GAP, BUNDLE_H};
+				top += BUNDLE_H + CARD_GAP;
+				continue;
+			}
+			places[i] = new int[] {area[0] + column * (cardW + CARD_GAP), area[1] + top, cardW, CARD_H};
+			column++;
+			if (column == columns) {
+				column = 0;
+				top += CARD_H + CARD_GAP;
+			}
+		}
+		return places;
+	}
+
 	private int maxAddScroll() {
-		int rows = (cards.size() + cardColumns() - 1) / cardColumns();
-		return Math.max(0, rows * (CARD_H + CARD_GAP) - CARD_GAP - cardArea()[3]);
+		int[][] places = cardPlaces();
+		int bottom = places.length == 0 ? 0 : places[places.length - 1][1] + places[places.length - 1][3] - cardArea()[1];
+		return Math.max(0, bottom - cardArea()[3]);
 	}
 
 	/** Puts the cards where they are scrolled to; a card the keyboard moved to is brought into view. */
 	private void placeCards() {
 		int[] area = cardArea();
-		int columns = cardColumns();
-		int cardW = Math.min(CARD_W + 24, (area[2] - 5 + CARD_GAP) / columns - CARD_GAP);
+		int[][] places = cardPlaces();
 		for (int i = 0; i < cards.size(); i++) {
 			if (cards.get(i).spot() == getFocused()) {
-				int top = i / columns * (CARD_H + CARD_GAP);
-				addScroll = Clamp.clamp(addScroll, top + CARD_H - area[3], top);
+				int top = places[i][1] - area[1];
+				addScroll = Clamp.clamp(addScroll, top + places[i][3] - area[3], top);
 			}
 		}
 		addScroll = Clamp.clamp(addScroll, 0, maxAddScroll());
 		for (int i = 0; i < cards.size(); i++) {
-			cards.get(i).spot().place(area[0] + i % columns * (cardW + CARD_GAP), area[1] + i / columns * (CARD_H + CARD_GAP) - addScroll, cardW, CARD_H, area[1], area[1] + area[3]);
+			cards.get(i).spot().place(places[i][0], places[i][1] - addScroll, places[i][2], places[i][3], area[1], area[1] + area[3]);
 		}
+	}
+
+	/** Adds a bundle (linked, docked by the hotbar) and picks all of it; nothing when there is no room left. */
+	private void addBundle(HudBundles bundle) {
+		List<HudComponent> members = bundle.make(false);
+		if (!HudLayout.addAll(members)) {
+			return;
+		}
+		mode = Mode.EDIT;
+		select(members);
+		rebuildWidgets();
 	}
 
 	/** Adds a component and picks it (a conversation is asked for first). */
@@ -793,7 +868,7 @@ public final class HudEditorScreen extends OrbitScreen {
 					if (component.parent == null && component.dock == HudComponent.DOCK_NONE) {
 						component.place(before[0], before[1], width, height);
 					}
-					if (!component.isArmorHotbar()) {
+					if (component.isAttached()) {
 						component.dock = HudComponent.DOCK_NONE;
 					}
 					HudLayout.save();
@@ -804,6 +879,10 @@ public final class HudEditorScreen extends OrbitScreen {
 			cells.add(cell(new FlatButton(0, 0, half, 18, setting("orbit_cosmetic.hud.detail", component.detail.label()), "filter", FlatButton.Style.SECONDARY, b -> {
 				HudComponent.Detail[] details = HudComponent.Detail.values();
 				component.detail = details[(component.detail.ordinal() + 1) % details.length];
+				// The party's rows always have their text.
+				if (component.type == HudComponent.Type.PARTY && component.detail == HudComponent.Detail.ITEM_ONLY) {
+					component.detail = details[0];
+				}
 				HudLayout.save();
 				rebuildWidgets();
 			})));
@@ -816,6 +895,25 @@ public final class HudEditorScreen extends OrbitScreen {
 		}
 		if (component.type == HudComponent.Type.ITEM || component.type == HudComponent.Type.ARMOR && !component.isVariant("hotbar")) {
 			cells.add(cell(toggleButton(half, "slot", "orbit_cosmetic.hud.vanilla_slots", () -> component.vanillaSlots, on -> component.vanillaSlots = on)));
+		}
+		if (component.hasItemSide()) {
+			cells.add(cell(toggleButton(half, "swap", "orbit_cosmetic.hud.item_right", () -> component.itemRight, on -> component.itemRight = on)));
+		}
+		if (component.hasDurabilityColor()) {
+			cells.add(cell(toggleButton(half, "durability", "orbit_cosmetic.hud.durability_color", () -> component.durabilityColor, on -> component.durabilityColor = on)));
+		}
+		if (component.type == HudComponent.Type.ARMOR) {
+			// Which pieces it shows (one at least).
+			String[][] pieces = {{"helmet", "head"}, {"armor_slots", "chest"}, {"leggings", "legs"}, {"boots", "feet"}};
+			for (int i = 0; i < pieces.length; i++) {
+				int bit = 1 << i;
+				cells.add(cell(toggleButton(half, pieces[i][0], "orbit_cosmetic.hud.armor." + pieces[i][1], () -> (component.armorParts & bit) != 0, on -> {
+					int parts = on ? component.armorParts | bit : component.armorParts & ~bit;
+					if (parts != 0) {
+						component.armorParts = parts;
+					}
+				})));
+			}
 		}
 		if (component.type == HudComponent.Type.PARTY) {
 			// What it shows of each member, with the game's own icons where it has them.
@@ -1182,16 +1280,22 @@ public final class HudEditorScreen extends OrbitScreen {
 		guideX = -1;
 		guideY = -1;
 		pendingDock = HudComponent.DOCK_NONE;
-		// Hotbar armour picked alone: it docks beside the hotbar, either side of the off hand slot.
-		HudComponent only = selection.size() == 1 ? selection.iterator().next() : null;
-		HudComponent dockable = only != null && only.isArmorHotbar() && !HudLayout.linked(only) ? only : null;
-		if (dockable != null) {
+		// One thing moved (a component, or a group by its root): it docks beside the hotbar, either side of the off hand
+		// slot, and follows it there.
+		List<HudComponent> movers = movers();
+		HudComponent dockable = movers.size() == 1 && !Lists.first(movers).isAttached() && Lists.first(movers).type != HudComponent.Type.CHAT ? Lists.first(movers) : null;
+		if (dockable != null && startPositions.containsKey(dockable)) {
+			int[] start = startPositions.get(dockable);
+			int rootX = start[0] + x - b[0];
+			int rootY = start[1] + y - b[1];
 			for (int dock : new int[] {HudComponent.DOCK_OPPOSITE, HudComponent.DOCK_BESIDE}) {
 				int[] at = HudLayout.dockPosition(dockable, dock, width, height);
-				if (Math.abs(at[0] - x) <= SNAP * 2 && Math.abs(at[1] - y) <= SNAP * 2) {
+				if (Math.abs(at[0] - rootX) <= SNAP * 2 && Math.abs(at[1] - rootY) <= SNAP * 2) {
 					pendingDock = dock;
-					x = at[0];
-					y = at[1];
+					x += at[0] - rootX;
+					y += at[1] - rootY;
+					rootX = at[0];
+					rootY = at[1];
 				}
 			}
 		}
@@ -1607,7 +1711,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		for (int i = 0; i < categorySpots.size(); i++) {
 			Hotspot spot = categorySpots.get(i);
 			Category each = Category.values()[i];
-			boolean open = !searching && each == category;
+			boolean open = !searching && !bundlesOpen && each == category;
 			if (open || (spot.isHovered() || spot.isFocused())) {
 				graphics.fill(spot.getX(), spot.getY(), spot.getRight(), spot.getBottom(), open ? Theme.PANEL_HOVER : Theme.PANEL_2);
 			}
@@ -1618,6 +1722,24 @@ public final class HudEditorScreen extends OrbitScreen {
 			Theme.icon(graphics, each.icon, spot.getX() + 7, spot.getY() + 4, color);
 			if (side >= 60) {
 				graphics.text(font, Theme.clip(font, each.label(), side - 28), spot.getX() + 21, spot.getY() + 5, color, false);
+			}
+			spot.drawFocus(graphics);
+		}
+		if (bundleSpot != null) {
+			Hotspot spot = bundleSpot;
+			boolean open = !searching && bundlesOpen;
+			graphics.fill(panel[0] + 2, spot.getY() - 3, panel[0] + side, spot.getY() - 2, Theme.BORDER);
+			boolean hot = spot.isHovered() || spot.isFocused();
+			if (open || hot) {
+				graphics.fill(spot.getX(), spot.getY(), spot.getRight(), spot.getBottom(), open ? Theme.PANEL_HOVER : Theme.PANEL_2);
+			}
+			if (open) {
+				graphics.fill(spot.getX(), spot.getY(), spot.getX() + 2, spot.getBottom(), Theme.RED);
+			}
+			int color = open || hot ? Theme.TEXT : Theme.MUTED;
+			Theme.icon(graphics, "presets", spot.getX() + 7, spot.getY() + 4, color);
+			if (side >= 60) {
+				graphics.text(font, Theme.clip(font, spot.getMessage(), side - 28), spot.getX() + 21, spot.getY() + 5, color, false);
 			}
 			spot.drawFocus(graphics);
 		}
@@ -1655,6 +1777,10 @@ public final class HudEditorScreen extends OrbitScreen {
 		int cardW = spot.getWidth();
 		int cardH = spot.getHeight();
 		boolean on = card.type() != HudComponent.Type.CHAT || FloatingChats.available();
+		if (card.bundle() != null) {
+			drawBundleCard(graphics, card, card.bundle());
+			return;
+		}
 		boolean hot = on && (spot.isHovered() || spot.isFocused());
 		// The preview on a darker ground, the name in a strip under it.
 		graphics.fill(x, y, x + cardW, y + cardH, hot ? Theme.PANEL_HOVER : Theme.PANEL_2);
@@ -1679,6 +1805,26 @@ public final class HudEditorScreen extends OrbitScreen {
 			Theme.icon(graphics, "check_small", x + cardW - 12, y + cardH - 12, Theme.GREEN);
 		}
 		graphics.text(font, Theme.clip(font, spot.getMessage(), cardW - (there > 0 ? 18 : 9)), x + 5, y + cardH - 11, on ? Theme.TEXT : Theme.FAINT, false);
+		spot.drawFocus(graphics);
+	}
+
+	/** A bundle's card: its components around a hotbar, its name and what it is under them. */
+	private void drawBundleCard(OrbitGraphics graphics, Card card, HudBundles bundle) {
+		Hotspot spot = card.spot();
+		int x = spot.getX();
+		int y = spot.getY();
+		int cardW = spot.getWidth();
+		int cardH = spot.getHeight();
+		boolean hot = spot.isHovered() || spot.isFocused();
+		graphics.fill(x, y, x + cardW, y + cardH, hot ? Theme.PANEL_HOVER : Theme.PANEL_2);
+		graphics.fill(x + 1, y + 1, x + cardW - 1, y + cardH - 14, Theme.BACKGROUND);
+		graphics.outline(x, y, cardW, cardH, hot ? Theme.BORDER_LIGHT : Theme.BORDER);
+		graphics.enableScissor(x + 1, y + 1, x + cardW - 1, y + cardH - 14);
+		List<HudComponent> samples = BUNDLE_SAMPLES.computeIfAbsent(bundle, each -> each.make(true));
+		HudBundles.drawPreview(graphics, samples, x + 6, y + 3, cardW - 12, cardH - 20);
+		graphics.disableScissor();
+		Theme.icon(graphics, bundle.icon, x + 5, y + cardH - 12, Theme.MUTED);
+		graphics.text(font, Theme.clip(font, spot.getMessage(), cardW - 22), x + 17, y + cardH - 11, Theme.TEXT, false);
 		spot.drawFocus(graphics);
 	}
 
