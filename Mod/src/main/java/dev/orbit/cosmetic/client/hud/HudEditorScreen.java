@@ -596,12 +596,26 @@ public final class HudEditorScreen extends OrbitScreen {
 
 	/** Adds a bundle (linked, docked by the hotbar) and picks all of it; nothing when there is no room left. */
 	private void addBundle(HudBundles bundle) {
-		List<HudComponent> members = bundle.make(false);
+		List<HudComponent> members = new ArrayList<>(bundle.make(false));
+		// The game's own HUD parts in Orbit's look (and the hotbar's ammunition) once each: the one there already stays.
+		List<HudComponent> picked = new ArrayList<>();
+		members.removeIf(member -> {
+			if (!member.isRestyle() && !member.isItemCountHotbar()) {
+				return false;
+			}
+			HudComponent there = HudLayout.components().stream()
+				.filter(other -> other.type == member.type && other.isItemCountHotbar() == member.isItemCountHotbar()).findFirst().orElse(null);
+			if (there != null) {
+				picked.add(there);
+			}
+			return there != null;
+		});
 		if (!HudLayout.addAll(members)) {
 			return;
 		}
+		picked.addAll(members);
 		mode = Mode.EDIT;
-		select(members);
+		select(picked);
 		rebuildWidgets();
 	}
 
@@ -1061,6 +1075,20 @@ public final class HudEditorScreen extends OrbitScreen {
 		squares.add(square("eye", "orbit_cosmetic.hud.shown", components, c -> !c.hidden, (c, on) -> c.hidden = !on));
 		squares.add(square("pin", "orbit_cosmetic.hud.pinned", groups, c -> c.pinned, (c, on) -> c.pinned = on));
 		HudComponent first = Lists.first(components);
+		// How it lines up: auto, then its left edge, middle or right edge (kept where it is now).
+		squares.add(new SquareToggle(Component.translatable("orbit_cosmetic.hud.align"), "align_" + first.align, null, () -> first.align != HudComponent.ALIGN_AUTO,
+			() -> tip("orbit_cosmetic.hud.align", Component.translatable("orbit_cosmetic.hud.align." + first.align)), () -> {
+				int next = (first.align + 1) % 4;
+				for (HudComponent component : components) {
+					int[] at = bounds(component);
+					component.align = next;
+					if (component.parent == null && component.dock == HudComponent.DOCK_NONE && !component.isAttached()) {
+						component.place(at[0], at[1], width, height);
+					}
+				}
+				HudLayout.save();
+				rebuildWidgets();
+			}));
 		squares.add(new SquareToggle(Component.translatable("orbit_cosmetic.hud.make_room"), "chevron_down", null, () -> first.avoid != 0,
 			() -> tip("orbit_cosmetic.hud.make_room", Component.translatable("orbit_cosmetic.hud.make_room." + first.avoid)), () -> {
 				int next = (first.avoid + 1) % 4;
@@ -1288,7 +1316,11 @@ public final class HudEditorScreen extends OrbitScreen {
 			int[] start = startPositions.get(dockable);
 			int rootX = start[0] + x - b[0];
 			int rootY = start[1] + y - b[1];
-			for (int dock : new int[] {HudComponent.DOCK_OPPOSITE, HudComponent.DOCK_BESIDE}) {
+			// The FPS and the name (alone) also go over the hunger bar, like the game's armour over the hearts.
+			boolean overHunger = !HudLayout.linked(dockable) && (dockable.type == HudComponent.Type.FPS || dockable.type == HudComponent.Type.PLAYER_NAME);
+			int[] docks = overHunger ? new int[] {HudComponent.DOCK_OPPOSITE, HudComponent.DOCK_BESIDE, HudComponent.DOCK_HUNGER}
+				: new int[] {HudComponent.DOCK_OPPOSITE, HudComponent.DOCK_BESIDE};
+			for (int dock : docks) {
 				int[] at = HudLayout.dockPosition(dockable, dock, width, height);
 				if (Math.abs(at[0] - rootX) <= SNAP * 2 && Math.abs(at[1] - rootY) <= SNAP * 2) {
 					pendingDock = dock;

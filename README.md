@@ -140,10 +140,16 @@ right side, both ways in the middle). **Add component** lists them by category (
 World, Social, Media & notes) with a live preview of each and a search, to add as many times as you like. At the
 bottom of its categories, **Bundles** lists ready-made sets of linked components, added together and already in
 place: *Survival hotbar* puts the arrows your bow shoots next beside the off hand slot with your helmet and
-chestplate and your ender pearls over them, and on the hotbar's other side the space left in your inventory with
-your leggings and boots and your totems over it (each piece's durability in percent, in its durability bar's
-colour). A group docked by the hotbar follows it; any component or group dragged near the hotbar's sides docks
-there too.
+chestplate and what your off hand holds over them, and on the hotbar's other side the space left in your inventory
+with your leggings and boots and what your main hand holds over it (durability in percent, in its durability bar's
+colour; a piece you don't wear leaves no hole). Each column keeps to the hotbar's edge, so it never reaches over the
+hearts or the hunger bar. *Vanilla replace* adds every component that restyles or adds to the game's own HUD: chat
+tabs, scoreboard, effects, the ammunition on the hotbar's slots and your armour in a little hotbar (one already
+there is kept, and a member docked where something else docks lines up beyond it). A group docked by the hotbar
+follows it; any component or group dragged near the hotbar's sides docks there too, and **FPS** or **Player name**
+also snaps over the hunger bar, against its right end and no wider than it, going up with the air bubbles and a
+mount's hearts. **Align** (any component, *Auto* by default) keeps a component to its left edge, middle or right
+edge as its text changes; linked over or under another, it lines up with that one's left edge, middle or right edge.
 
 * **FPS**.
 * **Coordinates** (X, Y, Z) and **Rotation** (yaw, pitch and the direction you face): stacked, or on one line.

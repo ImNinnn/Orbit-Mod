@@ -399,10 +399,17 @@ public final class HudLayout {
 				float unit = parent.scale;
 				int gap = Math.round(child.gap * unit);
 				int along = Math.round(child.offset * unit);
+				// Over or under it, lined up with its edges (or its middle) when chosen, else as placed.
+				int across = switch (child.align) {
+					case HudComponent.ALIGN_LEFT -> at[0];
+					case HudComponent.ALIGN_CENTER -> at[0] + (parent.scaledWidth() - child.scaledWidth()) / 2;
+					case HudComponent.ALIGN_RIGHT -> at[0] + parent.scaledWidth() - child.scaledWidth();
+					default -> at[0] + along;
+				};
 				int[] place = switch (child.side) {
 					case HudComponent.SIDE_LEFT -> new int[] {at[0] - child.scaledWidth() - gap, at[1] + along};
-					case HudComponent.SIDE_BELOW -> new int[] {at[0] + along, at[1] + parent.scaledHeight() + gap};
-					case HudComponent.SIDE_ABOVE -> new int[] {at[0] + along, at[1] - child.scaledHeight() - gap};
+					case HudComponent.SIDE_BELOW -> new int[] {across, at[1] + parent.scaledHeight() + gap};
+					case HudComponent.SIDE_ABOVE -> new int[] {across, at[1] - child.scaledHeight() - gap};
 					default -> new int[] {at[0] + parent.scaledWidth() + gap, at[1] + along};
 				};
 				positions.put(child, place);
@@ -444,6 +451,9 @@ public final class HudLayout {
 		boolean offhandLeft = offhandLeft();
 		int w = component.scaledWidth();
 		int h = component.scaledHeight();
+		if (dock == HudComponent.DOCK_HUNGER) {
+			return new int[] {screenWidth / 2 + 91 - w, hungerTop(screenHeight) - h - 1};
+		}
 		int y = h >= 22 ? screenHeight - h : screenHeight - 22 + (22 - h) / 2;
 		int hotbarLeft = screenWidth / 2 - 91;
 		int hotbarRight = screenWidth / 2 + 91;
@@ -454,6 +464,27 @@ public final class HudLayout {
 		// The off hand slot is 29 pixels out from the hotbar, 22 wide.
 		int out = holding ? 29 + 7 : 7;
 		return new int[] {offhandLeft ? hotbarLeft - out - w : hotbarRight + out, y};
+	}
+
+	/**
+	 * The top of what the game draws over the hunger bar's place: the hunger bar (9 high, 39 up from the bottom), or a
+	 * mount's rows of hearts in its place, and the air bubbles over them while they show.
+	 */
+	static int hungerTop(int screenHeight) {
+		int top = screenHeight - 39;
+		var player = Minecraft.getInstance().player;
+		if (player == null) {
+			return top;
+		}
+		if (player.getVehicle() instanceof net.minecraft.world.entity.LivingEntity mount) {
+			// Ten hearts a row, thirty at most; a row is 10 high.
+			int hearts = Math.min(30, (int) (mount.getMaxHealth() + 0.5F) / 2);
+			top -= Math.max(0, (hearts + 9) / 10 - 1) * 10;
+		}
+		if (player.isUnderWater() || player.getAirSupply() < player.getMaxAirSupply()) {
+			top -= 10;
+		}
+		return top;
 	}
 
 	/** Whether the off hand's slot is on the hotbar's left (the player is right-handed). */
@@ -467,9 +498,41 @@ public final class HudLayout {
 		if (COMPONENTS.size() + group.size() > MAX_COMPONENTS) {
 			return false;
 		}
+		// A member docked where something docks already goes on the far side of it instead of on top of it.
+		for (HudComponent member : group) {
+			if (member.dock == HudComponent.DOCK_NONE) {
+				continue;
+			}
+			HudComponent there = COMPONENTS.stream().filter(other -> other.parent == null && other.dock == member.dock).findFirst().orElse(null);
+			if (there != null) {
+				int side = outward(member.dock);
+				HudComponent last = there;
+				for (HudComponent next = last; next != null; ) {
+					last = next;
+					next = children(last).stream().filter(child -> child.side == side).findFirst().orElse(null);
+				}
+				member.dock = HudComponent.DOCK_NONE;
+				member.parent = last.id;
+				member.side = side;
+				member.gap = 4;
+				// Beside it: their middles level; over it: lined up with it.
+				member.offset = side == HudComponent.SIDE_ABOVE ? 0
+					: Math.round((last.scaledHeight() - member.scaledHeight()) / 2F / Math.max(0.01F, last.scale));
+				member.align = side == HudComponent.SIDE_ABOVE ? HudComponent.ALIGN_RIGHT : HudComponent.ALIGN_AUTO;
+			}
+		}
 		COMPONENTS.addAll(group);
 		save();
 		return true;
+	}
+
+	/** The side away from the hotbar for a dock (up for the place over the hunger bar). */
+	private static int outward(int dock) {
+		if (dock == HudComponent.DOCK_HUNGER) {
+			return HudComponent.SIDE_ABOVE;
+		}
+		boolean left = dock == HudComponent.DOCK_OPPOSITE ? !offhandLeft() : offhandLeft();
+		return left ? HudComponent.SIDE_LEFT : HudComponent.SIDE_RIGHT;
 	}
 
 	/**

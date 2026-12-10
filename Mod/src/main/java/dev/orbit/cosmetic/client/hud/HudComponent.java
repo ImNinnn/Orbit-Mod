@@ -145,6 +145,15 @@ public final class HudComponent {
 	public static final int DOCK_NONE = 0;
 	public static final int DOCK_OPPOSITE = 1;
 	public static final int DOCK_BESIDE = 2;
+	/** Over the hunger bar, its right edge on the bar's (going up with the air bubbles and a mount's hearts): FPS and name. */
+	public static final int DOCK_HUNGER = 3;
+	/** The hunger bar's width: a component docked over it is never wider. */
+	public static final int HUNGER_W = 81;
+	/** How a component lines up: on its own, the edge it holds on to; linked over or under another, with that one's edges. */
+	public static final int ALIGN_AUTO = 0;
+	public static final int ALIGN_LEFT = 1;
+	public static final int ALIGN_CENTER = 2;
+	public static final int ALIGN_RIGHT = 3;
 	private static final Identifier HOTBAR = Identifier.withDefaultNamespace("hud/hotbar");
 	private static final Identifier HOTBAR_OFFHAND = Identifier.withDefaultNamespace("hud/hotbar_offhand_left");
 	private static final Identifier HOTBAR_OFFHAND_RIGHT = Identifier.withDefaultNamespace("hud/hotbar_offhand_right");
@@ -202,8 +211,13 @@ public final class HudComponent {
 	public int side = SIDE_RIGHT;
 	public float gap;
 	public float offset;
-	/** Hotbar armour docked beside the hotbar: {@link #DOCK_NONE}, opposite the off hand slot, or beside it. */
+	/** Docked by the hotbar: {@link #DOCK_NONE}, opposite the off hand slot, beside it, or over the hunger bar. */
 	public int dock = DOCK_NONE;
+	/**
+	 * {@link #ALIGN_AUTO} (the nearest side of the screen; as placed beside the one it is linked to), or the edge it
+	 * keeps: left, middle or right.
+	 */
+	public int align = ALIGN_AUTO;
 	/** What the "looking at" component shows beyond the name (see LookDetails: armour, contents, progress, stats). */
 	public int lookParts = LookDetails.ALL;
 	/** The note's text and size; the battery shows at this percentage or less; how far entities are looked for. */
@@ -410,7 +424,11 @@ public final class HudComponent {
 				int name = font.width(target != null ? target.getDisplayName() : Component.translatable("orbit_cosmetic.hud.sample.zombie"));
 				yield Math.max(110, steady(name + 44));
 			}
-			case PLAYER_NAME -> Math.max(40, steady(font.width(playerName()) + 12));
+			case PLAYER_NAME -> {
+				int w = Math.max(40, steady(font.width(playerName()) + 12));
+				// Over the hunger bar: never past it (the name is cut).
+				yield dock == DOCK_HUNGER ? Math.min(w, (int) (HUNGER_W / Math.max(0.01F, scale))) : w;
+			}
 			case ITEM_COUNT -> is("hotbar") ? 182 : Math.max(40, steady(font.width(boxText()) + 30));
 			case SPACE_LEFT -> Math.max(40, steady(font.width(boxText()) + 30));
 			case MEDIA -> mediaWidth();
@@ -528,6 +546,12 @@ public final class HudComponent {
 		int w = scaledWidth();
 		float middle = x + w / 2F;
 		if (screenWidth <= 0) {
+			return;
+		}
+		if (align != ALIGN_AUTO) {
+			// The edge chosen.
+			anchor = align == ALIGN_LEFT ? LEFT : align == ALIGN_RIGHT ? RIGHT : CENTER;
+			ax = Clamp.clamp((anchor == LEFT ? x : anchor == RIGHT ? x + w : middle) / screenWidth, 0, 1);
 			return;
 		}
 		if (x <= 0 || middle < screenWidth / 3F && x + w < screenWidth) {
@@ -754,7 +778,8 @@ public final class HudComponent {
 			case PARTY -> drawParty(graphics, font);
 			case PLAYER_NAME -> {
 				drawFrame(graphics, 0, 0, w, h, 1);
-				graphics.text(font, playerName(), 6, 3, text(), false);
+				// Cut where it is narrower than the name (over the hunger bar).
+				graphics.text(font, Theme.clip(font, playerName(), w - 10), 6, 3, text(), !background);
 			}
 			case ITEM_COUNT -> {
 				if (is("hotbar")) {
@@ -2498,6 +2523,7 @@ public final class HudComponent {
 		json.addProperty("entityRadius", entityRadius);
 		json.addProperty("rowsMost", rowsMost);
 		json.addProperty("dock", dock);
+		json.addProperty("align", align);
 		json.addProperty("avoid", avoid);
 		if (chat != null) {
 			json.addProperty("friend", chat.friend().toString());
@@ -2564,7 +2590,8 @@ public final class HudComponent {
 			component.discordParts = json.has("discordParts") ? json.get("discordParts").getAsInt() & 15 : 0;
 			component.mediaParts = json.has("mediaParts") ? json.get("mediaParts").getAsInt() & MEDIA_ALL : MEDIA_ALL;
 			component.avoid = json.has("avoid") ? json.get("avoid").getAsInt() & 3 : 0;
-			component.dock = json.has("dock") ? Clamp.clamp(json.get("dock").getAsInt(), DOCK_NONE, DOCK_BESIDE) : DOCK_NONE;
+			component.dock = json.has("dock") ? Clamp.clamp(json.get("dock").getAsInt(), DOCK_NONE, DOCK_HUNGER) : DOCK_NONE;
+			component.align = json.has("align") ? Clamp.clamp(json.get("align").getAsInt(), ALIGN_AUTO, ALIGN_RIGHT) : ALIGN_AUTO;
 			if (component.type == Type.CHAT) {
 				component.chatW = Clamp.clamp(json.get("w").getAsInt(), dev.orbit.cosmetic.client.social.FloatingChats.MIN_W, 800);
 				component.chatH = Clamp.clamp(json.get("h").getAsInt(), dev.orbit.cosmetic.client.social.FloatingChats.MIN_H, 600);
