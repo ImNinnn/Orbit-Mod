@@ -151,6 +151,12 @@ also snaps over the hunger bar, against its right end and no wider than it, goin
 mount's hearts (in creative, where there is no hunger bar, right on the hotbar). There without a background, it is
 only its text, fitted against the bar or the hotbar like the game's own numbers. **Align** (any component, *Auto* by default) keeps a component to its left edge, middle or right
 edge as its text changes; linked over or under another, it lines up with that one's left edge, middle or right edge.
+While you drag, the game's own HUD parts are outlined (the crosshair, hotbar, hearts, hunger bar, scoreboard, boss
+bars, effects and chat), and a component or group dropped against a side of one docks to it and follows it: beside
+the scoreboard it moves as the scoreboard grows or goes, under the boss bars it goes down when another shows, over the
+chat it rises with the messages showing. By the crosshair, it goes where the crosshair goes: with
+Crosshair Snapping moving the crosshair onto what you look at, and held still with it where
+Unanchored GUI holds the crosshair still (*Lock Crosshair*, or while Crosshair Snapping pins it).
 
 * **FPS**.
 * **Coordinates** (X, Y, Z) and **Rotation** (yaw, pitch and the direction you face): stacked, or on one line.

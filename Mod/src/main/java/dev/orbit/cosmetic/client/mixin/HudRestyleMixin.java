@@ -27,6 +27,10 @@ abstract class HudRestyleMixin {
 			var window = Minecraft.getInstance().getWindow();
 			VanillaHud.drawScoreboard(OrbitGraphics.of(graphics), objective, component, window.getGuiScaledWidth(), window.getGuiScaledHeight());
 			ci.cancel();
+		} else {
+			// The game's own: where it is, for components docked against it.
+			var window = Minecraft.getInstance().getWindow();
+			VanillaHud.gameScoreboard(objective, window.getGuiScaledWidth(), window.getGuiScaledHeight());
 		}
 	}
 

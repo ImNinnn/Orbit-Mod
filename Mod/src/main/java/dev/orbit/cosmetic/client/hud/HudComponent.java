@@ -147,6 +147,8 @@ public final class HudComponent {
 	public static final int DOCK_BESIDE = 2;
 	/** Over the hunger bar, its right edge on the bar's (going up with the air bubbles and a mount's hearts): FPS and name. */
 	public static final int DOCK_HUNGER = 3;
+	/** Against a side of one of the game's own HUD parts ({@link #game}, see GameElements), following it as it moves and grows. */
+	public static final int DOCK_GAME = 4;
 	/** The hunger bar's width: a component docked over it is never wider. */
 	public static final int HUNGER_W = 81;
 	/** How a component lines up: on its own, the edge it holds on to; linked over or under another, with that one's edges. */
@@ -213,6 +215,15 @@ public final class HudComponent {
 	public float offset;
 	/** Docked by the hotbar: {@link #DOCK_NONE}, opposite the off hand slot, beside it, or over the hunger bar. */
 	public int dock = DOCK_NONE;
+	/**
+	 * Docked against a game's HUD part ({@link #DOCK_GAME}): which one (GameElements' ids), the side of it it is on
+	 * (SIDE_*), the edge of that side it holds on to (0 its start, 1 its middle, 2 its end: its top or left first) and
+	 * how far from that edge it is along the side.
+	 */
+	public @Nullable String game;
+	public int gameSide = SIDE_RIGHT;
+	public int gameEdge = 1;
+	public int gameOffset;
 	/**
 	 * {@link #ALIGN_AUTO} (the nearest side of the screen; as placed beside the one it is linked to), or the edge it
 	 * keeps: left, middle or right.
@@ -2532,6 +2543,12 @@ public final class HudComponent {
 		json.addProperty("entityRadius", entityRadius);
 		json.addProperty("rowsMost", rowsMost);
 		json.addProperty("dock", dock);
+		if (dock == DOCK_GAME && game != null) {
+			json.addProperty("game", game);
+			json.addProperty("gameSide", gameSide);
+			json.addProperty("gameEdge", gameEdge);
+			json.addProperty("gameOffset", gameOffset);
+		}
 		json.addProperty("align", align);
 		json.addProperty("avoid", avoid);
 		if (chat != null) {
@@ -2599,7 +2616,16 @@ public final class HudComponent {
 			component.discordParts = json.has("discordParts") ? json.get("discordParts").getAsInt() & 15 : 0;
 			component.mediaParts = json.has("mediaParts") ? json.get("mediaParts").getAsInt() & MEDIA_ALL : MEDIA_ALL;
 			component.avoid = json.has("avoid") ? json.get("avoid").getAsInt() & 3 : 0;
-			component.dock = json.has("dock") ? Clamp.clamp(json.get("dock").getAsInt(), DOCK_NONE, DOCK_HUNGER) : DOCK_NONE;
+			component.dock = json.has("dock") ? Clamp.clamp(json.get("dock").getAsInt(), DOCK_NONE, DOCK_GAME) : DOCK_NONE;
+			if (component.dock == DOCK_GAME) {
+				component.game = json.has("game") ? json.get("game").getAsString() : null;
+				component.gameSide = json.has("gameSide") ? Clamp.clamp(json.get("gameSide").getAsInt(), SIDE_RIGHT, SIDE_ABOVE) : SIDE_RIGHT;
+				component.gameEdge = json.has("gameEdge") ? Clamp.clamp(json.get("gameEdge").getAsInt(), 0, 2) : 1;
+				component.gameOffset = json.has("gameOffset") ? json.get("gameOffset").getAsInt() : 0;
+				if (!GameElements.IDS.contains(component.game)) {
+					component.dock = DOCK_NONE;
+				}
+			}
 			component.align = json.has("align") ? Clamp.clamp(json.get("align").getAsInt(), ALIGN_AUTO, ALIGN_RIGHT) : ALIGN_AUTO;
 			if (component.type == Type.CHAT) {
 				component.chatW = Clamp.clamp(json.get("w").getAsInt(), dev.orbit.cosmetic.client.social.FloatingChats.MIN_W, 800);

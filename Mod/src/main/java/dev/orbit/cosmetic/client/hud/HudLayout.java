@@ -332,17 +332,9 @@ public final class HudLayout {
 			taken.add(new int[] {styled[0], styled[1], styled[0] + styled[2], styled[1] + styled[3] + 1, HudComponent.AVOID_EFFECTS});
 		} else if ((wanted & HudComponent.AVOID_EFFECTS) != 0) {
 			// Minecraft's effect icons: good ones in a row along the top right, bad ones in a row under it.
-			int good = 0;
-			int bad = 0;
-			for (var effect : minecraft.player.getActiveEffects()) {
-				if (effect.showIcon()) {
-					if (effect.getEffect().value().isBeneficial()) {
-						good++;
-					} else {
-						bad++;
-					}
-				}
-			}
+			int[] rows = effectRows();
+			int good = rows[0];
+			int bad = rows[1];
 			if (good > 0) {
 				taken.add(new int[] {screenWidth - 25 * good, 1, screenWidth, 25, HudComponent.AVOID_EFFECTS});
 			}
@@ -379,6 +371,21 @@ public final class HudLayout {
 			}
 		}
 		return down;
+	}
+
+	/** How many of the game's effect icons show: {good ones (the top row), bad ones (the row under it)}. */
+	static int[] effectRows() {
+		var player = Minecraft.getInstance().player;
+		int[] rows = new int[2];
+		if (player == null) {
+			return rows;
+		}
+		for (var effect : player.getActiveEffects()) {
+			if (effect.showIcon()) {
+				rows[effect.getEffect().value().isBeneficial() ? 0 : 1]++;
+			}
+		}
+		return rows;
 	}
 
 	/** Each member's place: the root where it was put, the others along the sides they are attached to, all kept on screen. */
@@ -444,13 +451,16 @@ public final class HudLayout {
 	/**
 	 * Where a component (or a group, by its root) docks beside the hotbar: opposite the off hand slot, or beside it
 	 * (where the slot is when the off hand holds something, where it would be when it does not). One lower than the
-	 * hotbar stands in the middle of its height.
+	 * hotbar stands in the middle of its height. Docked against a game's HUD part: by it (see GameElements).
 	 */
 	static int[] dockPosition(HudComponent component, int dock, int screenWidth, int screenHeight) {
 		Minecraft minecraft = Minecraft.getInstance();
 		boolean offhandLeft = offhandLeft();
 		int w = component.scaledWidth();
 		int h = component.scaledHeight();
+		if (dock == HudComponent.DOCK_GAME) {
+			return GameElements.position(component, screenWidth, screenHeight);
+		}
 		if (dock == HudComponent.DOCK_HUNGER) {
 			return new int[] {screenWidth / 2 + 91 - w, hungerTop(screenHeight) - h - 1};
 		}

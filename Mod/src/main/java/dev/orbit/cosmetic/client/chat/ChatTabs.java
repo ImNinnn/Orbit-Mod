@@ -300,6 +300,37 @@ public final class ChatTabs {
 		return new int[] {0, top, Math.max(120, width), bottom - top};
 	}
 
+	/**
+	 * The game's chat as it shows now: open, its whole area; closed, only its lines still showing (each for 10 seconds,
+	 * as many as fit in the closed chat), none at its bottom. {left, top, width, height}.
+	 */
+	public static int[] shownArea(int screenWidth, int screenHeight) {
+		int[] area = chatArea(screenWidth, screenHeight);
+		if (Compat.screen() instanceof ChatScreen) {
+			return area;
+		}
+		Minecraft minecraft = Minecraft.getInstance();
+		double spacing = minecraft.options.chatLineSpacing().get();
+		int lineHeight = (int) (9.0 * (spacing + 1.0));
+		int most = ChatComponent.getHeight(minecraft.options.chatHeightUnfocused().get()) / Math.max(1, lineHeight);
+		//? if >=26.2 {
+		int now = minecraft.gui.hud.getGuiTicks();
+		//?} else
+		/*int now = minecraft.gui.getGuiTicks();*/
+		int lines = 0;
+		if (gameChat != null) {
+			for (Object line : ((dev.orbit.cosmetic.client.mixin.ChatComponentAccessor) gameChat).orbit$lines()) {
+				// Newest first: the first one gone means the rest are too.
+				if (lines >= most || !(line instanceof net.minecraft.client.multiplayer.chat.GuiMessage.Line shown) || now - shown.addedTime() >= 200) {
+					break;
+				}
+				lines++;
+			}
+		}
+		int height = Math.min(area[3], Math.round(lines * lineHeight * chatScale()));
+		return new int[] {area[0], area[1] + area[3] - height, area[2], height};
+	}
+
 	/** Where the component stands (the chat and its tabs over it): {left, top, width, height}. */
 	public static int[] bounds(int screenWidth, int screenHeight) {
 		int[] chat = chatArea(screenWidth, screenHeight);

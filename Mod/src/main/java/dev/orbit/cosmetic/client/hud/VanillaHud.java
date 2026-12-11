@@ -91,6 +91,31 @@ public final class VanillaHud {
 		return new int[] {screenWidth - size[0], 1, size[0], size[1]};
 	}
 
+	/** Where the scoreboard was drawn just now (in the game's look or Orbit's), or null when there is none. */
+	static int @Nullable [] scoreboardBox() {
+		return scoreboardAt != null && scoreboardAt[2] > 0 && System.currentTimeMillis() - scoreboardWhen < 500 ? scoreboardAt : null;
+	}
+
+	/**
+	 * Notes where the game draws its own scoreboard (for components docked against it): as wide as its title or its
+	 * longest line (name, ": ", score), its lines' bottom a third of their height under the middle, 1 from the right.
+	 */
+	public static void gameScoreboard(Objective objective, int screenWidth, int screenHeight) {
+		Font font = Minecraft.getInstance().font;
+		List<Line> lines = lines(objective);
+		int w = font.width(objective.getDisplayName());
+		int spacer = font.width(": ");
+		for (Line line : lines) {
+			w = Math.max(w, font.width(line.name()) + spacer + font.width(line.score()));
+		}
+		int linesH = lines.size() * 9;
+		int bottom = screenHeight / 2 + linesH / 3;
+		int left = screenWidth - w - 5;
+		int top = bottom - linesH - 10;
+		scoreboardAt = new int[] {left, top, screenWidth - 1 - left, bottom - top};
+		scoreboardWhen = System.currentTimeMillis();
+	}
+
 	/** Its size as a sample (the add menu's cards, the editor without a scoreboard or effects). */
 	static int[] sampleSize(HudComponent component) {
 		if (component.type == HudComponent.Type.SCOREBOARD) {

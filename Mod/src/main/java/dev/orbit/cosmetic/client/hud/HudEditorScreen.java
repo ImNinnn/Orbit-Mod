@@ -110,6 +110,9 @@ public final class HudEditorScreen extends OrbitScreen {
 	private final Map<HudComponent, Float> startScales = new IdentityHashMap<>();
 	private int[] startBounds = new int[4];
 	private int pendingDock = HudComponent.DOCK_NONE;
+	/** The game's HUD part (GameElements) what is dragged would dock against, and on which side; null for none. */
+	private @Nullable String pendingGame;
+	private int pendingGameSide;
 	private final List<ColorRow> colorRows = new ArrayList<>();
 	private final List<Label> labels = new ArrayList<>();
 	private final List<Hotspot> listRows = new ArrayList<>();
@@ -1279,6 +1282,7 @@ public final class HudEditorScreen extends OrbitScreen {
 			startScales.put(component, component.scale);
 		}
 		pendingDock = HudComponent.DOCK_NONE;
+		pendingGame = null;
 	}
 
 	@Override
@@ -1310,6 +1314,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		guideX = -1;
 		guideY = -1;
 		pendingDock = HudComponent.DOCK_NONE;
+		pendingGame = null;
 		// One thing moved (a component, or a group by its root): it docks beside the hotbar, either side of the off hand
 		// slot, and follows it there.
 		List<HudComponent> movers = movers();
@@ -1333,7 +1338,18 @@ public final class HudEditorScreen extends OrbitScreen {
 				}
 			}
 		}
-		if (pendingDock == HudComponent.DOCK_NONE) {
+		// Else against a side of one of the game's HUD parts (the scoreboard, the crosshair...), following it.
+		if (dockable != null && pendingDock == HudComponent.DOCK_NONE && startPositions.containsKey(dockable) && inWorld()) {
+			int[] start = startPositions.get(dockable);
+			int rootX = start[0] + x - b[0];
+			int rootY = start[1] + y - b[1];
+			int[] moved = snapToGame(dockable, rootX, rootY);
+			if (pendingGame != null) {
+				x += moved[0] - rootX;
+				y += moved[1] - rootY;
+			}
+		}
+		if (pendingDock == HudComponent.DOCK_NONE && pendingGame == null) {
 			int[] snappedX = snap(x, b[2], width, true);
 			int[] snappedY = snap(y, b[3], height, false);
 			x = snappedX[0];
@@ -1349,6 +1365,86 @@ public final class HudEditorScreen extends OrbitScreen {
 		}
 		if (dockable != null && pendingDock != HudComponent.DOCK_NONE) {
 			dockable.dock = pendingDock;
+		}
+		if (dockable != null && pendingGame != null) {
+			int[] at = HudLayout.position(dockable, width, height);
+			GameElements.attach(dockable, pendingGame, pendingGameSide, at[0], at[1], width, height);
+		}
+	}
+
+	/**
+	 * Where a component (or group root) at x, y goes when it is near a side of one of the game's HUD parts (one showing
+	 * nothing now by where it would begin): against it, lined up with its start, middle or end when near them. Sets
+	 * {@link #pendingGame} when it is.
+	 */
+	private int[] snapToGame(HudComponent component, int x, int y) {
+		int w = component.scaledWidth();
+		int h = component.scaledHeight();
+		int best = SNAP * 2 + 1;
+		int[] result = {x, y};
+		for (String id : GameElements.IDS) {
+			int[] e = GameElements.box(id, width, height);
+			boolean rows = y < e[1] + e[3] + SNAP && y + h > e[1] - SNAP;
+			boolean columns = x < e[0] + e[2] + SNAP && x + w > e[0] - SNAP;
+			// {side, the place on its axis}
+			List<int[]> sides = new ArrayList<>();
+			if (rows) {
+				sides.add(new int[] {HudComponent.SIDE_RIGHT, e[0] + e[2] + GameElements.GAP});
+				sides.add(new int[] {HudComponent.SIDE_LEFT, e[0] - w - GameElements.GAP});
+			}
+			if (columns) {
+				sides.add(new int[] {HudComponent.SIDE_BELOW, e[1] + e[3] + GameElements.GAP});
+				sides.add(new int[] {HudComponent.SIDE_ABOVE, e[1] - h - GameElements.GAP});
+			}
+			for (int[] side : sides) {
+				boolean sideways = side[0] == HudComponent.SIDE_RIGHT || side[0] == HudComponent.SIDE_LEFT;
+				int distance = Math.abs((sideways ? x : y) - side[1]);
+				if (distance >= best || side[1] < 0 || side[1] + (sideways ? w : h) > (sideways ? width : height)) {
+					continue;
+				}
+				best = distance;
+				pendingGame = id;
+				pendingGameSide = side[0];
+				// Along the side: its start, middle or end when near.
+				int along = sideways ? y : x;
+				int start = sideways ? e[1] : e[0];
+				int length = sideways ? e[3] : e[2];
+				int size = sideways ? h : w;
+				for (int edge : new int[] {start, start + (length - size) / 2, start + length - size}) {
+					if (Math.abs(along - edge) <= SNAP) {
+						along = edge;
+					}
+				}
+				result = sideways ? new int[] {side[1], along} : new int[] {along, side[1]};
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * The game's HUD parts components dock against: outlined while something is dragged, the one it would dock to lit
+	 * (one showing nothing now, a line where it would begin).
+	 */
+	private void drawGameParts(OrbitGraphics graphics) {
+		boolean dragging = drag == Drag.MOVE;
+		String docked = null;
+		HudComponent picked = single();
+		if (picked != null && HudLayout.root(picked).dock == HudComponent.DOCK_GAME) {
+			docked = HudLayout.root(picked).game;
+		}
+		for (String id : GameElements.IDS) {
+			boolean lit = id.equals(dragging ? pendingGame : docked);
+			if (!lit && !dragging) {
+				continue;
+			}
+			int[] e = GameElements.box(id, width, height);
+			int ex = Math.min(e[0], width - 2);
+			Theme.dashed(graphics, ex - 1, e[1] - 1, Math.max(e[2], 1) + 2, Math.max(e[3], 0) + 2, lit ? 0xE0FF2626 : 0x70FFFFFF);
+			if (dragging) {
+				Component name = Component.translatable("orbit_cosmetic.hud.game." + id);
+				int ty = e[1] >= 11 ? e[1] - 10 : e[1] + e[3] + 2;
+				graphics.text(font, name, Math.max(1, Math.min(ex, width - font.width(name) - 1)), ty, lit ? Theme.RED : 0xB0FFFFFF, true);
+			}
 		}
 	}
 
@@ -1521,6 +1617,9 @@ public final class HudEditorScreen extends OrbitScreen {
 		this.mouseX = mouseX;
 		this.mouseY = mouseY;
 		HudComponent hovered = mode == Mode.EDIT && drag == Drag.NONE && !overPanel(mouseX, mouseY) ? itemAt(mouseX, mouseY) : null;
+		if (inWorld() && mode == Mode.EDIT) {
+			drawGameParts(graphics);
+		}
 		for (HudComponent component : HudLayout.components()) {
 			if (visible(component)) {
 				component.draw(graphics, width, height, true, partialTick);

@@ -100,7 +100,12 @@ public final class HudRenderer {
 					PrivateOverlay.draw(graphics, later -> component.draw(later, w, h, false, partialTick));
 				}
 			} else if (pass && component.type != HudComponent.Type.RECORDING && component.available() && !component.hidden) {
-				component.draw(graphics, w, h, false, partialTick);
+				if (GameElements.byCrosshair(component)) {
+					// By the crosshair: held still with it where another mod holds the crosshair still.
+					GameElements.withCrosshair(graphics, () -> component.draw(graphics, w, h, false, partialTick));
+				} else {
+					component.draw(graphics, w, h, false, partialTick);
+				}
 			}
 		}
 	}
