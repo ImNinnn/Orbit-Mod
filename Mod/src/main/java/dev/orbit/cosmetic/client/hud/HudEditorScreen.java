@@ -913,6 +913,9 @@ public final class HudEditorScreen extends OrbitScreen {
 				rebuildWidgets();
 			})));
 		}
+		if (component.type == HudComponent.Type.COMPASS || component.type == HudComponent.Type.TIME && !component.isVariant("real_time")) {
+			cells.add(cell(toggleButton(half, "web", "orbit_cosmetic.hud.every_dimension", () -> component.everyDimension, on -> component.everyDimension = on)));
+		}
 		if (component.type == HudComponent.Type.ARMOR || component.type == HudComponent.Type.ITEM) {
 			cells.add(cell(toggleButton(half, "close", "orbit_cosmetic.hud.hide_empty", () -> component.hideEmpty, on -> component.hideEmpty = on)));
 		}

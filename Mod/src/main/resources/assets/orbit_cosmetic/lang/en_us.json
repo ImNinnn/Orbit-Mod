@@ -1260,6 +1260,8 @@
 	"orbit_cosmetic.hud.profiles.default_name": "Profile",
 	"orbit_cosmetic.hud.pinned": "Pinned",
 	"orbit_cosmetic.hud.pinned.tooltip": "Pinned: in every HUD profile (with everything linked to it).",
+	"orbit_cosmetic.hud.every_dimension": "Every dimension",
+	"orbit_cosmetic.hud.every_dimension.tooltip": "Work normally in the Nether and the End too. Off, it spins there like the game's compass and clock.",
 	"orbit_cosmetic.hud.hide_empty": "Hide if empty",
 	"orbit_cosmetic.hud.hide_empty.tooltip": "Hide it when there is nothing to show (no armour, an empty hand).",
 	"orbit_cosmetic.hud.hide_empty_slots": "Hide empty slots",

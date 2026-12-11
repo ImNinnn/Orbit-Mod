@@ -194,6 +194,11 @@ public final class HudComponent {
 	public boolean pinned;
 	/** Armour and held item: hidden when there is nothing to show. */
 	public boolean hideEmpty;
+	/**
+	 * The compass and the world's time: true to work in every dimension; false (the default) to spin in the Nether and
+	 * the End like the game's compass and clock.
+	 */
+	public boolean everyDimension;
 	/** Armour: only the slots with something in them. */
 	public boolean hideEmptySlots;
 	/** Armour: which pieces it shows (bit 0 the helmet ... bit 3 the boots). */
@@ -758,7 +763,8 @@ public final class HudComponent {
 				}
 			}
 			case COMPASS -> {
-				float yRot = player == null ? 30 : player.getYRot();
+				// In the Nether and the End it spins like the game's compass (no waypoint marks then).
+				float yRot = spins() ? (float) (Spin.COMPASS.turn() * 360) : player == null ? 30 : player.getYRot();
 				if (is("long")) {
 					drawLongCompass(graphics, font, yRot);
 				} else {
@@ -1433,6 +1439,14 @@ public final class HudComponent {
 			new String[] {facing, ""});
 	}
 
+	/**
+	 * Whether it spins now like the game's compass or clock: the compass, or the world's time, in the Nether or the End
+	 * (not set to work in every dimension; never as a sample).
+	 */
+	private boolean spins() {
+		return !sample && !everyDimension && (type == Type.COMPASS || type == Type.TIME && !is("real_time")) && Spin.here();
+	}
+
 	/** The world's day and time of day, or the time on the computer's clock. */
 	private List<String[]> timeParts() {
 		if (is("real_time")) {
@@ -1443,6 +1457,10 @@ public final class HudComponent {
 		var level = Minecraft.getInstance().level;
 		// The sample: day 12, 13:45.
 		long ticks = sample || level == null ? 11 * 24000 + 7750 : level.getDefaultClockTime();
+		if (spins()) {
+			// In the Nether and the End the time of day spins like the game's clock (the day count stays).
+			ticks = ticks / 24000 * 24000 + Math.round(Spin.CLOCK.turn() * 24000) % 24000;
+		}
 		long day = ticks / 24000 + 1;
 		// Tick 0 is six in the morning.
 		long ofDay = Math.floorMod(ticks, 24000L);
@@ -1581,7 +1599,9 @@ public final class HudComponent {
 				graphics.fill(px, h - 7, px + 1, h - 3, 0x80FFFFFF);
 			}
 		}
-		drawCompassMarks(graphics, heading, perDegree, w, h - 5);
+		if (!spins()) {
+			drawCompassMarks(graphics, heading, perDegree, w, h - 5);
+		}
 		graphics.fill(w / 2, h - 5, w / 2 + 1, h, accentColor());
 		graphics.fill(w / 2 - 1, 0, w / 2 + 2, 1, accentColor());
 	}
@@ -1619,7 +1639,9 @@ public final class HudComponent {
 			int shown = main ? alpha : alpha * 3 / 5;
 			graphics.centeredText(font, compassLetter(degree), Math.round(px), 2, base & 0xFFFFFF | shown << 24);
 		}
-		drawCompassMarks(graphics, heading, perDegree, w, h - 3);
+		if (!spins()) {
+			drawCompassMarks(graphics, heading, perDegree, w, h - 3);
+		}
 		// What the camera sees, across: from the vertical field of view and the window's shape.
 		var window = Minecraft.getInstance().getWindow();
 		double aspect = window.getWidth() / (double) Math.max(1, window.getHeight());
@@ -2526,6 +2548,7 @@ public final class HudComponent {
 		json.addProperty("rotation", rotation);
 		json.addProperty("pinned", pinned);
 		json.addProperty("hideEmpty", hideEmpty);
+		json.addProperty("everyDimension", everyDimension);
 		json.addProperty("hideEmptySlots", hideEmptySlots);
 		json.addProperty("armorParts", armorParts);
 		json.addProperty("itemRight", itemRight);
@@ -2599,6 +2622,7 @@ public final class HudComponent {
 			component.rotation = json.has("rotation") ? Math.floorMod(json.get("rotation").getAsInt() + 180, 360) - 180 : 20;
 			component.pinned = json.has("pinned") && json.get("pinned").getAsBoolean();
 			component.hideEmpty = json.has("hideEmpty") && json.get("hideEmpty").getAsBoolean();
+			component.everyDimension = json.has("everyDimension") && json.get("everyDimension").getAsBoolean();
 			component.hideEmptySlots = json.has("hideEmptySlots") && json.get("hideEmptySlots").getAsBoolean();
 			component.armorParts = json.has("armorParts") && (json.get("armorParts").getAsInt() & ARMOR_ALL) != 0 ? json.get("armorParts").getAsInt() & ARMOR_ALL : ARMOR_ALL;
 			component.itemRight = json.has("itemRight") && json.get("itemRight").getAsBoolean();

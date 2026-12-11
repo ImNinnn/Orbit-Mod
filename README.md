@@ -172,7 +172,8 @@ drag it.
 * **Inventory**: the 27 slots above the hotbar, or one of their rows.
 * **Compass**: a ribbon of directions with the way you look in the middle, or *Long*: as wide as the screen, only
   the directions (the main ones in the accent colour) fading out at its ends, over a thin line as wide as what you
-  see (zooming in shortens it).
+  see (zooming in shortens it). In the Nether and the End it spins like the game's compass, unless set to work in
+  **Every dimension**.
 * **Armour**: *Full* lists your pieces with their durability, how much is left in percent, their names, or only
   the items (**Shows**; a piece with a quarter or less left is in the accent colour, or every piece in its
   durability bar's colour with **Durability colours**); **Helmet**, **Chestplate**, **Leggings** and **Boots**
@@ -188,7 +189,8 @@ drag it.
   one you hold, else the first on your hotbar) and how many of exactly that you have, spectral and tipped arrows
   apart (in red at none, infinite in creative).
 * **Space left in inventory**: how many of the 36 inventory slots are empty, or (*Used slots*) taken.
-* **Time**: the world's day and time of day, or the real time.
+* **Time**: the world's day and time of day, or the real time. In the Nether and the End the world's time of day spins
+  like the game's clock, unless set to work in **Every dimension**.
 * **Looking at**: the block or entity under your crosshair, like the Jade mod, on two lines: its icon, name (an
   entity's health beside it) and the mod it is from; for a block, the weakest tool that makes it drop (a diamond pickaxe for ancient debris) with a tick when
   the item in your hand is enough and a cross when it is not, and a bar of how far you are in breaking it.
