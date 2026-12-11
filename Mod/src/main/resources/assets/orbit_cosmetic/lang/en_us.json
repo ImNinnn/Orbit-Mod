@@ -1272,6 +1272,8 @@
 	"orbit_cosmetic.hud.variant.middle_row": "Middle row",
 	"orbit_cosmetic.hud.variant.bottom_row": "Bottom row",
 	"orbit_cosmetic.hud.layers": "Layers",
+	"orbit_cosmetic.hud.snapping.on": "Snapping: on (to the screen, other components, the hotbar and the game's HUD parts). Click to move freely",
+	"orbit_cosmetic.hud.snapping.off": "Snapping: off (everything goes exactly where you drag it). Click to snap again",
 	"orbit_cosmetic.hud.layers.up": "Up a layer",
 	"orbit_cosmetic.hud.layers.down": "Down a layer",
 	"orbit_cosmetic.hud.empty.short": "No components yet.",

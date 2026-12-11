@@ -56,6 +56,8 @@ public final class HudLayout {
 	private static boolean loaded;
 	/** Every component hidden at once (from the quick menu), until shown again. */
 	private static boolean allHidden;
+	/** Whether what is moved in the editor snaps into place (off: it goes exactly where it is dragged). */
+	private static boolean snapping = true;
 
 	private HudLayout() {
 	}
@@ -83,6 +85,17 @@ public final class HudLayout {
 		}
 		save();
 		return component;
+	}
+
+	public static boolean snapping() {
+		components();
+		return snapping;
+	}
+
+	public static void setSnapping(boolean on) {
+		components();
+		snapping = on;
+		save();
 	}
 
 	public static boolean allHidden() {
@@ -736,6 +749,7 @@ public final class HudLayout {
 		COMPONENTS.stream().filter(component -> component.pinned).forEach(component -> pinned.add(component.toJson()));
 		root.add("pinned", pinned);
 		root.addProperty("hidden", allHidden);
+		root.addProperty("snapping", snapping);
 		try {
 			Path temp = file().resolveSibling("orbit_hud.json.tmp");
 			Files.writeString(temp, new GsonBuilder().setPrettyPrinting().create().toJson(root), StandardCharsets.UTF_8);
@@ -778,6 +792,7 @@ public final class HudLayout {
 				JsonElement parsed = JsonParser.parseString(Files.readString(file(), StandardCharsets.UTF_8));
 				if (parsed instanceof JsonObject root) {
 					allHidden = root.has("hidden") && root.get("hidden").getAsBoolean();
+					snapping = !root.has("snapping") || root.get("snapping").getAsBoolean();
 					if (root.get("profiles") instanceof JsonArray profiles) {
 						for (JsonElement element : profiles) {
 							if (element instanceof JsonObject json && PROFILES.size() < MAX_PROFILES) {

@@ -342,7 +342,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		angleBox = null;
 		int ty = toolbarY();
 		int bw = 104;
-		int x = width / 2 - (bw * 2 + 80 + 8 + 22) / 2;
+		int x = width / 2 - (bw * 2 + 80 + 8 + 22 + 22) / 2;
 		toolbar.clear();
 		toolbar.add(addRenderableWidget(new FlatButton(x, ty, bw, 18, Component.translatable("orbit_cosmetic.hud.add"), "plus", FlatButton.Style.PRIMARY,
 			b -> setMode(mode == Mode.ADD ? Mode.EDIT : Mode.ADD))));
@@ -353,7 +353,14 @@ public final class HudEditorScreen extends OrbitScreen {
 		toolbar.add(profiles);
 		toolbar.add(addRenderableWidget(FlatButton.icon(x + bw * 2 + 8, ty, 18, "grid", Component.translatable("orbit_cosmetic.hud.layers"), FlatButton.Style.SECONDARY,
 			b -> setMode(mode == Mode.LAYERS ? Mode.EDIT : Mode.LAYERS))));
-		toolbar.add(addRenderableWidget(new FlatButton(x + bw * 2 + 30, ty, 80, 18, CommonComponents.GUI_DONE, null, FlatButton.Style.SECONDARY, b -> onClose())));
+		// Snapping (to the screen, other components, the hotbar and the game's HUD parts) on or off: lit while on.
+		Component snapping = Component.translatable(HudLayout.snapping() ? "orbit_cosmetic.hud.snapping.on" : "orbit_cosmetic.hud.snapping.off");
+		toolbar.add(addRenderableWidget(FlatButton.icon(x + bw * 2 + 30, ty, 18, "magnet", snapping, HudLayout.snapping() ? FlatButton.Style.PRIMARY : FlatButton.Style.SECONDARY,
+			b -> {
+				HudLayout.setSnapping(!HudLayout.snapping());
+				rebuildWidgets();
+			})));
+		toolbar.add(addRenderableWidget(new FlatButton(x + bw * 2 + 52, ty, 80, 18, CommonComponents.GUI_DONE, null, FlatButton.Style.SECONDARY, b -> onClose())));
 		selection.removeIf(item -> !items().contains(item));
 		switch (mode) {
 			case ADD -> initAdd();
@@ -1318,7 +1325,8 @@ public final class HudEditorScreen extends OrbitScreen {
 		// One thing moved (a component, or a group by its root): it docks beside the hotbar, either side of the off hand
 		// slot, and follows it there.
 		List<HudComponent> movers = movers();
-		HudComponent dockable = movers.size() == 1 && !Lists.first(movers).isAttached() && Lists.first(movers).type != HudComponent.Type.CHAT ? Lists.first(movers) : null;
+		// Snapping off: it goes exactly where it is dragged.
+		HudComponent dockable = HudLayout.snapping() && movers.size() == 1 && !Lists.first(movers).isAttached() && Lists.first(movers).type != HudComponent.Type.CHAT ? Lists.first(movers) : null;
 		if (dockable != null && startPositions.containsKey(dockable)) {
 			int[] start = startPositions.get(dockable);
 			int rootX = start[0] + x - b[0];
@@ -1349,7 +1357,7 @@ public final class HudEditorScreen extends OrbitScreen {
 				y += moved[1] - rootY;
 			}
 		}
-		if (pendingDock == HudComponent.DOCK_NONE && pendingGame == null) {
+		if (pendingDock == HudComponent.DOCK_NONE && pendingGame == null && HudLayout.snapping()) {
 			int[] snappedX = snap(x, b[2], width, true);
 			int[] snappedY = snap(y, b[3], height, false);
 			x = snappedX[0];
@@ -1405,16 +1413,21 @@ public final class HudEditorScreen extends OrbitScreen {
 				best = distance;
 				pendingGame = id;
 				pendingGameSide = side[0];
-				// Along the side: its start, middle or end when near.
+				// Along the side: its start, middle or end when near, the nearest (on a part about its size they are all
+				// near; the middle first when as near).
 				int along = sideways ? y : x;
 				int start = sideways ? e[1] : e[0];
 				int length = sideways ? e[3] : e[2];
 				int size = sideways ? h : w;
-				for (int edge : new int[] {start, start + (length - size) / 2, start + length - size}) {
-					if (Math.abs(along - edge) <= SNAP) {
-						along = edge;
+				int nearest = along;
+				int nearestDistance = SNAP + 1;
+				for (int edge : new int[] {start + (length - size) / 2, start, start + length - size}) {
+					if (Math.abs(along - edge) < nearestDistance) {
+						nearest = edge;
+						nearestDistance = Math.abs(along - edge);
 					}
 				}
+				along = nearest;
 				result = sideways ? new int[] {side[1], along} : new int[] {along, side[1]};
 			}
 		}

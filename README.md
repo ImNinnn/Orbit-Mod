@@ -157,6 +157,8 @@ the scoreboard it moves as the scoreboard grows or goes, under the boss bars it 
 chat it rises with the messages showing. By the crosshair, it goes where the crosshair goes: with
 Crosshair Snapping moving the crosshair onto what you look at, and held still with it where
 Unanchored GUI holds the crosshair still (*Lock Crosshair*, or while Crosshair Snapping pins it).
+The magnet button by **Done** turns all snapping off (and on again): with it off, everything goes exactly where you
+drag it.
 
 * **FPS**.
 * **Coordinates** (X, Y, Z) and **Rotation** (yaw, pitch and the direction you face): stacked, or on one line.
