@@ -7,7 +7,7 @@ def harness = file('../../src/testmod').isDirectory()
 
 // Fabric-only shared classes: the entrypoint, the self-updater and the Mod Menu button.
 sourceSets.main.java.exclude('dev/orbit/cosmetic/client/platform/OrbitFabric.java', 'dev/orbit/cosmetic/client/update/**',
-	'dev/orbit/cosmetic/client/gui/OrbitModMenu.java')
+	'dev/orbit/cosmetic/client/gui/OrbitModMenu.java', 'dev/orbit/settings/impl/SettingsModMenu.java')
 sourceSets.main.resources.exclude('fabric.mod.json', 'orbit-release.pub')
 
 // Built and run on the Java that Minecraft version uses (Forge 1.20.1 is not made for newer ones).

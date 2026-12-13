@@ -38,6 +38,11 @@ public final class ModSettings {
 		this.translations = id + ".settings";
 	}
 
+	/** Settings outside the list of mods (the library's own page). */
+	public static ModSettings create(String id) {
+		return new ModSettings(id);
+	}
+
 	/** The name in the header and the list of mods (by default {@code <mod>.settings.title}, else the mod id). */
 	public ModSettings name(Component name) {
 		this.name = name;
@@ -70,6 +75,11 @@ public final class ModSettings {
 	public ModSettings onSave(Runnable onSave) {
 		this.onSave = onSave;
 		return this;
+	}
+
+	/** Saves into a JSON file the library keeps (for mods without a config of their own; see {@link ConfigFile}). */
+	public ModSettings saves(ConfigFile<?> file) {
+		return onSave(file::save);
 	}
 
 	/** A link button in the header (an icon of the library's set, and what it says when pointed at). */

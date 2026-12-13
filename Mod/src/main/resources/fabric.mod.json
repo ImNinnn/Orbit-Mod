@@ -14,7 +14,8 @@
 			"dev.orbit.cosmetic.client.platform.OrbitFabric"
 		],
 		"modmenu": [
-			"dev.orbit.cosmetic.client.gui.OrbitModMenu"
+			"dev.orbit.cosmetic.client.gui.OrbitModMenu",
+			"dev.orbit.settings.impl.SettingsModMenu"
 		]
 	},
 	"custom": {

@@ -158,6 +158,8 @@ public final class OrbitClient {
 				return config.gridStyle;
 			}
 		});
+		// Orbit's own settings, first in the library's list of mods and behind its Configure button.
+		dev.orbit.cosmetic.client.gui.OrbitSettingsPages.mod();
 		dev.orbit.settings.ui.FlatButton.drawnIcon(dev.orbit.settings.ui.FlatButton.OWN_FACE, (graphics, x, y, color) -> {
 			net.minecraft.client.User user = Minecraft.getInstance().getUser();
 			dev.orbit.cosmetic.client.gfx.Faces.face(graphics, social().skin(user.getProfileId(), user.getName()), x, y, 9);

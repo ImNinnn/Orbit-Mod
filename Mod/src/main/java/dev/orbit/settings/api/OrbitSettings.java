@@ -1,6 +1,9 @@
 package dev.orbit.settings.api;
 
+import dev.orbit.settings.impl.LibraryPreferences;
+import dev.orbit.settings.impl.ModListButtons;
 import dev.orbit.settings.impl.UiCompat;
+import dev.orbit.settings.impl.UiPreferences;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
 
@@ -37,17 +40,29 @@ public final class OrbitSettings {
 
 	/** A mod's settings, made the first time it is asked for: describe them on what this returns. */
 	public static synchronized ModSettings mod(String modId) {
-		return MODS.computeIfAbsent(modId, ModSettings::new);
+		return MODS.computeIfAbsent(modId, id -> {
+			// The Config button in the loader's mod list (Forge, NeoForge; Mod Menu asks by itself).
+			ModListButtons.offer(id);
+			return new ModSettings(id);
+		});
 	}
 
 	/** Every mod with settings here, in the order they came (Orbit's first when it is installed). */
 	public static synchronized List<ModSettings> mods() {
 		discover();
-		return new ArrayList<>(MODS.values());
+		List<ModSettings> mods = new ArrayList<>(MODS.values());
+		// Without Orbit, the player's menu preferences have a page of their own, last.
+		if (UiPreferences.get() instanceof LibraryPreferences library) {
+			mods.add(library.page());
+		}
+		return mods;
 	}
 
 	public static synchronized @Nullable ModSettings get(String modId) {
 		discover();
+		if (modId.equals(UiPreferences.MOD_ID) && UiPreferences.get() instanceof LibraryPreferences library) {
+			return library.page();
+		}
 		return MODS.get(modId);
 	}
 
