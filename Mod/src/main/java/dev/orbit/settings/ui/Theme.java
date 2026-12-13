@@ -48,6 +48,31 @@ public final class Theme {
 	private Theme() {
 	}
 
+	// ---------------------------------------------------------------- the style being drawn
+
+	/** The style of the screen being drawn (Orbit's outside the library's screens). */
+	private static dev.orbit.settings.api.Style current = dev.orbit.settings.api.Style.ORBIT;
+
+	public static dev.orbit.settings.api.Style style() {
+		return current;
+	}
+
+	/** Draws what follows in a style; returns the one before, to give back here afterwards. */
+	public static dev.orbit.settings.api.Style use(dev.orbit.settings.api.Style style) {
+		dev.orbit.settings.api.Style was = current;
+		current = style;
+		return was;
+	}
+
+	/** The accent of the screen being drawn (Orbit red in Orbit's). */
+	public static int accent() {
+		return current.accent();
+	}
+
+	public static int accentDark() {
+		return current.accentDark();
+	}
+
 	public static Identifier icon(String name) {
 		return Identifier.fromNamespaceAndPath(UiPreferences.MOD_ID, "icon/" + name);
 	}
@@ -59,13 +84,28 @@ public final class Theme {
 
 	/** The background, as see-through as {@code alpha} (0 to 1) makes it: fading in. */
 	public static void background(OrbitGraphics graphics, int width, int height, float alpha) {
-		graphics.fill(0, 0, width, height, faded(BACKGROUND, alpha));
-		grid(graphics, 0, 0, width, height, UiPreferences.get().gridStyle(), alpha);
+		background(graphics, width, height, alpha, dev.orbit.settings.api.Background.orbit());
+	}
+
+	/**
+	 * A screen's solid background and its grid (a vanilla background is the screen's to draw). The player's still or
+	 * moving grid wins over the one asked for; a background without a grid stays without.
+	 */
+	public static void background(OrbitGraphics graphics, int width, int height, float alpha, dev.orbit.settings.api.Background background) {
+		graphics.fill(0, 0, width, height, faded(background.color(), alpha));
+		dev.orbit.settings.api.Background.Grid asked = background.gridAsked();
+		if (asked == dev.orbit.settings.api.Background.Grid.NONE) {
+			return;
+		}
+		GridStyle player = UiPreferences.get().gridStyle();
+		GridStyle style = player != null ? player : asked == dev.orbit.settings.api.Background.Grid.MOVING ? GridStyle.MOVING : GridStyle.STILL;
+		grid(graphics, 0, 0, width, height, style, alpha);
 	}
 
 	/** The grid in an area: in place, or (the moving style) drifting in two layers. */
 	public static void grid(OrbitGraphics graphics, int x0, int y0, int x1, int y1) {
-		grid(graphics, x0, y0, x1, y1, UiPreferences.get().gridStyle());
+		GridStyle player = UiPreferences.get().gridStyle();
+		grid(graphics, x0, y0, x1, y1, player != null ? player : GridStyle.STILL);
 	}
 
 	/** The grid in a style of one's choice. */
@@ -162,15 +202,15 @@ public final class Theme {
 		panel(graphics, x, y, width, height, PANEL);
 	}
 
-	/** The settings' on/off switch, 20 by 10: Orbit red when on. */
+	/** The settings' on/off switch, 20 by 10: in the accent when on. */
 	public static void toggleSwitch(OrbitGraphics graphics, int x, int y, boolean on) {
-		graphics.fill(x, y, x + 20, y + 10, on ? RED_DARK : PANEL_2);
-		graphics.outline(x, y, 20, 10, on ? RED : BORDER_LIGHT);
+		graphics.fill(x, y, x + 20, y + 10, on ? accentDark() : PANEL_2);
+		graphics.outline(x, y, 20, 10, on ? accent() : BORDER_LIGHT);
 		graphics.fill(on ? x + 11 : x + 1, y + 1, on ? x + 19 : x + 9, y + 9, on ? TEXT : FAINT);
 	}
 
 	/**
-	 * A progress bar (downloads): {@code fraction} from 0 to 1 filled in Orbit red; below 0 (waiting for its turn) a
+	 * A progress bar (downloads): {@code fraction} from 0 to 1 filled in the accent; below 0 (waiting for its turn) a
 	 * stripe going back and forth.
 	 */
 	public static void progressBar(OrbitGraphics graphics, int x, int y, int width, int height, float fraction) {
@@ -180,16 +220,16 @@ public final class Theme {
 			int stripe = Math.max(6, width / 5);
 			long phase = System.currentTimeMillis() / 12 % (2L * (width - 2 - stripe));
 			int at = (int) (phase < width - 2 - stripe ? phase : 2L * (width - 2 - stripe) - phase);
-			graphics.fill(x + 1 + at, y + 1, x + 1 + at + stripe, y + height - 1, RED_DARK);
+			graphics.fill(x + 1 + at, y + 1, x + 1 + at + stripe, y + height - 1, accentDark());
 			return;
 		}
-		graphics.fill(x + 1, y + 1, x + 1 + Math.round((width - 2) * Math.min(1f, fraction)), y + height - 1, RED);
+		graphics.fill(x + 1, y + 1, x + 1 + Math.round((width - 2) * Math.min(1f, fraction)), y + height - 1, accent());
 	}
 
 	/** A 10x10 checkbox. */
 	public static void checkbox(OrbitGraphics graphics, int x, int y, boolean checked, boolean hot) {
 		graphics.fill(x, y, x + 10, y + 10, hot ? TEXT : BORDER_LIGHT);
-		graphics.fill(x + 1, y + 1, x + 9, y + 9, checked ? RED_DARK : PANEL_2);
+		graphics.fill(x + 1, y + 1, x + 9, y + 9, checked ? accentDark() : PANEL_2);
 		if (checked) {
 			icon(graphics, "check_small", x, y, TEXT);
 		}
@@ -309,6 +349,11 @@ public final class Theme {
 	}
 
 	/** Mixes two ARGB colors. */
+	/** Whether a colour is light (text in it gets a shadow; text on it is dark). */
+	public static boolean isLight(int color) {
+		return ((color >> 16 & 0xFF) * 299 + (color >> 8 & 0xFF) * 587 + (color & 0xFF) * 114) / 1000 > 128;
+	}
+
 	public static int mix(int a, int b, float t) {
 		int alpha = Math.round(((a >>> 24) & 0xFF) * (1 - t) + ((b >>> 24) & 0xFF) * t);
 		int red = Math.round(((a >> 16) & 0xFF) * (1 - t) + ((b >> 16) & 0xFF) * t);

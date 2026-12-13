@@ -53,6 +53,21 @@ public abstract class OrbitBaseScreen extends Screen {
 	*///?} else {
 	public final void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 	//?}
+		// The widgets and Theme draw in this screen's style (another mod's accent and background).
+		dev.orbit.settings.api.Style was = Theme.use(style());
+		try {
+			drawScreen(graphics, mouseX, mouseY, partialTick);
+		} finally {
+			Theme.use(was);
+		}
+	}
+
+	/** The look this screen is drawn in: Orbit's, unless a mod's screen says otherwise. */
+	protected dev.orbit.settings.api.Style style() {
+		return dev.orbit.settings.api.Style.ORBIT;
+	}
+
+	private void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		stepScrolls();
 		//? if <1.21.6 {
 		/*// Before 1.21.6 the game asks a screen for its background from within its own drawing, before the widgets (and
@@ -211,7 +226,7 @@ public abstract class OrbitBaseScreen extends Screen {
 		int y = unfolded();
 		float fade = 1 - progress();
 		graphics.layer();
-		graphics.fill(span[0], y - 1, span[0] + span[1], y, Theme.faded(Theme.RED, Math.min(1, fade * 2.5f)));
+		graphics.fill(span[0], y - 1, span[0] + span[1], y, Theme.faded(Theme.accent(), Math.min(1, fade * 2.5f)));
 	}
 
 	/**
@@ -303,7 +318,12 @@ public abstract class OrbitBaseScreen extends Screen {
 		}
 		*///?}
 		stepScrolls();
-		background(OrbitGraphics.of(graphics), mouseX, mouseY, partialTick);
+		dev.orbit.settings.api.Style was = Theme.use(style());
+		try {
+			background(OrbitGraphics.of(graphics), mouseX, mouseY, partialTick);
+		} finally {
+			Theme.use(was);
+		}
 	}
 	//?}
 	// (Before 1.20.2 a screen draws its background itself, as this one does in extractRenderState.)

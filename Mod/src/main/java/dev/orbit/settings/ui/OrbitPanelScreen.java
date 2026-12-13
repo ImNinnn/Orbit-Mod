@@ -38,10 +38,14 @@ public abstract class OrbitPanelScreen extends OrbitBaseScreen {
 		return false;
 	}
 
-	/** The screen's background: Orbit's grid, or Minecraft's own behind small windows. */
+	/**
+	 * The screen's background: its style's (Orbit's grid unless a mod chose another), or Minecraft's own behind small
+	 * windows and when the player turned the grid background off.
+	 */
 	@Override
 	protected void drawBackground(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		if (isSmallWindow() || !UiPreferences.get().gridBackground()) {
+		dev.orbit.settings.api.Background background = style().background();
+		if (isSmallWindow() || !UiPreferences.get().gridBackground() || background.isVanilla()) {
 			drawMinecraftBackground(graphics, mouseX, mouseY, partialTick);
 		} else {
 			float shown = backgroundShown();
@@ -49,7 +53,7 @@ public abstract class OrbitPanelScreen extends OrbitBaseScreen {
 				// Opening: the grid fades in over what was behind (the game, or the menu's panorama).
 				drawMinecraftBackground(graphics, mouseX, mouseY, partialTick);
 			}
-			Theme.background(graphics, width, height, shown);
+			Theme.background(graphics, width, height, shown, background);
 		}
 		contentBegins(graphics);
 	}

@@ -26,8 +26,9 @@ public interface UiPreferences {
 		return true;
 	}
 
-	default GridStyle gridStyle() {
-		return GridStyle.STILL;
+	/** The grid still or moving wherever a screen has one, or null to leave it to each mod. */
+	default @org.jspecify.annotations.Nullable GridStyle gridStyle() {
+		return null;
 	}
 
 	static UiPreferences get() {

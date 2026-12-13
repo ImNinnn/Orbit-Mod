@@ -20,7 +20,7 @@ import java.util.function.Consumer;
  */
 public class FlatButton extends OrbitWidget {
 	public enum Style {
-		/** Orbit red: the main action of a screen. */
+		/** In the accent (Orbit red in Orbit's screens): the main action of a screen. */
 		PRIMARY(0xFFC21E1E, 0xFFE02626, Theme.TEXT),
 		/** A raised panel. */
 		SECONDARY(0xFF34343C, 0xFF42424B, Theme.TEXT),
@@ -128,9 +128,12 @@ public class FlatButton extends OrbitWidget {
 		// Raised buttons sink their content by one pixel above the bottom shadow, like vanilla's.
 		int sink = raised ? 1 : 0;
 		if (raised) {
-			int fill = !active ? Theme.PANEL_2 : hot ? style.hover : style.fill;
-			// With Minecraft's texture, the main action is tinted red and dangerous ones pink.
-			int tint = style == Style.PRIMARY ? 0xFFFF6A6A : style == Style.DANGER ? 0xFFFFA0A0 : -1;
+			dev.orbit.settings.api.Style look = Theme.style();
+			// The main action in another mod's accent (Orbit's own reds were picked by hand).
+			boolean accented = style == Style.PRIMARY && look != dev.orbit.settings.api.Style.ORBIT;
+			int fill = !active ? Theme.PANEL_2 : accented ? hot ? look.buttonHover() : look.buttonFill() : hot ? style.hover : style.fill;
+			// With Minecraft's texture, the main action is tinted in the accent and dangerous ones pink.
+			int tint = style == Style.PRIMARY ? accented ? Theme.mix(look.accent(), 0xFFFFFFFF, 0.3F) : 0xFFFF6A6A : style == Style.DANGER ? 0xFFFFA0A0 : -1;
 			boolean vanilla = Theme.buttonFace(graphics, getX(), getY(), getWidth(), getHeight(), active, (isHovered() || isFocused()), fill, tint);
 			if (active && !vanilla) {
 				graphics.fill(getX() + 1, getY() + 1, getRight() - 1, getY() + 2, Theme.shade(fill, 1.35F));
@@ -142,9 +145,9 @@ public class FlatButton extends OrbitWidget {
 			Theme.bevel(graphics, getX(), getY(), getWidth(), getHeight(), 1);
 		}
 		if (selected && !raised) {
-			graphics.fill(getX(), getY(), getX() + 2, getBottom(), Theme.RED);
+			graphics.fill(getX(), getY(), getX() + 2, getBottom(), Theme.accent());
 		}
-		int textColor = !active ? Theme.FAINT : hot && !raised ? Theme.TEXT : style.text;
+		int textColor = !active ? Theme.FAINT : hot && !raised ? Theme.TEXT : style == Style.PRIMARY ? Theme.style().textOnAccent() : style.text;
 		Font font = Minecraft.getInstance().font;
 		Component label = getMessage();
 		boolean iconOnly = icon != null && getWidth() <= getHeight() + 2;
@@ -160,7 +163,8 @@ public class FlatButton extends OrbitWidget {
 			drawIcon(graphics, x, getY() + (getHeight() - 9) / 2 - sink, iconColor != -1 && active ? iconColor : textColor);
 			x += 12;
 		}
-		graphics.text(font, Theme.clip(font, label, getRight() - x - 4), x, y, textColor, raised && active);
+		// Dark text (on a light accent) without the shadow, which would only smudge it.
+		graphics.text(font, Theme.clip(font, label, getRight() - x - 4), x, y, textColor, raised && active && Theme.isLight(textColor));
 	}
 
 	/** Does what the button does, as if clicked. */

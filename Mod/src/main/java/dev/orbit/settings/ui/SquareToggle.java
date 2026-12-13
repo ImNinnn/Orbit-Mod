@@ -70,7 +70,7 @@ public final class SquareToggle extends OrbitWidget {
 		int x = getX();
 		int y = getY();
 		graphics.fill(x, y, getRight(), getBottom(), danger ? hot ? 0xFF73292F : 0xFF5A2328 : hot ? Theme.PANEL_HOVER : Theme.PANEL_2);
-		graphics.outline(x, y, SIZE, SIZE, lit ? Theme.RED : hot ? Theme.BORDER_LIGHT : Theme.BORDER);
+		graphics.outline(x, y, SIZE, SIZE, lit ? Theme.accent() : hot ? Theme.BORDER_LIGHT : Theme.BORDER);
 		if (color != null) {
 			graphics.fill(x + 4, y + 4, x + SIZE - 4, y + SIZE - 4, 0xFF000000 | color.getAsInt());
 			if (icon != null) {
@@ -83,7 +83,7 @@ public final class SquareToggle extends OrbitWidget {
 			Theme.icon(graphics, icon, x + (SIZE - 9) / 2, y + (SIZE - 9) / 2, danger ? 0xFFFFB0B0 : lit ? Theme.TEXT : Theme.FAINT);
 		}
 		if (lit && color == null) {
-			graphics.fill(x + 2, getBottom() - 2, getRight() - 2, getBottom() - 1, Theme.RED);
+			graphics.fill(x + 2, getBottom() - 2, getRight() - 2, getBottom() - 1, Theme.accent());
 		}
 	}
 
