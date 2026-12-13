@@ -1,0 +1,7 @@
+{
+	"orbit_settings_api.color.swatch": "Colour %s",
+	"orbit_settings_api.color.hex": "Colour code",
+	"orbit_settings_api.color.hex.tooltip": "Any colour as a hex code, such as #3A9D4A",
+	"orbit_settings_api.key.listening": "Press a key",
+	"orbit_settings_api.key.none": "Not bound"
+}

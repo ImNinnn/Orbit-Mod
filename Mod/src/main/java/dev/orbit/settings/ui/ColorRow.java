@@ -38,7 +38,7 @@ public final class ColorRow {
 		for (int i = 0; i < colors.length; i++) {
 			int chosen = colors[i];
 			// Named by its colour (the row is used for many things: pages, chats, HUD text and accents).
-			Component name = Component.translatable("orbit_cosmetic.color.swatch", format(chosen));
+			Component name = Component.translatable("orbit_settings_api.color.swatch", format(chosen));
 			Hotspot swatch = new Hotspot(name, h -> {
 				this.color = chosen;
 				hexField().setValue(format(chosen));
@@ -49,12 +49,12 @@ public final class ColorRow {
 			swatches.add(swatch);
 			add.accept(swatch);
 		}
-		hex = new EditBox(font, x + colors.length * 17 + 8, y + 3, 48, 10, Component.translatable("orbit_cosmetic.color.hex"));
+		hex = new EditBox(font, x + colors.length * 17 + 8, y + 3, 48, 10, Component.translatable("orbit_settings_api.color.hex"));
 		hex.setBordered(false);
 		hex.setMaxLength(7);
 		hex.setTextColor(Theme.TEXT);
 		hex.setValue(format(this.color));
-		hex.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.color.hex.tooltip")));
+		hex.setTooltip(Tooltip.create(Component.translatable("orbit_settings_api.color.hex.tooltip")));
 		hex.setResponder(text -> {
 			Integer parsed = parse(text);
 			if (parsed != null) {
