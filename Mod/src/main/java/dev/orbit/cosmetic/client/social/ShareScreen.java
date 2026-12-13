@@ -1,17 +1,17 @@
 package dev.orbit.cosmetic.client.social;
 
 import dev.orbit.cosmetic.common.util.Lists;
-import dev.orbit.cosmetic.client.input.OrbitKey;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitKey;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.orbit.cosmetic.client.Notifications;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
-import dev.orbit.cosmetic.client.gui.ui.Hotspot;
+import dev.orbit.settings.ui.FlatButton;
+import dev.orbit.settings.ui.Hotspot;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.library.EmoteLibrary;
 import dev.orbit.cosmetic.client.library.LocalCosmetic;
 import dev.orbit.cosmetic.client.screenshot.ScreenshotLibrary;
@@ -221,7 +221,7 @@ public final class ShareScreen extends OrbitScreen {
 			int y = row.getY();
 			boolean on = chosen.contains(friend.uuid());
 			graphics.fill(x, y, x + 280, y + 22, on ? Theme.PANEL_HOVER : row.isHovered() ? Theme.PANEL_2 : Theme.PANEL);
-			graphics.face(social.skin(friend.uuid(), friend.name()), x + 4, y + 3, 16);
+			dev.orbit.cosmetic.client.gfx.Faces.face(graphics, social.skin(friend.uuid(), friend.name()), x + 4, y + 3, 16);
 			graphics.text(font, friend.name(), x + 26, y + 7, Theme.TEXT, false);
 			graphics.outline(x + 262, y + 6, 10, 10, on ? Theme.TEXT : Theme.BORDER_LIGHT);
 			if (on) {

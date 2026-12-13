@@ -1,4 +1,4 @@
-package dev.orbit.cosmetic.client.gui.ui;
+package dev.orbit.settings.ui;
 
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.CommonComponents;

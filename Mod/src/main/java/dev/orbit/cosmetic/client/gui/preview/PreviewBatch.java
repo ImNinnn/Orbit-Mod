@@ -1,7 +1,7 @@
 package dev.orbit.cosmetic.client.gui.preview;
 
 import dev.orbit.cosmetic.client.gfx.PlayerState;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 //? if >=1.21.6 {
 import dev.orbit.cosmetic.client.mixin.GuiGraphicsExtractorAccessor;

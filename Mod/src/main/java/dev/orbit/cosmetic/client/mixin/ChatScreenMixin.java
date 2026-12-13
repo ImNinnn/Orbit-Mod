@@ -1,7 +1,7 @@
 package dev.orbit.cosmetic.client.mixin;
 
 import dev.orbit.cosmetic.client.chat.EmojiInput;
-import dev.orbit.cosmetic.client.input.OrbitKey;
+import dev.orbit.settings.input.OrbitKey;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.ChatScreen;
 //? if >=1.21.9

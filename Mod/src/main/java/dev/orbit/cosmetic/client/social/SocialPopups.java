@@ -3,12 +3,12 @@ package dev.orbit.cosmetic.client.social;
 import dev.orbit.cosmetic.common.util.Lists;
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import com.google.gson.JsonObject;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.video.PrivateOverlay;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -435,7 +435,7 @@ public final class SocialPopups {
 		if (Social.isOrbit(player)) {
 			graphics.image(ORBIT_ICON, x, y, x + size, y + size, 0, 1, 0, 1);
 		} else {
-			graphics.face(OrbitClient.get().social().skin(player, name), x, y, size);
+			dev.orbit.cosmetic.client.gfx.Faces.face(graphics, OrbitClient.get().social().skin(player, name), x, y, size);
 		}
 	}
 
@@ -452,7 +452,7 @@ public final class SocialPopups {
 			return;
 		}
 		if (others.size() == 1) {
-			graphics.face(social.skin(Lists.first(others).uuid(), Lists.first(others).name()), x, y, size);
+			dev.orbit.cosmetic.client.gfx.Faces.face(graphics, social.skin(Lists.first(others).uuid(), Lists.first(others).name()), x, y, size);
 			return;
 		}
 		int half = size / 2;
@@ -460,7 +460,7 @@ public final class SocialPopups {
 			: new int[][] {{0, 0}, {half, 0}, {0, half}, {half, half}};
 		for (int i = 0; i < spots.length; i++) {
 			Social.Person person = others.get(i);
-			graphics.face(social.skin(person.uuid(), person.name()), x + spots[i][0], y + spots[i][1], half);
+			dev.orbit.cosmetic.client.gfx.Faces.face(graphics, social.skin(person.uuid(), person.name()), x + spots[i][0], y + spots[i][1], half);
 		}
 	}
 }

@@ -1,9 +1,9 @@
-package dev.orbit.cosmetic.client.gui.ui;
+package dev.orbit.settings.ui;
 
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.input.OrbitChar;
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.input.OrbitKey;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitChar;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.input.OrbitKey;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 //? if >=1.21.9 {
 import net.minecraft.client.input.CharacterEvent;
@@ -12,7 +12,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 //?}
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import dev.orbit.cosmetic.client.OrbitClient;
+import dev.orbit.settings.impl.UiCompat;
+import dev.orbit.settings.impl.UiPreferences;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -122,7 +123,7 @@ public abstract class OrbitBaseScreen extends Screen {
 		Class<?> before = now - lastDrawnAt < 250_000_000L ? lastDrawn : null;
 		boolean back = goingBack;
 		goingBack = false;
-		if (!animatesOpening() || !OrbitClient.get().config().menuAnimations || before == getClass()) {
+		if (!animatesOpening() || !UiPreferences.get().menuAnimations() || before == getClass()) {
 			// (The same screen made again, to show a change: nothing moves.)
 			opening = Opening.NONE;
 			return;
@@ -218,7 +219,7 @@ public abstract class OrbitBaseScreen extends Screen {
 	 * the screen opens or switches.
 	 */
 	static float waveAt(int x, int y) {
-		if (!(dev.orbit.cosmetic.client.compat.Compat.screen() instanceof OrbitBaseScreen screen) || screen.opening == Opening.NONE) {
+		if (!(UiCompat.screen() instanceof OrbitBaseScreen screen) || screen.opening == Opening.NONE) {
 			return 1;
 		}
 		float elapsed = screen.seconds();

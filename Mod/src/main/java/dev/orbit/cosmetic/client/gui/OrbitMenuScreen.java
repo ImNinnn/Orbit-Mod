@@ -1,9 +1,9 @@
 package dev.orbit.cosmetic.client.gui;
 
 import dev.orbit.cosmetic.common.util.Clamp;
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.input.OrbitKey;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.input.OrbitKey;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.CosmeticStatus;
 import dev.orbit.cosmetic.client.Notifications;
 import dev.orbit.cosmetic.client.OrbitClient;
@@ -12,10 +12,10 @@ import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.preview.PreviewBatch;
 import dev.orbit.cosmetic.client.gui.preview.PreviewModel;
 import dev.orbit.cosmetic.client.render.PickBuffer;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
-import dev.orbit.cosmetic.client.gui.ui.Hotspot;
+import dev.orbit.settings.ui.FlatButton;
+import dev.orbit.settings.ui.Hotspot;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.library.CosmeticLibrary;
 import dev.orbit.cosmetic.client.library.EmoteLibrary;
 import dev.orbit.cosmetic.client.social.ShareScreen;
@@ -254,9 +254,9 @@ public final class OrbitMenuScreen extends OrbitScreen {
 	private double scroll;
 
 	/** The grid glides as it scrolls (its tiles' click spots follow). */
-	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v, this::placeTileSpots);
+	private final dev.orbit.settings.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v, this::placeTileSpots);
 	/** The tiles fade in one after another, as the screen opens and each time another section shows. */
-	private final dev.orbit.cosmetic.client.gui.ui.Reveal reveal = new dev.orbit.cosmetic.client.gui.ui.Reveal();
+	private final dev.orbit.settings.ui.Reveal reveal = new dev.orbit.settings.ui.Reveal();
 	private final Map<String, PreviewModel> previews = new HashMap<>();
 	/** Alternate textures picked for catalog items: shown, and given to the cosmetic when it is claimed. */
 	private static final Map<String, Integer> catalogStyles = new HashMap<>();
@@ -1906,7 +1906,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			graphics.text(font, Component.translatable("orbit_cosmetic.menu.group.wardrobe").withStyle(ChatFormatting.BOLD), panelX + 8, groupY, Theme.FAINT, false);
 		}
 		graphics.fill(panelX + 1, panelY + panelH - 24, panelX + sideW - 1, panelY + panelH - 23, Theme.BORDER);
-		graphics.face(orbit().menuSkin(), panelX + 7, panelY + panelH - 17, 10);
+		dev.orbit.cosmetic.client.gfx.Faces.face(graphics, orbit().menuSkin(), panelX + 7, panelY + panelH - 17, 10);
 		graphics.text(font, Theme.clip(font, Component.literal(minecraft.getUser().getName()), sideW - 44), panelX + 20, panelY + panelH - 15, Theme.TEXT, false);
 		// Middle header: section title and the search box frame.
 		int boxX = searchBox.getX() - 12;
@@ -1936,11 +1936,11 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			}
 			float alpha = reveal.next();
 			shown.put(p, alpha);
-			float was = dev.orbit.cosmetic.client.gfx.OrbitGraphics.fade(alpha);
+			float was = dev.orbit.settings.gfx.OrbitGraphics.fade(alpha);
 			try {
 				drawTile(graphics, p, x, y, hovered, alpha >= 0.5f ? entries : null, partialTick);
 			} finally {
-				dev.orbit.cosmetic.client.gfx.OrbitGraphics.endFade(was);
+				dev.orbit.settings.gfx.OrbitGraphics.endFade(was);
 			}
 		}
 		PreviewBatch.grid(graphics, gridX, gridY, gridX + gridW, gridY + gridH, entries);
@@ -1950,7 +1950,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			if (p.item() == null || y + p.h() < gridY || y > gridY + gridH) {
 				continue;
 			}
-			float was = dev.orbit.cosmetic.client.gfx.OrbitGraphics.fade(shown.getOrDefault(p, 1f));
+			float was = dev.orbit.settings.gfx.OrbitGraphics.fade(shown.getOrDefault(p, 1f));
 			try {
 				drawTileOverlay(graphics, p, gridX + p.x(), y, mouseX, mouseY);
 				Hotspot spot = tileSpots.get(p.item().key());
@@ -1958,7 +1958,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 					spot.drawFocus(graphics);
 				}
 			} finally {
-				dev.orbit.cosmetic.client.gfx.OrbitGraphics.endFade(was);
+				dev.orbit.settings.gfx.OrbitGraphics.endFade(was);
 			}
 		}
 		graphics.disableScissor();

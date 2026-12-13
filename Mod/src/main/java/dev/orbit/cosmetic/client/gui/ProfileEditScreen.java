@@ -1,12 +1,12 @@
 package dev.orbit.cosmetic.client.gui;
 
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.config.ClientConfig;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
-import dev.orbit.cosmetic.client.gui.ui.FlatCycle;
-import dev.orbit.cosmetic.client.gui.ui.Hotspot;
+import dev.orbit.settings.ui.FlatButton;
+import dev.orbit.settings.ui.FlatCycle;
+import dev.orbit.settings.ui.Hotspot;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.common.library.OrbitState;
 import dev.orbit.cosmetic.client.social.Profile;
 import net.minecraft.ChatFormatting;
@@ -29,9 +29,9 @@ public final class ProfileEditScreen extends OrbitScreen {
 	private static final int WIDTH = 300;
 	private static final int HEIGHT = 228;
 	/** The colours a page can have. */
-	static final int[] COLORS = dev.orbit.cosmetic.client.gui.ui.ColorRow.COLORS;
+	static final int[] COLORS = dev.orbit.settings.ui.ColorRow.COLORS;
 
-	private dev.orbit.cosmetic.client.gui.ui.@Nullable ColorRow colors;
+	private dev.orbit.settings.ui.@Nullable ColorRow colors;
 	private int color;
 	private String outfit;
 	private @Nullable EditBox pronouns;
@@ -77,7 +77,7 @@ public final class ProfileEditScreen extends OrbitScreen {
 		String typedDescription = description == null ? orbit().account().description : description.getValue();
 
 		// The page's colour: a swatch, or any colour as a hex code.
-		colors = new dev.orbit.cosmetic.client.gui.ui.ColorRow(font, x + 70, y, color, chosen -> color = chosen, this::addRenderableWidget);
+		colors = new dev.orbit.settings.ui.ColorRow(font, x + 70, y, color, chosen -> color = chosen, this::addRenderableWidget);
 		y += 24;
 		pronouns = new EditBox(font, x + 74, y + 4, WIDTH - 16 - 78, 10, Component.translatable("orbit_cosmetic.profile.pronouns"));
 		pronouns.setBordered(false);

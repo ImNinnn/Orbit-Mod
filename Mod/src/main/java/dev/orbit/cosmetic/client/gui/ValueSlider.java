@@ -1,10 +1,10 @@
 package dev.orbit.cosmetic.client.gui;
 
 import dev.orbit.cosmetic.common.util.Clamp;
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.gui.ui.OrbitWidget;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.ui.OrbitWidget;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.ui.Theme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.narration.NarratedElementType;

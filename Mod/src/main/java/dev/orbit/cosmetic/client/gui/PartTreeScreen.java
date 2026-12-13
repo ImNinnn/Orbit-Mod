@@ -1,11 +1,11 @@
 package dev.orbit.cosmetic.client.gui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
-import dev.orbit.cosmetic.client.gui.ui.FlatCycle;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.ui.FlatButton;
+import dev.orbit.settings.ui.FlatCycle;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.common.model.Anchor;
 import dev.orbit.cosmetic.common.model.Bone;
@@ -173,7 +173,7 @@ public final class PartTreeScreen extends OrbitScreen {
 
 			@Override
 			public boolean mouseClicked(double mouseX, double mouseY, int button) {
-				return clicked(dev.orbit.cosmetic.client.input.OrbitClick.isDoubleClick());
+				return clicked(dev.orbit.settings.input.OrbitClick.isDoubleClick());
 			}
 			*///?}
 

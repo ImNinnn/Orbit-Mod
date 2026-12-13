@@ -1,7 +1,6 @@
-package dev.orbit.cosmetic.client.gui.ui;
+package dev.orbit.settings.ui;
 
-import dev.orbit.cosmetic.client.OrbitClient;
-import dev.orbit.cosmetic.common.util.Clamp;
+import dev.orbit.settings.impl.UiPreferences;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.DoubleConsumer;
@@ -39,14 +38,14 @@ public final class SmoothScroll {
 
 	/** Moves where the scroll is going by {@code amount}, kept between 0 and {@code max}. */
 	public void by(double amount, double max) {
-		to(Clamp.clamp(target() + amount, 0, Math.max(0, max)));
+		to(Math.max(0, Math.min(target() + amount, Math.max(0, max))));
 	}
 
 	/** Sets where the scroll is going. */
 	public void to(double where) {
 		written = get.getAsDouble();
 		target = where;
-		if (!OrbitClient.get().config().menuAnimations) {
+		if (!UiPreferences.get().menuAnimations()) {
 			jump();
 		}
 	}

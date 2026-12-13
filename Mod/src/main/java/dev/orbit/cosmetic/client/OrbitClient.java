@@ -136,6 +136,32 @@ public final class OrbitClient {
 			LOGGER.error("Could not create {}", paths.root(), e);
 		}
 		config = ClientConfig.load(minecraft.gameDirectory.toPath().resolve("config").resolve("orbit_cosmetic.json"));
+		// The settings library's screens follow the player's menu settings, and its buttons can show their face.
+		dev.orbit.settings.impl.UiPreferences.set(new dev.orbit.settings.impl.UiPreferences() {
+			@Override
+			public boolean menuAnimations() {
+				return config.menuAnimations;
+			}
+
+			@Override
+			public boolean vanillaButtons() {
+				return config.vanillaButtons;
+			}
+
+			@Override
+			public boolean gridBackground() {
+				return config.gridBackground;
+			}
+
+			@Override
+			public dev.orbit.settings.ui.GridStyle gridStyle() {
+				return config.gridStyle;
+			}
+		});
+		dev.orbit.settings.ui.FlatButton.drawnIcon(dev.orbit.settings.ui.FlatButton.OWN_FACE, (graphics, x, y, color) -> {
+			net.minecraft.client.User user = Minecraft.getInstance().getUser();
+			dev.orbit.cosmetic.client.gfx.Faces.face(graphics, social().skin(user.getProfileId(), user.getName()), x, y, 9);
+		});
 		state = new OrbitState(paths.stateFile());
 		registry = new CosmeticRegistry();
 		cache = new AssetCache(paths.cache());

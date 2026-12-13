@@ -1,6 +1,6 @@
 package dev.orbit.cosmetic.client.video;
 
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 
 import java.util.ArrayList;
 import java.util.List;

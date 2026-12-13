@@ -5,7 +5,7 @@ import dev.orbit.cosmetic.client.Notifications;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.config.ClientConfig;
-import dev.orbit.cosmetic.client.gui.ui.OrbitBaseScreen;
+import dev.orbit.settings.ui.OrbitBaseScreen;
 import dev.orbit.cosmetic.client.screenshot.ScreenshotToasts;
 import dev.orbit.cosmetic.common.video.Ffmpeg;
 import dev.orbit.cosmetic.common.video.VideoFit;
@@ -393,7 +393,7 @@ public final class Recorder {
 	}
 
 	/** The whole frame is drawn. Returns what Orbit draws over it, only for the player. */
-	public List<java.util.function.Consumer<dev.orbit.cosmetic.client.gfx.OrbitGraphics>> frameDrawn() {
+	public List<java.util.function.Consumer<dev.orbit.settings.gfx.OrbitGraphics>> frameDrawn() {
 		Capture current = capture;
 		if (current == null) {
 			return List.of();

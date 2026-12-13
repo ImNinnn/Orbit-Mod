@@ -1,14 +1,14 @@
 package dev.orbit.cosmetic.client.social;
 
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.input.OrbitKey;
-import dev.orbit.cosmetic.client.gui.ui.OrbitBaseScreen;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.input.OrbitKey;
+import dev.orbit.settings.ui.OrbitBaseScreen;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;

@@ -2,7 +2,7 @@ package dev.orbit.cosmetic.client.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
 //? if >=26.4 {
-/*import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+/*import dev.orbit.settings.gfx.OrbitGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.entity.Entity;

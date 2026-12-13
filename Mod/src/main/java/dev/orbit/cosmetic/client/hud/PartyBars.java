@@ -2,8 +2,8 @@ package dev.orbit.cosmetic.client.hud;
 
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.social.PartyLink;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;

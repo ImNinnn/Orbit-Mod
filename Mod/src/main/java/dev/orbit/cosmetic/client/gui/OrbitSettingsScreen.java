@@ -2,14 +2,14 @@ package dev.orbit.cosmetic.client.gui;
 
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.config.ClientConfig;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
+import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.common.model.ModelLimits;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.Screen;
@@ -263,9 +263,9 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 	private double scroll;
 
 	/** The list glides as it scrolls. */
-	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
+	private final dev.orbit.settings.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 	/** The entries fade in one after another, as the screen opens and each time another category shows. */
-	private final dev.orbit.cosmetic.client.gui.ui.Reveal reveal = new dev.orbit.cosmetic.client.gui.ui.Reveal();
+	private final dev.orbit.settings.ui.Reveal reveal = new dev.orbit.settings.ui.Reveal();
 	private int contentHeight;
 	private @Nullable Row dragging;
 	private long cacheBytes = -1;
@@ -383,7 +383,7 @@ public final class OrbitSettingsScreen extends OrbitScreen {
 					rows.add(new Toggle("save_lobby_world", () -> config.saveLobbyWorld, v -> config.saveLobbyWorld = v));
 				}
 				rows.add(new Choice<>("menu_title", ClientConfig.TitleStyle.values(), () -> config.title, v -> config.title = v));
-				rows.add(new Choice<>("grid_style", ClientConfig.GridStyle.values(), () -> config.gridStyle, v -> config.gridStyle = v));
+				rows.add(new Choice<>("grid_style", dev.orbit.settings.ui.GridStyle.values(), () -> config.gridStyle, v -> config.gridStyle = v));
 				rows.add(new Toggle("vanilla_buttons", () -> config.vanillaButtons, v -> config.vanillaButtons = v));
 				rows.add(new Toggle("icons", () -> config.showNameplateIcons, v -> config.showNameplateIcons = v));
 				rows.add(new Toggle("own_nameplate", () -> config.showOwnNameplate, v -> config.showOwnNameplate = v));

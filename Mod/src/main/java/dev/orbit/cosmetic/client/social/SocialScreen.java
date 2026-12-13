@@ -1,12 +1,12 @@
 package dev.orbit.cosmetic.client.social;
 
-import dev.orbit.cosmetic.client.gui.ui.Widgets;
+import dev.orbit.settings.ui.Widgets;
 import dev.orbit.cosmetic.common.util.Lists;
 import dev.orbit.cosmetic.common.util.Clamp;
-import dev.orbit.cosmetic.client.input.OrbitChar;
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.input.OrbitKey;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitChar;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.input.OrbitKey;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.orbit.cosmetic.client.OrbitClient;
@@ -16,10 +16,10 @@ import dev.orbit.cosmetic.client.gui.StatsScreen;
 import dev.orbit.cosmetic.client.gui.TermsScreen;
 import dev.orbit.cosmetic.client.gui.preview.PreviewBatch;
 import dev.orbit.cosmetic.client.gui.preview.PreviewModel;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
-import dev.orbit.cosmetic.client.gui.ui.Hotspot;
+import dev.orbit.settings.ui.FlatButton;
+import dev.orbit.settings.ui.Hotspot;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.common.library.CosmeticSettingsFile;
 import dev.orbit.cosmetic.client.render.BakedCosmetic;
 import dev.orbit.cosmetic.client.screenshot.ScreenshotLibrary;
@@ -113,7 +113,7 @@ public final class SocialScreen extends OrbitScreen {
 	/** How far the conversation can scroll: to its first message (unknown until all of it was laid out once). */
 	private double chatMax = Double.MAX_VALUE;
 	/** The conversation glides as it scrolls. */
-	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll chatSmooth = smoothScroll(() -> chatScroll, v -> chatScroll = v);
+	private final dev.orbit.settings.ui.SmoothScroll chatSmooth = smoothScroll(() -> chatScroll, v -> chatScroll = v);
 	private int listScroll;
 	private @Nullable UUID scrolledTo;
 	private String layout = "";

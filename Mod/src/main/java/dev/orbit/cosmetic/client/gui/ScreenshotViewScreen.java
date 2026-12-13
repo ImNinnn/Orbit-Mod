@@ -1,13 +1,13 @@
 package dev.orbit.cosmetic.client.gui;
 
-import dev.orbit.cosmetic.client.input.OrbitKey;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitKey;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
+import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.screenshot.ImageClipboard;
 import dev.orbit.cosmetic.client.screenshot.ScreenshotLibrary;
 import net.minecraft.client.gui.components.EditBox;

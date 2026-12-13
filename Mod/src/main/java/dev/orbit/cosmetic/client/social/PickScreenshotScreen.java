@@ -1,10 +1,10 @@
 package dev.orbit.cosmetic.client.social;
 
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.screenshot.ScreenshotLibrary;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.Screen;
@@ -24,7 +24,7 @@ final class PickScreenshotScreen extends OrbitScreen {
 	private double scroll;
 
 	/** The list glides as it scrolls. */
-	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
+	private final dev.orbit.settings.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 
 	/** {@code videos}: videos can be picked too. */
 	PickScreenshotScreen(@Nullable Screen parent, boolean videos, Consumer<ScreenshotLibrary.Shot> picked) {

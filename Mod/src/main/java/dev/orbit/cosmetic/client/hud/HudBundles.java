@@ -1,6 +1,6 @@
 package dev.orbit.cosmetic.client.hud;
 
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;

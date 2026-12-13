@@ -3,11 +3,11 @@ package dev.orbit.cosmetic.client.gui;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.config.ClientConfig;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
-import dev.orbit.cosmetic.client.gui.ui.Hotspot;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.ui.FlatButton;
+import dev.orbit.settings.ui.Hotspot;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.hud.HudComponent;
 import dev.orbit.cosmetic.client.hud.HudLayout;
 import dev.orbit.cosmetic.client.lobby.Lobby;
@@ -72,9 +72,9 @@ public final class SetupScreen extends OrbitScreen {
 		menu.add(new Toggle("menu_player", () -> config.menuPlayer, v -> config.menuPlayer = v));
 		pages.add(new Page("menu", menu));
 		List<Object> look = new ArrayList<>();
-		look.add(new Cards("grid", 3, () -> !config.gridBackground ? 0 : config.gridStyle == ClientConfig.GridStyle.STILL ? 1 : 2, i -> {
+		look.add(new Cards("grid", 3, () -> !config.gridBackground ? 0 : config.gridStyle == dev.orbit.settings.ui.GridStyle.STILL ? 1 : 2, i -> {
 			config.gridBackground = i > 0;
-			config.gridStyle = i == 2 ? ClientConfig.GridStyle.MOVING : ClientConfig.GridStyle.STILL;
+			config.gridStyle = i == 2 ? dev.orbit.settings.ui.GridStyle.MOVING : dev.orbit.settings.ui.GridStyle.STILL;
 		}, SetupScreen::drawGrid));
 		look.add(new Cards("buttons", 2, () -> config.vanillaButtons ? 1 : 0, i -> config.vanillaButtons = i == 1, SetupScreen::drawButton));
 		look.add(new Toggle("look_pack", () -> pack, v -> pack = v));
@@ -288,7 +288,7 @@ public final class SetupScreen extends OrbitScreen {
 			// Minecraft's own background: the world, blurred.
 			graphics.fillGradient(x, y, x + w, y + h, 0xFF5D7FA8, 0xFF6E8F4A);
 		} else {
-			Theme.grid(graphics, x, y, x + w, y + h, choice == 2 ? ClientConfig.GridStyle.MOVING : ClientConfig.GridStyle.STILL);
+			Theme.grid(graphics, x, y, x + w, y + h, choice == 2 ? dev.orbit.settings.ui.GridStyle.MOVING : dev.orbit.settings.ui.GridStyle.STILL);
 		}
 	}
 

@@ -1,17 +1,17 @@
 package dev.orbit.cosmetic.client.gui;
 
-import dev.orbit.cosmetic.client.gui.ui.Widgets;
+import dev.orbit.settings.ui.Widgets;
 import dev.orbit.cosmetic.common.util.Lists;
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.preview.PreviewBatch;
 import dev.orbit.cosmetic.client.gui.preview.PreviewModel;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.FlatButton;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.host.HostScreen;
 import dev.orbit.cosmetic.client.library.EmoteLibrary;
 import dev.orbit.cosmetic.client.lobby.Lobby;

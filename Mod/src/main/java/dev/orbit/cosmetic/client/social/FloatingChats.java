@@ -3,11 +3,11 @@ package dev.orbit.cosmetic.client.social;
 import dev.orbit.cosmetic.common.util.Lists;
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.video.PrivateOverlay;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.hud.HudComponent;
 import dev.orbit.cosmetic.client.hud.HudLayout;
 import net.minecraft.ChatFormatting;
@@ -52,7 +52,7 @@ public final class FloatingChats {
 		int scroll;
 		int maxScroll;
 		/** The messages glide as they scroll. */
-		final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = new dev.orbit.cosmetic.client.gui.ui.SmoothScroll(() -> scroll, v -> scroll = (int) Math.round(v), null);
+		final dev.orbit.settings.ui.SmoothScroll smooth = new dev.orbit.settings.ui.SmoothScroll(() -> scroll, v -> scroll = (int) Math.round(v), null);
 		@Nullable String lastId;
 
 		public Window(HudComponent component, UUID friend, String name, @Nullable String lastId) {

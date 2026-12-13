@@ -102,7 +102,7 @@ processResources {
 	def properties = [version: project.version, minecraft: project.minecraft_dependency, java: project.java_release,
 		description: fabricJson.description]
 	inputs.properties properties
-	filesMatching(['META-INF/neoforge.mods.toml', 'orbit_cosmetic.mixins.json']) {
+	filesMatching(['META-INF/neoforge.mods.toml', 'orbit_cosmetic.mixins.json', 'orbit_settings_api.mixins.json']) {
 		expand properties
 	}
 }

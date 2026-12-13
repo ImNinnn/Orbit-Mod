@@ -1,8 +1,8 @@
-package dev.orbit.cosmetic.client.gui.ui;
+package dev.orbit.settings.ui;
 
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.input.OrbitKey;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.input.OrbitKey;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.narration.NarrationElementOutput;

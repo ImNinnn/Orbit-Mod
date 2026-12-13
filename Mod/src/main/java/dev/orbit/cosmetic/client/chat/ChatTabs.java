@@ -4,8 +4,8 @@ import com.google.gson.JsonObject;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.OrbitKeys;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.hud.HudComponent;
 import dev.orbit.cosmetic.client.hud.HudLayout;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
@@ -56,7 +56,7 @@ public final class ChatTabs {
 	private static @Nullable UUID open;
 	private static int scroll;
 	/** The open tab glides as it scrolls. */
-	private static final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = new dev.orbit.cosmetic.client.gui.ui.SmoothScroll(() -> scroll, v -> scroll = (int) Math.round(v), null);
+	private static final dev.orbit.settings.ui.SmoothScroll smooth = new dev.orbit.settings.ui.SmoothScroll(() -> scroll, v -> scroll = (int) Math.round(v), null);
 	private static int maxScroll;
 	/** Server messages that came while another tab was shown. */
 	private static int unseenHere;

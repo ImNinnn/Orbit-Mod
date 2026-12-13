@@ -1,12 +1,12 @@
 package dev.orbit.cosmetic.client.gui;
 
 import dev.orbit.cosmetic.common.util.Clamp;
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
+import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.screenshot.ScreenshotLibrary;
 import dev.orbit.cosmetic.client.screenshot.ScreenshotToasts;
 import dev.orbit.cosmetic.client.video.VideoPlayer;
@@ -44,10 +44,10 @@ public final class ScreenshotsScreen extends OrbitScreen {
 	private @org.jspecify.annotations.Nullable EditBox searchBox;
 	private double scroll;
 	/** The tiles fade in one after another, as the screen opens and each time another tab shows. */
-	private final dev.orbit.cosmetic.client.gui.ui.Reveal reveal = new dev.orbit.cosmetic.client.gui.ui.Reveal();
+	private final dev.orbit.settings.ui.Reveal reveal = new dev.orbit.settings.ui.Reveal();
 
 	/** The list glides as it scrolls. */
-	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
+	private final dev.orbit.settings.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 	private int contentHeight;
 	/** Tiles drawn last frame, for the mouse. */
 	private final List<Placed> placed = new ArrayList<>();

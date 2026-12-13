@@ -1,4 +1,4 @@
-package dev.orbit.cosmetic.client.input;
+package dev.orbit.settings.input;
 
 //? if >=1.21.9 {
 import net.minecraft.client.input.MouseButtonEvent;

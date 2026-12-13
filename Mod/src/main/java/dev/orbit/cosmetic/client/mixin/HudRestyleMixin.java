@@ -1,6 +1,6 @@
 package dev.orbit.cosmetic.client.mixin;
 
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.hud.HudComponent;
 import dev.orbit.cosmetic.client.hud.VanillaHud;
 import net.minecraft.client.Minecraft;

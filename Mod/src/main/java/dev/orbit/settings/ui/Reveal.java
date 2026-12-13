@@ -1,7 +1,7 @@
-package dev.orbit.cosmetic.client.gui.ui;
+package dev.orbit.settings.ui;
 
-import dev.orbit.cosmetic.client.OrbitClient;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.impl.UiPreferences;
+import dev.orbit.settings.gfx.OrbitGraphics;
 
 /**
  * Items of a list fading in one after another (settings entries, screenshots, cosmetics), from the top: when the
@@ -33,7 +33,7 @@ public final class Reveal {
 	/** How far the next item has come in, 0 to 1 (for lists that fade it themselves). */
 	public float next() {
 		int at = Math.min(index++, MOST_STEPS);
-		if (over || !OrbitClient.get().config().menuAnimations) {
+		if (over || !UiPreferences.get().menuAnimations()) {
 			return 1;
 		}
 		float seconds = (System.nanoTime() - start) / 1e9f;

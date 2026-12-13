@@ -2,7 +2,7 @@ package dev.orbit.cosmetic.client.lobby;
 
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.config.ClientConfig;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.library.EmoteLibrary;
 import dev.orbit.cosmetic.client.social.Social;
@@ -181,8 +181,8 @@ public final class Lobby {
 		LobbyScene.flashLight(graphics, width, height, partialTick, shown);
 		if (Compat.screen() instanceof TitleScreen) {
 			// A little darker towards the top and bottom, so the buttons and the title stand out (fading with the switch).
-			graphics.fillGradient(0, 0, width, height / 4, dev.orbit.cosmetic.client.gui.ui.Theme.faded(0x70000000, shown), 0x00000000);
-			graphics.fillGradient(0, height * 7 / 10, width, height, 0x00000000, dev.orbit.cosmetic.client.gui.ui.Theme.faded(0x80000000, shown));
+			graphics.fillGradient(0, 0, width, height / 4, dev.orbit.settings.ui.Theme.faded(0x70000000, shown), 0x00000000);
+			graphics.fillGradient(0, height * 7 / 10, width, height, 0x00000000, dev.orbit.settings.ui.Theme.faded(0x80000000, shown));
 		}
 		//?}
 	}

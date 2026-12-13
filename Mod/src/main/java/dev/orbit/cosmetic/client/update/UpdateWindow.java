@@ -188,7 +188,7 @@ public final class UpdateWindow extends JComponent implements MouseListener, Mou
 	private void open() {
 		loadFont();
 		for (String name : new String[] {"orbit", "close", "update", "check"}) {
-			icons.put(name, image("/assets/orbit_cosmetic/textures/gui/sprites/icon/" + name + ".png"));
+			icons.put(name, image("/assets/orbit_settings_api/textures/gui/sprites/icon/" + name + ".png"));
 		}
 		frame = new JFrame("Orbit update");
 		frame.setUndecorated(true);

@@ -2,7 +2,7 @@ package dev.orbit.cosmetic.client.gui;
 
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -10,9 +10,9 @@ import dev.orbit.cosmetic.client.Notifications;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.preview.PreviewBatch;
 import dev.orbit.cosmetic.client.gui.preview.PreviewModel;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
+import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.social.Profile;
 import dev.orbit.cosmetic.client.social.Social;
 import dev.orbit.cosmetic.common.protocol.AssetId;
@@ -169,7 +169,7 @@ public final class StatsScreen extends OrbitScreen {
 		Social social = orbit().social();
 		JsonObject stats = stats();
 		int contentW = pw() - side() - 16;
-		graphics.face(social.skin(player, name), x + 8, y + 28, 32);
+		dev.orbit.cosmetic.client.gfx.Faces.face(graphics, social.skin(player, name), x + 8, y + 28, 32);
 		graphics.text(font, name, x + 48, y + 30, Theme.TEXT, true);
 		String pronouns = own ? orbit().account().pronouns : text(stats, "pronouns");
 		if (!pronouns.isBlank()) {

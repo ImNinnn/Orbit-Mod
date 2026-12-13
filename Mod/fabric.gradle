@@ -156,7 +156,7 @@ processResources {
 	def properties = [version: project.version, minecraft: project.minecraft_dependency, target: project.minecraft_version,
 		java: project.findProperty('java_release') ?: '25']
 	inputs.properties properties
-	filesMatching(['fabric.mod.json', 'orbit_cosmetic.mixins.json']) {
+	filesMatching(['fabric.mod.json', 'orbit_cosmetic.mixins.json', 'orbit_settings_api.mixins.json']) {
 		expand properties
 	}
 }

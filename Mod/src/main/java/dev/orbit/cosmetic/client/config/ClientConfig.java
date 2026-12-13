@@ -104,16 +104,8 @@ public final class ClientConfig {
 	/** Orbit's screens open and switch with a little movement, and their lists scroll smoothly. */
 	public boolean menuAnimations = true;
 
-	/** How the grid looks. */
-	public enum GridStyle {
-		/** One layer that stays in place. */
-		STILL,
-		/** Galaxy's Orbit theme: the grid and nearer crosses, both drifting, the crosses faster. */
-		MOVING
-	}
-
-	/** Moving where the lobby is (26.1 and later), still elsewhere. */
-	public GridStyle gridStyle = dev.orbit.cosmetic.client.lobby.Lobby.available() ? GridStyle.MOVING : GridStyle.STILL;
+	/** How the grid looks: moving where the lobby is (26.1 and later), still elsewhere. */
+	public dev.orbit.settings.ui.GridStyle gridStyle = dev.orbit.cosmetic.client.lobby.Lobby.available() ? dev.orbit.settings.ui.GridStyle.MOVING : dev.orbit.settings.ui.GridStyle.STILL;
 
 	/** When the main menu is the lobby: the world last left behind the player and their party. */
 	public enum LobbyMode {

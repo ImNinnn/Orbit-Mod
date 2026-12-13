@@ -1,8 +1,7 @@
-package dev.orbit.cosmetic.client.gfx;
+package dev.orbit.settings.gfx;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 //? if >=1.21.6 {
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -10,7 +9,7 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
 //?} else {
 /*import com.mojang.blaze3d.systems.RenderSystem;
-import dev.orbit.cosmetic.client.mixin.GuiGraphicsExtractorAccessor;
+import dev.orbit.settings.impl.mixin.UiGraphicsAccessor;
 import net.minecraft.client.Minecraft;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -268,7 +267,7 @@ public final class OrbitGraphics {
 		graphics.blitSprite(sprite, x, y, width, height);
 		//?} else {
 		/^// Before 1.20.2 there is no sprite atlas for the GUI (see compat/LegacySprites).
-		dev.orbit.cosmetic.client.compat.LegacySprites.draw(graphics, sprite, x, y, width, height);
+		dev.orbit.settings.impl.LegacySprites.draw(graphics, sprite, x, y, width, height);
 		^///?}
 		RenderSystem.disableBlend();
 	}
@@ -285,14 +284,14 @@ public final class OrbitGraphics {
 		//? if >=1.20.2 {
 		graphics.blitSprite(sprite, spriteWidth, spriteHeight, u, v, x, y, width, height);
 		//?} else {
-		/^dev.orbit.cosmetic.client.compat.LegacySprites.drawPart(graphics, sprite, spriteWidth, spriteHeight, u, v, x, y, width, height);
+		/^dev.orbit.settings.impl.LegacySprites.drawPart(graphics, sprite, spriteWidth, spriteHeight, u, v, x, y, width, height);
 		^///?}
 		RenderSystem.disableBlend();
 	}
 
 	public void image(Identifier texture, int x0, int y0, int x1, int y1, float u0, float u1, float v0, float v1) {
 		RenderSystem.enableBlend();
-		((GuiGraphicsExtractorAccessor) graphics).orbit$innerBlit(texture, x0, x1, y0, y1, 0, u0, u1, v0, v1);
+		((UiGraphicsAccessor) graphics).orbit_settings_api$innerBlit(texture, x0, x1, y0, y1, 0, u0, u1, v0, v1);
 		RenderSystem.disableBlend();
 	}
 
@@ -308,15 +307,6 @@ public final class OrbitGraphics {
 		graphics.setColor(1, 1, 1, 1);
 	}
 	*///?}
-
-	/** A player's face (with their hat layer), {@code size} pixels square. */
-	public void face(OrbitSkin skin, int x, int y, int size) {
-		//? if >=1.20.2 {
-		PlayerFaceExtractor.extractRenderState(graphics, skin.raw(), x, y, size);
-		//?} else {
-		/*PlayerFaceExtractor.extractRenderState(graphics, skin.texture(), x, y, size);
-		*///?}
-	}
 
 	/** While {@link #entity} draws: the pose it asked for (body turn, head turn, pitch), or null. */
 	private static float @Nullable [] entityPose;

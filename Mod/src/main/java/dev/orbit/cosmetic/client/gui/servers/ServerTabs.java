@@ -1,12 +1,12 @@
 package dev.orbit.cosmetic.client.gui.servers;
 
-import dev.orbit.cosmetic.client.gui.ui.Widgets;
+import dev.orbit.settings.ui.Widgets;
 import dev.orbit.cosmetic.common.util.Lists;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.input.OrbitKey;
-import dev.orbit.cosmetic.client.gui.ui.OrbitWidget;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.input.OrbitKey;
+import dev.orbit.settings.ui.OrbitWidget;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;

@@ -1,6 +1,5 @@
-package dev.orbit.cosmetic.client.input;
+package dev.orbit.settings.input;
 
-import dev.orbit.cosmetic.client.compat.Compat;
 import net.minecraft.client.KeyMapping;
 //? if >=1.21.9 {
 import net.minecraft.client.input.KeyEvent;
@@ -54,7 +53,10 @@ public final class OrbitKey {
 
 	/** Whether it is the key that types this letter on the player's keyboard layout ('z' on AZERTY and QWERTY alike). */
 	public boolean isLetter(char letter) {
-		return Compat.isLetter(event, letter);
+		//? if >=26.3 {
+		return event.shortcutKey() == letter;
+		//?} else
+		/*return event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_A + (letter - 'a');*/
 	}
 
 	/** Minecraft's own event, for version-specific code. */
@@ -108,7 +110,7 @@ public final class OrbitKey {
 
 	/^* Whether it is the key that types this letter on the player's keyboard layout ('z' on AZERTY and QWERTY alike). ^/
 	public boolean isLetter(char letter) {
-		return Compat.isLetter(key, letter);
+		return key == com.mojang.blaze3d.platform.InputConstants.KEY_A + (letter - 'a');
 	}
 	*///?}
 }

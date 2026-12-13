@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "dev.orbit.settings.impl.mixin",
+	"compatibilityLevel": "JAVA_${java}",
+	"client": [
+		"UiGraphicsAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

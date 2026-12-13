@@ -69,6 +69,7 @@ legacyForge {
 mixin {
 	add sourceSets.main, 'orbit_cosmetic.refmap.json'
 	config 'orbit_cosmetic.mixins.json'
+	config 'orbit_settings_api.mixins.json'
 }
 
 repositories {
@@ -131,18 +132,18 @@ processResources {
 	def properties = [version: project.version, minecraft: project.minecraft_dependency, java: project.java_release,
 		description: fabricJson.description]
 	inputs.properties properties
-	filesMatching(['META-INF/mods.toml', 'orbit_cosmetic.mixins.json']) {
+	filesMatching(['META-INF/mods.toml', 'orbit_cosmetic.mixins.json', 'orbit_settings_api.mixins.json']) {
 		expand properties
 	}
 	// Forge reads Mojang's names through the refmap.
-	filesMatching('orbit_cosmetic.mixins.json') {
+	filesMatching(['orbit_cosmetic.mixins.json', 'orbit_settings_api.mixins.json']) {
 		filter { line -> line.contains('"package"') ? line + '\n\t"refmap": "orbit_cosmetic.refmap.json",' : line }
 	}
 }
 
 jar {
 	// Forge 1.20.1 finds a mod's mixins through its manifest.
-	manifest.attributes('MixinConfigs': 'orbit_cosmetic.mixins.json')
+	manifest.attributes('MixinConfigs': 'orbit_cosmetic.mixins.json,orbit_settings_api.mixins.json')
 }
 
 // The jar players get: Minecraft's names in it mapped back to Forge's.

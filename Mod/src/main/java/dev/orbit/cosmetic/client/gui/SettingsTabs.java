@@ -1,7 +1,7 @@
 package dev.orbit.cosmetic.client.gui;
 
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
+import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.cosmetic.client.library.LocalCosmetic;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;

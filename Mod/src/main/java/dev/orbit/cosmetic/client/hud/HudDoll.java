@@ -1,6 +1,6 @@
 package dev.orbit.cosmetic.client.hud;
 
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import net.minecraft.world.entity.LivingEntity;
 
 /**

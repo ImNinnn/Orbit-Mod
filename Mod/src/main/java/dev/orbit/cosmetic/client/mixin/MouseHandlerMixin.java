@@ -30,7 +30,7 @@ abstract class MouseHandlerMixin {
 			dev.orbit.cosmetic.client.hud.HudInput.mouseButton(button, down);
 			if (down) {
 				// Screens before 1.21.9 are not told about double clicks: Orbit's work it out from here.
-				dev.orbit.cosmetic.client.input.OrbitClick.pressed(button);
+				dev.orbit.settings.input.OrbitClick.pressed(button);
 			}
 		}
 	}

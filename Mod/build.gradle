@@ -140,11 +140,11 @@ stonecutter {
 			['\\.getEffect\\(\\)\\.value\\(\\)', '.getEffect()/*.value()*/', '\\.getEffect\\(\\)/\\*\\.value\\(\\)\\*/', '.getEffect().value()'],
 		])
 		// A screen's and a toast's own drawing method.
-		['**/gui/ui/OrbitBaseScreen.java', '**/gui/OrbitToast.java'].each { file ->
+		['**/ui/OrbitBaseScreen.java', '**/gui/OrbitToast.java'].each { file ->
 			renames(pre26, [['\\bextractRenderState\\(', 'render(', '\\brender\\(', 'extractRenderState(']], file)
 		}
 		renames(pre26, [['\\bPlayerFaceExtractor\\.extractRenderState\\(', 'PlayerFaceRenderer.draw(', '\\bPlayerFaceRenderer\\.draw\\(', 'PlayerFaceExtractor.extractRenderState('],
-			['\\bPlayerFaceExtractor\\b', 'PlayerFaceRenderer', '\\bPlayerFaceRenderer\\b', 'PlayerFaceExtractor']], '**/gfx/OrbitGraphics.java')
+			['\\bPlayerFaceExtractor\\b', 'PlayerFaceRenderer', '\\bPlayerFaceRenderer\\b', 'PlayerFaceExtractor']], '**/gfx/Faces.java')
 		// OrbitGraphics calls GuiGraphics by older names (only its field "graphics" is Minecraft's object).
 		[['text', 'drawString'], ['centeredText', 'drawCenteredString'], ['item', 'renderItem'],
 		 ['itemDecorations', 'renderItemDecorations']].each { names ->

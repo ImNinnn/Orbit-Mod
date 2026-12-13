@@ -1,4 +1,4 @@
-package dev.orbit.cosmetic.client.compat;
+package dev.orbit.settings.impl;
 
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;

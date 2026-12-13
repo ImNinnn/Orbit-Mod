@@ -1,4 +1,4 @@
-package dev.orbit.cosmetic.client.input;
+package dev.orbit.settings.input;
 
 import net.minecraft.client.gui.components.events.GuiEventListener;
 //? if >=1.21.9 {

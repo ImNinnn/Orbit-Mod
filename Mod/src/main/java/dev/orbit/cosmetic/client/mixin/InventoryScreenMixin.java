@@ -6,7 +6,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 //? if >=1.21.6 {
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 //?} else {
-/*import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+/*import dev.orbit.settings.gfx.OrbitGraphics;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 *///?}
 import net.minecraft.world.entity.LivingEntity;
@@ -36,21 +36,21 @@ public abstract class InventoryScreenMixin {
 	@ModifyArg(method = "extractEntityInInventoryFollowsMouse", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;entity(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;FLorg/joml/Vector3fc;Lorg/joml/Quaternionfc;Lorg/joml/Quaternionfc;IIII)V"), index = 0)
 	private static EntityRenderState orbit$hudPose(EntityRenderState state) {
-		dev.orbit.cosmetic.client.gfx.OrbitGraphics.poseEntity(state);
+		dev.orbit.settings.gfx.OrbitGraphics.poseEntity(state);
 		return state;
 	}
 	//?} else if >=26.1 {
 	/*@ModifyArg(method = "extractEntityInInventoryFollowsMouse", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;entity(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;FLorg/joml/Vector3f;Lorg/joml/Quaternionf;Lorg/joml/Quaternionf;IIII)V"), index = 0)
 	private static EntityRenderState orbit$hudPose(EntityRenderState state) {
-		dev.orbit.cosmetic.client.gfx.OrbitGraphics.poseEntity(state);
+		dev.orbit.settings.gfx.OrbitGraphics.poseEntity(state);
 		return state;
 	}
 	*///?} else if >=1.21.11 {
 	/*@ModifyArg(method = "extractEntityInInventoryFollowsMouse", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;submitEntityRenderState(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;FLorg/joml/Vector3f;Lorg/joml/Quaternionf;Lorg/joml/Quaternionf;IIII)V"), index = 0)
 	private static EntityRenderState orbit$hudPose(EntityRenderState state) {
-		dev.orbit.cosmetic.client.gfx.OrbitGraphics.poseEntity(state);
+		dev.orbit.settings.gfx.OrbitGraphics.poseEntity(state);
 		return state;
 	}
 	*///?} else if >=1.21.6 {
@@ -63,7 +63,7 @@ public abstract class InventoryScreenMixin {
 		if (entity == Minecraft.getInstance().player) {
 			state.nameTag = null;
 		}
-		dev.orbit.cosmetic.client.gfx.OrbitGraphics.poseEntity(state);
+		dev.orbit.settings.gfx.OrbitGraphics.poseEntity(state);
 		return state;
 	}
 	*///?} else {

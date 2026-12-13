@@ -1,6 +1,6 @@
 package dev.orbit.cosmetic.client.mixin;
 
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.gui.OrbitTitle;
 import dev.orbit.cosmetic.client.lobby.Lobby;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

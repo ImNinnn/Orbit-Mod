@@ -1,7 +1,7 @@
 package dev.orbit.cosmetic.client.gui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.OrbitClient;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.toasts.Toast;

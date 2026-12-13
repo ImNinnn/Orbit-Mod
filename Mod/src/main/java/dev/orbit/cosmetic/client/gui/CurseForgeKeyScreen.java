@@ -1,11 +1,11 @@
 package dev.orbit.cosmetic.client.gui;
 
-import dev.orbit.cosmetic.client.gui.ui.Widgets;
+import dev.orbit.settings.ui.Widgets;
 import dev.orbit.cosmetic.client.OrbitClient;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;

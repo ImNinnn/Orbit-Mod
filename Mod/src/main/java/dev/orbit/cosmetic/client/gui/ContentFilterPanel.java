@@ -1,8 +1,8 @@
 package dev.orbit.cosmetic.client.gui;
 
 import dev.orbit.cosmetic.client.content.ContentManager;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.common.content.ContentCategory;
 import dev.orbit.cosmetic.common.content.ContentFilter;
 import dev.orbit.cosmetic.common.content.ContentKind;
@@ -34,7 +34,7 @@ final class ContentFilterPanel {
 	private final List<Hit> hits = new ArrayList<>();
 	private double scroll;
 	/** The filters glide as they scroll. */
-	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = new dev.orbit.cosmetic.client.gui.ui.SmoothScroll(() -> scroll, v -> scroll = v, null);
+	private final dev.orbit.settings.ui.SmoothScroll smooth = new dev.orbit.settings.ui.SmoothScroll(() -> scroll, v -> scroll = v, null);
 	private int contentHeight;
 	private int height;
 	private List<ContentCategory> categories = List.of();

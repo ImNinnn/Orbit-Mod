@@ -2,9 +2,9 @@ package dev.orbit.cosmetic.client.hud;
 
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import com.google.gson.JsonObject;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.mixin.MultiPlayerGameModeAccessor;
 import dev.orbit.cosmetic.client.zoom.Zoom;
 import dev.orbit.cosmetic.common.discord.DiscordCall;
@@ -1111,7 +1111,7 @@ public final class HudComponent {
 		for (Near each : found) {
 			graphics.fill(5, y, 20, y + 15, 0x40000000);
 			if (each.entity() instanceof net.minecraft.client.player.AbstractClientPlayer other) {
-				graphics.face(dev.orbit.cosmetic.client.gfx.OrbitSkin.of(other), 7, y + 2, 11);
+				dev.orbit.cosmetic.client.gfx.Faces.face(graphics, dev.orbit.cosmetic.client.gfx.OrbitSkin.of(other), 7, y + 2, 11);
 			} else if (each.entity() != null) {
 				graphics.pop();
 				int x0 = screenX + Math.round(5 * scale);

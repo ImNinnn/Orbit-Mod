@@ -115,7 +115,7 @@ abstract class ChatComponentMixin {
 	private void orbit$style(GuiGraphicsExtractor graphics, int ticks, int mouseX, int mouseY, CallbackInfo ci) {
 	*///?}
 		// The tabs over the chat; Orbit's conversations in its place.
-		if (!orbit$hiddenByOptions() && dev.orbit.cosmetic.client.chat.ChatTabs.draw(dev.orbit.cosmetic.client.gfx.OrbitGraphics.of(graphics), (ChatComponent) (Object) this, mouseX, mouseY)) {
+		if (!orbit$hiddenByOptions() && dev.orbit.cosmetic.client.chat.ChatTabs.draw(dev.orbit.settings.gfx.OrbitGraphics.of(graphics), (ChatComponent) (Object) this, mouseX, mouseY)) {
 			ci.cancel();
 		}
 	}

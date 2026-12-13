@@ -1,9 +1,8 @@
-package dev.orbit.cosmetic.client.gui.ui;
+package dev.orbit.settings.ui;
 
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.OrbitClient;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.impl.UiPreferences;
 import net.minecraft.client.Minecraft;
-import dev.orbit.cosmetic.client.config.ClientConfig;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -50,7 +49,7 @@ public final class Theme {
 	}
 
 	public static Identifier icon(String name) {
-		return Identifier.fromNamespaceAndPath(OrbitClient.MOD_ID, "icon/" + name);
+		return Identifier.fromNamespaceAndPath(UiPreferences.MOD_ID, "icon/" + name);
 	}
 
 	/** The full-screen background: dark with a faint grid. */
@@ -61,23 +60,23 @@ public final class Theme {
 	/** The background, as see-through as {@code alpha} (0 to 1) makes it: fading in. */
 	public static void background(OrbitGraphics graphics, int width, int height, float alpha) {
 		graphics.fill(0, 0, width, height, faded(BACKGROUND, alpha));
-		grid(graphics, 0, 0, width, height, OrbitClient.get().config().gridStyle, alpha);
+		grid(graphics, 0, 0, width, height, UiPreferences.get().gridStyle(), alpha);
 	}
 
 	/** The grid in an area: in place, or (the moving style) drifting in two layers. */
 	public static void grid(OrbitGraphics graphics, int x0, int y0, int x1, int y1) {
-		grid(graphics, x0, y0, x1, y1, OrbitClient.get().config().gridStyle);
+		grid(graphics, x0, y0, x1, y1, UiPreferences.get().gridStyle());
 	}
 
 	/** The grid in a style of one's choice. */
-	public static void grid(OrbitGraphics graphics, int x0, int y0, int x1, int y1, ClientConfig.GridStyle style) {
+	public static void grid(OrbitGraphics graphics, int x0, int y0, int x1, int y1, GridStyle style) {
 		grid(graphics, x0, y0, x1, y1, style, 1);
 	}
 
 	/** The grid, as see-through as {@code alpha} (0 to 1) makes it: fading in or out. */
-	public static void grid(OrbitGraphics graphics, int x0, int y0, int x1, int y1, ClientConfig.GridStyle style, float alpha) {
+	public static void grid(OrbitGraphics graphics, int x0, int y0, int x1, int y1, GridStyle style, float alpha) {
 		int line = faded(GRID, alpha);
-		if (style == ClientConfig.GridStyle.MOVING) {
+		if (style == GridStyle.MOVING) {
 			movingGrid(graphics, x0, y0, x1, y1, line, faded(CROSS, alpha));
 			return;
 		}
@@ -207,7 +206,7 @@ public final class Theme {
 	 * Minecraft's.
 	 */
 	public static boolean buttonFace(OrbitGraphics graphics, int x, int y, int width, int height, boolean active, boolean hot, int fill, int tint) {
-		if (OrbitClient.get().config().vanillaButtons) {
+		if (UiPreferences.get().vanillaButtons()) {
 			Identifier sprite = !active ? VANILLA_BUTTON_OFF : hot ? VANILLA_BUTTON_HOT : VANILLA_BUTTON;
 			graphics.sprite(sprite, x, y, width, height, active ? tint : -1);
 			return true;

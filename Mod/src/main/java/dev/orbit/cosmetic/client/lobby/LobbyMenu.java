@@ -1,8 +1,8 @@
 package dev.orbit.cosmetic.client.lobby;
 
-import dev.orbit.cosmetic.client.gui.ui.Widgets;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
+import dev.orbit.settings.ui.Widgets;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.ui.FlatButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
@@ -16,7 +16,7 @@ import dev.orbit.cosmetic.client.chat.EmojiInput;
 import dev.orbit.cosmetic.client.chat.EmojiText;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.PlayerMenu;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.social.PartyLink;
 import dev.orbit.cosmetic.client.social.PartyVote;
 import dev.orbit.cosmetic.client.social.Social;

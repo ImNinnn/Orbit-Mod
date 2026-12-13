@@ -1,7 +1,7 @@
 package dev.orbit.cosmetic.client.hud;
 
 import dev.orbit.cosmetic.client.OrbitClient;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 

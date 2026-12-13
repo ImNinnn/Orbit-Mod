@@ -2,11 +2,11 @@ package dev.orbit.cosmetic.client.gui;
 
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.content.ContentManager;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
-import dev.orbit.cosmetic.client.input.OrbitClick;
+import dev.orbit.settings.ui.Theme;
+import dev.orbit.settings.input.OrbitClick;
 import dev.orbit.cosmetic.common.content.ContentFilter;
 import dev.orbit.cosmetic.common.content.ContentKind;
 import dev.orbit.cosmetic.common.content.ContentQuery;
@@ -57,7 +57,7 @@ public final class ContentVersionsScreen extends OrbitScreen {
 	private double scroll;
 
 	/** The list glides as it scrolls. */
-	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
+	private final dev.orbit.settings.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 	private int contentHeight;
 
 	private record Hit(int x, int y, int w, int h, Runnable action) {

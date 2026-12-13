@@ -1,23 +1,23 @@
 package dev.orbit.cosmetic.client.hud;
 
-import dev.orbit.cosmetic.client.gui.ui.Widgets;
+import dev.orbit.settings.ui.Widgets;
 import dev.orbit.cosmetic.common.util.Lists;
 import dev.orbit.cosmetic.common.util.Clamp;
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.input.OrbitKey;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.input.OrbitKey;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.orbit.cosmetic.client.DiscordVoice;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.common.discord.DiscordCall;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gui.ui.ColorRow;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
-import dev.orbit.cosmetic.client.gui.ui.Hotspot;
-import dev.orbit.cosmetic.client.gui.ui.SquareToggle;
-import dev.orbit.cosmetic.client.gui.ui.SwitchButton;
+import dev.orbit.settings.ui.ColorRow;
+import dev.orbit.settings.ui.FlatButton;
+import dev.orbit.settings.ui.Hotspot;
+import dev.orbit.settings.ui.SquareToggle;
+import dev.orbit.settings.ui.SwitchButton;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.social.FloatingChats;
 import dev.orbit.cosmetic.client.social.Social;
 import dev.orbit.cosmetic.client.social.SocialPopups;
@@ -439,7 +439,7 @@ public final class HudEditorScreen extends OrbitScreen {
 	private int addScroll;
 
 	/** The cards glide as they scroll. */
-	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll addSmooth = smoothScroll(() -> addScroll, v -> addScroll = (int) Math.round(v), this::placeCards);
+	private final dev.orbit.settings.ui.SmoothScroll addSmooth = smoothScroll(() -> addScroll, v -> addScroll = (int) Math.round(v), this::placeCards);
 
 	/** The categories' column: with their names where there is room, else their icons alone. */
 	private int addSidebar() {

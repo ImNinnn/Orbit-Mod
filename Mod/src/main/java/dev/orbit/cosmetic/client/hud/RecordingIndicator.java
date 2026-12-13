@@ -2,8 +2,8 @@ package dev.orbit.cosmetic.client.hud;
 
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.video.RecordKey;
 import dev.orbit.cosmetic.client.video.Recorder;
 import net.minecraft.client.Minecraft;

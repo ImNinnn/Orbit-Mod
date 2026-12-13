@@ -1,15 +1,15 @@
 package dev.orbit.cosmetic.client.gui.servers;
 
-import dev.orbit.cosmetic.client.gui.ui.OrbitBaseScreen;
+import dev.orbit.settings.ui.OrbitBaseScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.orbit.cosmetic.client.Notifications;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.social.ServerLinks;
 import dev.orbit.cosmetic.client.social.Social;
 import net.minecraft.ChatFormatting;
@@ -283,7 +283,7 @@ public final class OrbitServersScreen extends OrbitBaseScreen {
 
 		@Override
 		public boolean mouseClicked(double mouseX, double mouseY, int button) {
-			return clicked(dev.orbit.cosmetic.client.input.OrbitClick.isDoubleClick());
+			return clicked(dev.orbit.settings.input.OrbitClick.isDoubleClick());
 		}
 		*///?}
 

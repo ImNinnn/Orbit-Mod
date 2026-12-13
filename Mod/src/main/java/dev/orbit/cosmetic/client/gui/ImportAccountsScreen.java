@@ -2,11 +2,11 @@ package dev.orbit.cosmetic.client.gui;
 
 import dev.orbit.cosmetic.client.account.Accounts;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
-import dev.orbit.cosmetic.client.input.OrbitClick;
+import dev.orbit.settings.ui.Theme;
+import dev.orbit.settings.input.OrbitClick;
 import dev.orbit.cosmetic.common.account.LauncherAccounts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.CommonComponents;

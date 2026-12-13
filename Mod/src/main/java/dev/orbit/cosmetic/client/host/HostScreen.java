@@ -1,14 +1,14 @@
 package dev.orbit.cosmetic.client.host;
 
 import dev.orbit.cosmetic.common.util.Clamp;
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.Notifications;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gui.ui.FlatButton;
-import dev.orbit.cosmetic.client.gui.ui.FlatCycle;
+import dev.orbit.settings.ui.FlatButton;
+import dev.orbit.settings.ui.FlatCycle;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
-import dev.orbit.cosmetic.client.gui.ui.Theme;
+import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.screenshot.ScreenshotLibrary;
 import dev.orbit.cosmetic.client.social.ShareScreen;
 import net.minecraft.ChatFormatting;
@@ -42,7 +42,7 @@ public final class HostScreen extends OrbitScreen {
 	private double scroll;
 
 	/** The list glides as it scrolls. */
-	private final dev.orbit.cosmetic.client.gui.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
+	private final dev.orbit.settings.ui.SmoothScroll smooth = smoothScroll(() -> scroll, v -> scroll = v);
 	/** The game mode for players who join: the world's own until changed here. */
 	private @Nullable GameType mode;
 	private boolean cheats;
@@ -247,7 +247,7 @@ public final class HostScreen extends OrbitScreen {
 				break;
 			}
 			graphics.fill(x + 8, listY, x + WIDTH - 8, listY + 20, Theme.PANEL_2);
-			graphics.face(orbit().social().skin(player.getUUID(), player.getName().getString()), x + 12, listY + 2, 16);
+			dev.orbit.cosmetic.client.gfx.Faces.face(graphics, orbit().social().skin(player.getUUID(), player.getName().getString()), x + 12, listY + 2, 16);
 			graphics.text(font, player.getName(), x + 34, listY + 6, Theme.TEXT, false);
 			if (player.getUUID().equals(minecraft.player == null ? null : minecraft.player.getUUID())) {
 				Component you = Component.translatable("orbit_cosmetic.host.you").withStyle(ChatFormatting.GRAY);

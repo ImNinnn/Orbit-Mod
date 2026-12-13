@@ -21,7 +21,8 @@
 		"orbit_cosmetic:target": "${target}"
 	},
 	"mixins": [
-		"orbit_cosmetic.mixins.json"
+		"orbit_cosmetic.mixins.json",
+		"orbit_settings_api.mixins.json"
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",

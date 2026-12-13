@@ -1,8 +1,8 @@
-package dev.orbit.cosmetic.client.gui.ui;
+package dev.orbit.settings.ui;
 
-import dev.orbit.cosmetic.client.input.OrbitClick;
-import dev.orbit.cosmetic.client.input.OrbitKey;
-import dev.orbit.cosmetic.client.gfx.OrbitGraphics;
+import dev.orbit.settings.input.OrbitClick;
+import dev.orbit.settings.input.OrbitKey;
+import dev.orbit.settings.gfx.OrbitGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Tooltip;
@@ -80,14 +80,27 @@ public class FlatButton extends OrbitWidget {
 		return this;
 	}
 
-	/** The icon that is the player's own face (their skin's, as on the Account button). */
+	/** The icon that is the player's own face (their skin's, as on Orbit's Account button), when a mod draws it. */
 	public static final String OWN_FACE = "@face";
 
+	/** Draws an icon in code instead of from a picture (see {@link #drawnIcon}). */
+	public interface IconDrawer {
+		void draw(OrbitGraphics graphics, int x, int y, int color);
+	}
+
+	/** Icons drawn in code, by name: names starting with '@' (Orbit draws {@link #OWN_FACE}). */
+	private static final java.util.Map<String, IconDrawer> DRAWN = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** Lets buttons whose icon is {@code name} draw it with {@code drawer} (9 pixels square). */
+	public static void drawnIcon(String name, IconDrawer drawer) {
+		DRAWN.put(name, drawer);
+	}
+
 	private void drawIcon(OrbitGraphics graphics, int x, int y, int color) {
-		if (OWN_FACE.equals(icon)) {
-			net.minecraft.client.User user = Minecraft.getInstance().getUser();
-			graphics.face(dev.orbit.cosmetic.client.OrbitClient.get().social().skin(user.getProfileId(), user.getName()), x, y, 9);
-		} else if (icon != null) {
+		IconDrawer drawn = icon == null ? null : DRAWN.get(icon);
+		if (drawn != null) {
+			drawn.draw(graphics, x, y, color);
+		} else if (icon != null && !icon.startsWith("@")) {
 			Theme.icon(graphics, icon, x, y, color);
 		}
 	}
