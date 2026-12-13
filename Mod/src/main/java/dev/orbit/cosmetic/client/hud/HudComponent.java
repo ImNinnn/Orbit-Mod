@@ -57,6 +57,10 @@ public final class HudComponent {
 		ARMOR(true, "full", "hotbar"),
 		ITEM(true, "main_hand", "off_hand"),
 		TIME(false, "game_time", "real_time"),
+		/** The biome the player is in. */
+		BIOME(true),
+		/** The dimension the player is in. */
+		DIMENSION(true),
 		LOOKING_AT(true),
 		LAST_HIT(true),
 		PARTY(false, "full", "compact", "vanilla"),
@@ -422,6 +426,7 @@ public final class HudComponent {
 			}
 			case ITEM -> itemOnly() ? vanillaSlots ? is("off_hand") ? 35 : 28 : 26 : Math.max(60, steady(font.width(itemText()) + (vanillaSlots ? 36 : 28)));
 			case TIME -> steady(lineWidth(timeParts()));
+			case BIOME, DIMENSION -> steady(lineWidth(placeParts()));
 			case LOOKING_AT -> {
 				Look look = look();
 				if (look == null) {
@@ -471,7 +476,7 @@ public final class HudComponent {
 	public int height() {
 		return switch (type) {
 			case FPS -> snug() ? 9 : 14;
-			case TIME -> 14;
+			case TIME, BIOME, DIMENSION -> 14;
 			case COORDINATES -> is("line") ? 14 : 34;
 			case ROTATION -> is("line") ? 14 : 34;
 			case KEYSTROKES -> is("all_keys") ? 16 : 64;
@@ -716,10 +721,10 @@ public final class HudComponent {
 				drawFrame(graphics, 0, 0, w, h, 1);
 				graphics.text(font, fpsText(), snug() ? 0 : 6, snug() ? 0 : 3, text(), !background);
 			}
-			case COORDINATES, ROTATION, TIME -> {
+			case COORDINATES, ROTATION, TIME, BIOME, DIMENSION -> {
 				drawFrame(graphics, 0, 0, w, h, 1);
-				List<String[]> parts = type == Type.COORDINATES ? coordinateParts() : type == Type.ROTATION ? rotationParts() : timeParts();
-				if (type == Type.TIME || is("line")) {
+				List<String[]> parts = type == Type.COORDINATES ? coordinateParts() : type == Type.ROTATION ? rotationParts() : type == Type.TIME ? timeParts() : placeParts();
+				if (type == Type.TIME || type == Type.BIOME || type == Type.DIMENSION || is("line")) {
 					int x = 6;
 					for (String[] part : parts) {
 						x = drawPart(graphics, font, part, x, 3) + 7;
@@ -1447,6 +1452,48 @@ public final class HudComponent {
 		return !sample && !everyDimension && (type == Type.COMPASS || type == Type.TIME && !is("real_time")) && Spin.here();
 	}
 
+	/** The biome or the dimension the player is in, after its label. */
+	private List<String[]> placeParts() {
+		var level = Minecraft.getInstance().level;
+		LocalPlayer player = player();
+		String label = Component.translatable(type == Type.BIOME ? "orbit_cosmetic.hud.biome" : "orbit_cosmetic.hud.dimension").getString();
+		String id;
+		if (sample || level == null || player == null) {
+			id = type == Type.BIOME ? "minecraft:cherry_grove" : "minecraft:overworld";
+		} else if (type == Type.BIOME) {
+			//? if >=1.21.11 {
+			id = level.getBiome(player.blockPosition()).unwrapKey().map(key -> key.identifier().toString()).orElse("");
+			//?} else
+			/*id = level.getBiome(player.blockPosition()).unwrapKey().map(key -> key.location().toString()).orElse("");*/
+		} else {
+			id = dev.orbit.cosmetic.client.waypoint.Waypoints.dimension();
+		}
+		return List.<String[]>of(new String[] {label, placeName(id, type == Type.BIOME ? "biome" : "dimension")});
+	}
+
+	/**
+	 * A biome's or dimension's name: the game's (or its mod's) translation ("biome.minecraft.cherry_grove"), Orbit's
+	 * for the game's three dimensions, else its id made readable ("twilight_forest" as "Twilight Forest").
+	 */
+	private static String placeName(String id, String kind) {
+		int colon = id.indexOf(':');
+		String namespace = colon < 0 ? "minecraft" : id.substring(0, colon);
+		String path = colon < 0 ? id : id.substring(colon + 1);
+		var language = net.minecraft.locale.Language.getInstance();
+		for (String key : new String[] {"orbit_cosmetic.hud." + kind + "." + namespace + "." + path.replace('/', '.'), kind + "." + namespace + "." + path.replace('/', '.')}) {
+			if (language.has(key)) {
+				return language.getOrDefault(key);
+			}
+		}
+		StringBuilder name = new StringBuilder();
+		for (String word : path.substring(path.lastIndexOf('/') + 1).split("_")) {
+			if (!word.isEmpty()) {
+				name.append(name.isEmpty() ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+			}
+		}
+		return name.toString();
+	}
+
 	/** The world's day and time of day, or the time on the computer's clock. */
 	private List<String[]> timeParts() {
 		if (is("real_time")) {
@@ -1458,8 +1505,9 @@ public final class HudComponent {
 		// The sample: day 12, 13:45.
 		long ticks = sample || level == null ? 11 * 24000 + 7750 : level.getDefaultClockTime();
 		if (spins()) {
-			// In the Nether and the End the time of day spins like the game's clock (the day count stays).
-			ticks = ticks / 24000 * 24000 + Math.round(Spin.CLOCK.turn() * 24000) % 24000;
+			// In the Nether and the End the time of day spins like the game's clock, and the day count goes wild with it.
+			double turn = Spin.CLOCK.turn();
+			ticks = (long) (turn * 99_991) % 999 * 24000 + Math.round(turn * 24000) % 24000;
 		}
 		long day = ticks / 24000 + 1;
 		// Tick 0 is six in the morning.

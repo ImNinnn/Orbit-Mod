@@ -15,7 +15,7 @@ import java.util.function.IntConsumer;
 
 /**
  * Picking a colour: a row of swatches, then a field for any colour as a hex code ("#3A9D4A"). Used for statistics
- * pages and group chats.
+ * pages, group chats and the HUD components' colours.
  */
 public final class ColorRow {
 	public static final int[] COLORS = {0xC21E1E, 0xE0701E, 0xD6B21E, 0x3A9D4A, 0x1E9D9D, 0x2B5FD6, 0x8A3BD6, 0xD63B8A, 0x5A5A66};
@@ -37,13 +37,15 @@ public final class ColorRow {
 		this.colors = swatchColors;
 		for (int i = 0; i < colors.length; i++) {
 			int chosen = colors[i];
-			Hotspot swatch = new Hotspot(Component.translatable("orbit_cosmetic.stats.color"), h -> {
+			// Named by its colour (the row is used for many things: pages, chats, HUD text and accents).
+			Component name = Component.translatable("orbit_cosmetic.color.swatch", format(chosen));
+			Hotspot swatch = new Hotspot(name, h -> {
 				this.color = chosen;
 				hexField().setValue(format(chosen));
 				changed.accept(chosen);
 			});
 			swatch.place(x + i * 17, y, 14, 14);
-			swatch.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.stats.color")));
+			swatch.setTooltip(Tooltip.create(name));
 			swatches.add(swatch);
 			add.accept(swatch);
 		}

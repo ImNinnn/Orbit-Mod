@@ -16,8 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Adds picture files to the player's skins and Orbit capes: what a file is, and whether a skin has slim arms, is read
- * from the picture itself.
+ * Adds picture files to the player's skins and Orbit capes: what a file is is read from the picture itself. For each
+ * skin the player then picks slim or classic arms (SkinModelScreen), the one the picture looks like suggested; old
+ * 64x32 skins are classic only.
  */
 public final class SkinImport {
 	private enum Kind {
@@ -27,12 +28,17 @@ public final class SkinImport {
 	private SkinImport() {
 	}
 
-	/** Copies the files in the background and says what became of each. */
+	/** A skin waiting for the player to pick its arms: its name, picture and the arms it looks like it has. */
+	public record Pending(String name, byte[] png, boolean looksSlim) {
+	}
+
+	/** Copies the files in the background (each skin once its arms are picked) and says what became of each. */
 	public static void add(List<Path> files) {
 		OrbitSkins skins = OrbitClient.get().skins();
 		Util.ioPool().execute(() -> {
 			List<String> added = new ArrayList<>();
 			List<String> refused = new ArrayList<>();
+			List<Pending> skinsToAsk = new ArrayList<>();
 			for (Path file : files) {
 				String name = file.getFileName().toString();
 				try {
@@ -45,8 +51,11 @@ public final class SkinImport {
 					String base = name.toLowerCase(java.util.Locale.ROOT).endsWith(".png") ? name.substring(0, name.length() - 4) : name;
 					if (kind == Kind.CAPE) {
 						added.add(skins.capes().save(base, bytes));
+					} else if (PngInfo.read(bytes).height() == 32) {
+						// The old layout has no slim arms.
+						added.add(skins.library().save(base.replaceAll("(?i)_(slim|classic)$", ""), false, bytes));
 					} else {
-						added.add(skins.library().save(base.replaceAll("(?i)_(slim|classic)$", ""), kind == Kind.SLIM, bytes));
+						skinsToAsk.add(new Pending(base.replaceAll("(?i)_(slim|classic)$", ""), bytes, kind == Kind.SLIM));
 					}
 				} catch (IOException | RuntimeException e) {
 					OrbitClient.LOGGER.warn("Could not add {}", file, e);
@@ -62,7 +71,28 @@ public final class SkinImport {
 				if (!refused.isEmpty()) {
 					Notifications.error(Component.translatable("orbit_cosmetic.skins.add_refused", String.join(", ", refused)), Component.translatable("orbit_cosmetic.skins.add_refused.detail"));
 				}
+				if (!skinsToAsk.isEmpty()) {
+					dev.orbit.cosmetic.client.compat.Compat.setScreen(new dev.orbit.cosmetic.client.gui.SkinModelScreen(dev.orbit.cosmetic.client.compat.Compat.screen(), skinsToAsk));
+				}
 			});
+		});
+	}
+
+	/** Adds a skin with the arms picked, in the background, and says so. */
+	public static void save(Pending skin, boolean slim) {
+		OrbitSkins skins = OrbitClient.get().skins();
+		Util.ioPool().execute(() -> {
+			try {
+				String name = skins.library().save(skin.name(), slim, skin.png());
+				Minecraft.getInstance().execute(() -> {
+					skins.library().reload();
+					Notifications.success(Component.translatable("orbit_cosmetic.skins.added"), Component.literal(name));
+				});
+			} catch (IOException | RuntimeException e) {
+				OrbitClient.LOGGER.warn("Could not add the skin {}", skin.name(), e);
+				Minecraft.getInstance().execute(() -> Notifications.error(Component.translatable("orbit_cosmetic.skins.add_refused", skin.name()),
+					Component.translatable("orbit_cosmetic.skins.add_refused.detail")));
+			}
 		});
 	}
 

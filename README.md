@@ -90,7 +90,8 @@ and snow, sandstorms in deserts, fog, ripples on water).
 
 **Panorama from your last world** (in the settings, on at first; every version): Minecraft's main menu shows a panorama
 taken where you last left a world, from your eyes, instead of its own. Orbit takes the six pictures (1024x1024) to
-`Orbit/Panorama` when you leave (they are not screenshots: no notification); they stay on your computer. The **Orbit look** resource pack (in Minecraft's resource packs, off at
+`Orbit/Panorama` when you leave (they are not screenshots: no notification); they stay on your computer. They face
+straight ahead and stay level even with a camera mod that tilts or sways the view (Camera Overhaul). The **Orbit look** resource pack (in Minecraft's resource packs, off at
 first; every version and loader) gives Minecraft's buttons, sliders, fields and tabs Orbit's look everywhere (on
 1.20.1, where Minecraft draws text fields without a picture, those stay Minecraft's).
 
@@ -145,7 +146,8 @@ with your leggings and boots and what your main hand holds over it (durability i
 colour; a piece you don't wear leaves no hole). Each column keeps to the hotbar's edge, so it never reaches over the
 hearts or the hunger bar. *Vanilla replace* adds every component that restyles or adds to the game's own HUD: chat
 tabs, scoreboard, effects, the ammunition on the hotbar's slots and your armour in a little hotbar (one already
-there is kept, and a member docked where something else docks lines up beyond it). A group docked by the hotbar
+there is kept, and a member docked where something else docks lines up beyond it). *Complete keystrokes* puts the
+keystrokes with the clicks per second centred under them on the left of the screen. A group docked by the hotbar
 follows it; any component or group dragged near the hotbar's sides docks there too, and **FPS** or **Player name**
 also snaps over the hunger bar, against its right end and no wider than it, going up with the air bubbles and a
 mount's hearts (in creative, where there is no hunger bar, right on the hotbar). There without a background, it is
@@ -190,7 +192,8 @@ drag it.
   apart (in red at none, infinite in creative).
 * **Space left in inventory**: how many of the 36 inventory slots are empty, or (*Used slots*) taken.
 * **Time**: the world's day and time of day, or the real time. In the Nether and the End the world's time of day spins
-  like the game's clock, unless set to work in **Every dimension**.
+  like the game's clock and the day count goes wild, unless set to work in **Every dimension**.
+* **Biome** and **Dimension**: the biome and the dimension you are in, by the game's (or their mod's) names.
 * **Looking at**: the block or entity under your crosshair, like the Jade mod, on two lines: its icon, name (an
   entity's health beside it) and the mod it is from; for a block, the weakest tool that makes it drop (a diamond pickaxe for ancient debris) with a tick when
   the item in your hand is enough and a cross when it is not, and a bar of how far you are in breaking it.
@@ -587,7 +590,8 @@ Open it with **B**, or with **Wardrobe** in Orbit's buttons on the title and pau
     changes made meanwhile wait, and only the last one is sent. Other Orbit
     players see a skin as soon as Mojang has accepted it, and at once for a skin you wore before; capes always at
     once. Mojang checks every skin, so a skin it refuses is never shown to anyone. **+** adds PNG files you
-    choose (or drag them onto the screen): skins and Orbit capes, told apart by their picture. The arrow next to it
+    choose (or drag them onto the screen): skins and Orbit capes, told apart by their picture. For each skin you pick
+    **Classic** or **Slim** arms (the ones the picture looks like are suggested; old 64x32 skins are classic). The arrow next to it
     saves your current Minecraft skin into `Orbit/Skins`. Skins and Minecraft capes are not featured items: a feature
     ban does not limit them.
   * **Orbit capes** (in Skins): capes of your own, in `Orbit/Capes` (PNG, 64x32 or the same shape up to 512x256; the

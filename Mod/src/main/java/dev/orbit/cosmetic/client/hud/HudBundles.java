@@ -16,7 +16,8 @@ import java.util.UUID;
 
 /**
  * Ready-made sets of linked components, the add menu's bundles: added together, already linked and in their places.
- * A bundle's root is docked beside the hotbar (see HudLayout#dockPosition), so the whole set follows it.
+ * A bundle's root is docked beside the hotbar (see HudLayout#dockPosition), so the whole set follows it, or placed
+ * on its own (the keystrokes).
  */
 public enum HudBundles {
 	/**
@@ -27,7 +28,9 @@ public enum HudBundles {
 	 */
 	SURVIVAL("arrow"),
 	/** Every component that restyles the game's own HUD or sits on it: chat tabs, scoreboard, effects, hotbar ammunition and armour. */
-	VANILLA("hud");
+	VANILLA("hud"),
+	/** The movement keystrokes (and space, sneak, sprint) with the clicks per second centred under them, on the left of the screen's middle. */
+	KEYSTROKES("keyboard");
 
 	private static final Identifier HOTBAR = Identifier.withDefaultNamespace("hud/hotbar");
 	private static final Identifier OFFHAND_LEFT = Identifier.withDefaultNamespace("hud/hotbar_offhand_left");
@@ -83,6 +86,20 @@ public enum HudBundles {
 				HudComponent armor = member(members, HudComponent.Type.ARMOR, sample);
 				armor.setVariant("hotbar");
 				armor.dock = HudComponent.DOCK_OPPOSITE;
+			}
+			case KEYSTROKES -> {
+				HudComponent keys = member(members, HudComponent.Type.KEYSTROKES, sample);
+				HudComponent cps = member(members, HudComponent.Type.CPS_MOUSE, sample);
+				cps.parent = keys.id;
+				cps.side = HudComponent.SIDE_BELOW;
+				cps.gap = 2;
+				cps.offset = 0;
+				cps.align = HudComponent.ALIGN_CENTER;
+				if (!sample) {
+					var window = Minecraft.getInstance().getWindow();
+					int screenHeight = window.getGuiScaledHeight();
+					keys.place(6, (screenHeight - keys.scaledHeight() - cps.scaledHeight() - 2) / 2, window.getGuiScaledWidth(), screenHeight);
+				}
 			}
 		}
 		return members;
@@ -149,9 +166,10 @@ public enum HudBundles {
 		};
 	}
 
-	/** Draws a bundle's samples where they would be around a hotbar, fitted into the area. */
+	/** Draws a bundle's samples where they would be around a hotbar (when it is placed by it), fitted into the area. */
 	public static void drawPreview(OrbitGraphics graphics, List<HudComponent> members, int x, int y, int w, int h) {
 		boolean offhandLeft = HudLayout.offhandLeft();
+		boolean byHotbar = members.stream().anyMatch(member -> member.parent == null && (member.dock != HudComponent.DOCK_NONE || gamePlace(member, new int[1]) != null));
 		// Where everything goes, the hotbar's top left corner at 0, 0 (the off hand holding something).
 		Map<HudComponent, int[]> at = new IdentityHashMap<>();
 		int[] side = {0};
@@ -159,6 +177,8 @@ public enum HudBundles {
 			int[] fixed = gamePlace(member, side);
 			if (fixed != null) {
 				at.put(member, fixed);
+			} else if (member.parent == null && !byHotbar) {
+				at.put(member, new int[] {0, 0});
 			} else if (member.parent == null) {
 				int mw = member.width();
 				int mh = member.height();
@@ -192,10 +212,10 @@ public enum HudBundles {
 		}
 		// The whole picture: the hotbar, the off hand's slot and every member.
 		int offhandX = offhandLeft ? -29 : 182;
-		int minX = Math.min(0, offhandX);
-		int maxX = Math.max(182, offhandX + 29);
-		int minY = -1;
-		int maxY = 23;
+		int minX = byHotbar ? Math.min(0, offhandX) : Integer.MAX_VALUE;
+		int maxX = byHotbar ? Math.max(182, offhandX + 29) : Integer.MIN_VALUE;
+		int minY = byHotbar ? -1 : Integer.MAX_VALUE;
+		int maxY = byHotbar ? 23 : Integer.MIN_VALUE;
 		for (Map.Entry<HudComponent, int[]> entry : at.entrySet()) {
 			int[] p = entry.getValue();
 			minX = Math.min(minX, p[0]);
@@ -209,10 +229,12 @@ public enum HudBundles {
 		graphics.push();
 		graphics.translate(ox, oy);
 		graphics.scale(scale, scale);
-		graphics.spritePart(HOTBAR, 182, 22, 0, 0, 0, 0, 182, 22);
-		graphics.sprite(offhandLeft ? OFFHAND_LEFT : OFFHAND_RIGHT, offhandX, -1, 29, 24);
+		if (byHotbar) {
+			graphics.spritePart(HOTBAR, 182, 22, 0, 0, 0, 0, 182, 22);
+			graphics.sprite(offhandLeft ? OFFHAND_LEFT : OFFHAND_RIGHT, offhandX, -1, 29, 24);
+		}
 		// Items only in a world: before one, their data is not ready.
-		if (Minecraft.getInstance().level != null) {
+		if (byHotbar && Minecraft.getInstance().level != null) {
 			ItemStack[] hotbar = {new ItemStack(Items.NETHERITE_SWORD), new ItemStack(Items.BOW), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COOKED_BEEF, 15),
 				new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.OAK_LOG, 23)};
 			for (int i = 0; i < hotbar.length; i++) {
