@@ -99,6 +99,21 @@ public final class Page {
 		return this;
 	}
 
+	/**
+	 * The default of the setting just added: once it is changed, a button by its control puts this back. A toggle's is
+	 * a boolean, a slider's a number, a choice's one of its values, a colour's 0xRRGGBB and a text's a string. Key
+	 * rows know their default themselves.
+	 *
+	 * @throws IllegalArgumentException with no row yet, for a row without a value, or a value of the wrong kind
+	 */
+	public Page resetsTo(Object value) {
+		if (rows.isEmpty()) {
+			throw new IllegalArgumentException("resetsTo comes after the setting it is for");
+		}
+		rows.get(rows.size() - 1).resetsTo(value);
+		return this;
+	}
+
 	/** The rows so far, for the settings screen. */
 	public List<SettingRow> rows() {
 		return rows;

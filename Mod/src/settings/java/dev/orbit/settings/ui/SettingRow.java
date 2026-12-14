@@ -26,9 +26,52 @@ public abstract class SettingRow {
 	protected final Component title;
 	protected final @Nullable Component description;
 
+	/** Whether the value is not its default, and what puts the default back (both null: the row has no default). */
+	private @Nullable BooleanSupplier changed;
+	private @Nullable Runnable reset;
+
 	protected SettingRow(Component title, @Nullable Component description) {
 		this.title = title;
 		this.description = description;
+	}
+
+	/**
+	 * The row's default value (see {@link dev.orbit.settings.api.Page#resetsTo}): once the setting is changed from
+	 * it, a button by the control puts it back.
+	 *
+	 * @throws IllegalArgumentException for a row without a value, or a value of the wrong kind
+	 */
+	public void resetsTo(Object value) {
+		throw new IllegalArgumentException(getClass().getSimpleName() + " rows have no value to reset");
+	}
+
+	/** Gives the row its reset button: shown while {@code changed} says so, {@code reset} puts the default back. */
+	protected final void resettable(BooleanSupplier changed, Runnable reset) {
+		this.changed = changed;
+		this.reset = reset;
+	}
+
+	/** Whether the reset button shows: the setting differs from its default. */
+	public final boolean canReset() {
+		return changed != null && changed.getAsBoolean();
+	}
+
+	/** The reset button's place (x and y of its 9-pixel icon): just left of the control, in the gap the text keeps. */
+	private int[] resetSpot(int x, int y, int width, int height) {
+		return new int[] {x + width - controlWidth() - 14, y + (height - 9) / 2};
+	}
+
+	/** A click on the reset button puts the default back: true when it was one (the screen then saves). */
+	public final boolean clickReset(double mouseX, double mouseY, int x, int y, int width, int height) {
+		if (!canReset()) {
+			return false;
+		}
+		int[] spot = resetSpot(x, y, width, height);
+		if (!Theme.inside(mouseX, mouseY, spot[0] - 2, spot[1] - 2, 13, 13)) {
+			return false;
+		}
+		reset.run();
+		return true;
 	}
 
 	public int height(SettingsScreen screen, int width) {
@@ -54,6 +97,14 @@ public abstract class SettingRow {
 				graphics.text(font, line, x + 8, lineY, Theme.MUTED, false);
 				lineY += 9;
 			}
+		}
+		if (canReset()) {
+			int[] spot = resetSpot(x, y, width, height);
+			boolean hot = Theme.inside(mouseX, mouseY, spot[0] - 2, spot[1] - 2, 13, 13);
+			if (hot) {
+				graphics.fill(spot[0] - 2, spot[1] - 2, spot[0] + 11, spot[1] + 11, Theme.PANEL_HOVER);
+			}
+			Theme.icon(graphics, "undo", spot[0], spot[1], hot ? Theme.accent() : Theme.MUTED);
 		}
 	}
 
@@ -108,6 +159,15 @@ public abstract class SettingRow {
 		}
 
 		@Override
+		public void resetsTo(Object value) {
+			if (!(value instanceof Boolean)) {
+				throw new IllegalArgumentException("A toggle resets to true or false, not " + value);
+			}
+			boolean wanted = (Boolean) value;
+			resettable(() -> this.value.getAsBoolean() != wanted, () -> setter.accept(wanted));
+		}
+
+		@Override
 		public void draw(SettingsScreen screen, OrbitGraphics graphics, int x, int y, int width, int height, int mouseX, int mouseY) {
 			super.draw(screen, graphics, x, y, width, height, mouseX, mouseY);
 			Theme.toggleSwitch(graphics, x + width - 30, y + (height - 10) / 2, value.getAsBoolean());
@@ -138,6 +198,16 @@ public abstract class SettingRow {
 			this.value = value;
 			this.setter = setter;
 			this.format = format;
+		}
+
+		@Override
+		public void resetsTo(Object value) {
+			if (!(value instanceof Number)) {
+				throw new IllegalArgumentException("A slider resets to a number, not " + value);
+			}
+			double wanted = ((Number) value).doubleValue();
+			// (Within half a step: the slider only lands on steps.)
+			resettable(() -> Math.abs(this.value.getAsDouble() - wanted) > step / 2, () -> setter.accept(wanted));
 		}
 
 		@Override
@@ -228,6 +298,15 @@ public abstract class SettingRow {
 		}
 
 		@Override
+		public void resetsTo(Object value) {
+			if (values.length == 0 || !values[0].getDeclaringClass().isInstance(value)) {
+				throw new IllegalArgumentException("A choice resets to one of its values, not " + value);
+			}
+			E wanted = values[0].getDeclaringClass().cast(value);
+			resettable(() -> this.value.get() != wanted, () -> setter.accept(wanted));
+		}
+
+		@Override
 		protected int controlWidth() {
 			return 90;
 		}
@@ -258,6 +337,15 @@ public abstract class SettingRow {
 			super(title, description);
 			this.value = value;
 			this.setter = setter;
+		}
+
+		@Override
+		public void resetsTo(Object value) {
+			if (!(value instanceof Integer)) {
+				throw new IllegalArgumentException("A colour resets to a 0xRRGGBB number, not " + value);
+			}
+			int wanted = (Integer) value & 0xFFFFFF;
+			resettable(() -> (this.value.getAsInt() & 0xFFFFFF) != wanted, () -> setter.accept(wanted));
 		}
 
 		@Override
@@ -293,6 +381,12 @@ public abstract class SettingRow {
 		public KeySetting(Component title, @Nullable Component description, KeyMapping mapping) {
 			super(title, description);
 			this.mapping = mapping;
+			// A binding knows its default key itself.
+			resettable(() -> !mapping.isDefault(), () -> {
+				mapping.setKey(mapping.getDefaultKey());
+				KeyMapping.resetMapping();
+				net.minecraft.client.Minecraft.getInstance().options.save();
+			});
 		}
 
 		@Override
@@ -347,6 +441,15 @@ public abstract class SettingRow {
 			super(title, description);
 			this.value = value;
 			this.setter = setter;
+		}
+
+		@Override
+		public void resetsTo(Object value) {
+			if (!(value instanceof String)) {
+				throw new IllegalArgumentException("A text setting resets to a string, not " + value);
+			}
+			String wanted = (String) value;
+			resettable(() -> !wanted.equals(this.value.get()), () -> setter.accept(wanted));
 		}
 
 		@Override

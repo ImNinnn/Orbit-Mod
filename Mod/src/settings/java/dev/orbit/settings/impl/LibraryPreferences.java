@@ -69,11 +69,14 @@ public final class LibraryPreferences implements UiPreferences {
 				.name(Component.translatable("orbit_settings_api.settings.title"))
 				.style(Style.ORBIT)
 				.saves(file)
-				.category("menus", menus -> menus
-					.toggle("menu_animations", () -> file.get().menuAnimations, v -> file.get().menuAnimations = v)
-					.toggle("vanilla_buttons", () -> file.get().vanillaButtons, v -> file.get().vanillaButtons = v)
-					.toggle("grid_background", () -> file.get().gridBackground, v -> file.get().gridBackground = v)
-					.choice("grid", Grid.values(), () -> file.get().grid == null ? Grid.EACH_MOD : file.get().grid, v -> file.get().grid = v));
+				.category("menus", menus -> {
+					// What the reset buttons put back.
+					Values defaults = new Values();
+					menus.toggle("menu_animations", () -> file.get().menuAnimations, v -> file.get().menuAnimations = v).resetsTo(defaults.menuAnimations)
+						.toggle("vanilla_buttons", () -> file.get().vanillaButtons, v -> file.get().vanillaButtons = v).resetsTo(defaults.vanillaButtons)
+						.toggle("grid_background", () -> file.get().gridBackground, v -> file.get().gridBackground = v).resetsTo(defaults.gridBackground)
+						.choice("grid", Grid.values(), () -> file.get().grid == null ? Grid.EACH_MOD : file.get().grid, v -> file.get().grid = v).resetsTo(defaults.grid);
+				});
 		}
 		return page;
 	}

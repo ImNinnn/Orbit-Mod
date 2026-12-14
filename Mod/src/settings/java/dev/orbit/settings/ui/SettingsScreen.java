@@ -255,6 +255,8 @@ public class SettingsScreen extends OrbitPanelScreen {
 			if (Theme.inside(mx, my, list[0], list[1], list[2], list[3])) {
 				ModSettings picked = mods.get(Math.min(mods.size() - 1, (int) (my - list[1] - 2) / MOD_ROW));
 				if (picked != mod) {
+					// Its background (another colour, a grid or Minecraft's own) fades in over this one's.
+					fadeBackgroundIntoNext();
 					UiCompat.setScreen(picked.screen(parent));
 				}
 			}
@@ -283,6 +285,12 @@ public class SettingsScreen extends OrbitPanelScreen {
 		for (SettingRow row : rows) {
 			int height = row.height(this, contentW);
 			if (my >= y && my < y + height) {
+				if (row.clickReset(mx, my, contentX, y, contentW, height)) {
+					// Its reset button: the default is back.
+					dragging = null;
+					changed();
+					return true;
+				}
 				row.click(this, mx, my, contentX, y, contentW, height);
 				dragging = row.draggable() ? row : null;
 				return true;

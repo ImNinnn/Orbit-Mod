@@ -21,8 +21,12 @@ import java.util.Map;
  */
 public final class ContentIndex {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	/** How long a file no source knew stays unknown before it is asked about again. */
-	public static final long RECHECK_UNKNOWN_MS = 24L * 3600 * 1000;
+	/**
+	 * How long a file no source knew stays unknown before it is asked about again. Short: a jar is often put in the
+	 * mods folder minutes before its version is published (a studio's own mods on Gravity), and one question for all
+	 * unknown files costs little.
+	 */
+	public static final long RECHECK_UNKNOWN_MS = 5L * 60 * 1000;
 	private final Path file;
 	private final Map<String, Entry> entries = new HashMap<>();
 

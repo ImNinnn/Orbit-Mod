@@ -41,9 +41,9 @@ repositories {
 }
 
 dependencies {
-	implementation 'dev.orbit:orbit-settings-api:1.0.0+mc26.3'
+	implementation 'dev.orbit:orbit-settings-api:1.1.0+mc26.3'
 	// Inside your jar: players need nothing else.
-	include 'dev.orbit:orbit-settings-api:1.0.0+mc26.3'
+	include 'dev.orbit:orbit-settings-api:1.1.0+mc26.3'
 }
 ```
 
@@ -54,7 +54,7 @@ In your `fabric.mod.json`, name the class that registers your settings, and depe
 	"orbit_settings_api": ["com.example.mymod.MySettings"]
 },
 "depends": {
-	"orbit_settings_api": ">=1.0.0"
+	"orbit_settings_api": ">=1.1.0"
 }
 ```
 
@@ -120,6 +120,21 @@ Screen screen = OrbitSettings.screen("my_mod", parent);
 
 A category is built again each time it is shown, so rows can depend on other settings (add a row only
 `if (config.enabled)`).
+
+### Reset buttons
+
+Add `.resetsTo(value)` right after a setting to give it a default. Once the player changes the setting away from
+it, a reset button shows by the control and puts the default back:
+
+```java
+Config defaults = new Config();
+page.toggle("enabled", () -> config.enabled, v -> config.enabled = v).resetsTo(defaults.enabled)
+	.slider("strength", 0, 1, 0.05, () -> config.strength, v -> config.strength = v).resetsTo(defaults.strength);
+```
+
+A toggle takes a boolean, a slider a number, a choice one of its values, a colour `0xRRGGBB` and a text row a
+string. Key rows reset to the binding's own default without being told. Headings, actions and sub-pages have no
+value, so `resetsTo` throws on them (as it does for a value of the wrong kind).
 
 ### Texts
 

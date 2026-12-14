@@ -26,6 +26,18 @@ public final class OrbitSettingsPages {
 		return OrbitClient.get().config();
 	}
 
+	/**
+	 * The settings before the player changes them: what the reset buttons put back. Made fresh when asked, as some
+	 * depend on the game (the grid style on whether the lobby can show).
+	 */
+	private static ClientConfig defaults() {
+		return new ClientConfig();
+	}
+
+	private static dev.orbit.cosmetic.client.OrbitData.Settings dataDefaults() {
+		return new dev.orbit.cosmetic.client.OrbitData.Settings();
+	}
+
 	/** Orbit's settings, registered once (first in the list of mods). */
 	public static ModSettings mod() {
 		ModSettings mod = OrbitSettings.mod(OrbitClient.MOD_ID);
@@ -60,46 +72,46 @@ public final class OrbitSettingsPages {
 				page.action("hud", () -> Component.translatable("orbit_cosmetic.settings.hud.open"),
 					() -> dev.orbit.cosmetic.client.hud.HudEditorScreen.open(page.screen()));
 				page.action("quick_menu", () -> Component.translatable("orbit_cosmetic.settings.quick_menu.open"), () -> Compat.setScreen(new QuickMenuEditScreen(page.screen())));
-				page.toggle("render", () -> config.renderCosmetics, v -> config.renderCosmetics = v);
-				page.toggle("others", () -> config.showOtherPlayers, v -> config.showOtherPlayers = v);
-				page.toggle("first_person", () -> config.showInFirstPerson, v -> config.showInFirstPerson = v);
-				page.toggle("animations", () -> config.playAnimations, v -> config.playAnimations = v);
-				page.toggle("smooth_animations", () -> config.smoothAnimations, v -> config.smoothAnimations = v);
-				page.toggle("notifications", () -> config.showNotifications, v -> config.showNotifications = v);
+				page.toggle("render", () -> config.renderCosmetics, v -> config.renderCosmetics = v).resetsTo(defaults().renderCosmetics);
+				page.toggle("others", () -> config.showOtherPlayers, v -> config.showOtherPlayers = v).resetsTo(defaults().showOtherPlayers);
+				page.toggle("first_person", () -> config.showInFirstPerson, v -> config.showInFirstPerson = v).resetsTo(defaults().showInFirstPerson);
+				page.toggle("animations", () -> config.playAnimations, v -> config.playAnimations = v).resetsTo(defaults().playAnimations);
+				page.toggle("smooth_animations", () -> config.smoothAnimations, v -> config.smoothAnimations = v).resetsTo(defaults().smoothAnimations);
+				page.toggle("notifications", () -> config.showNotifications, v -> config.showNotifications = v).resetsTo(defaults().showNotifications);
 				page.toggle("updates", () -> dev.orbit.cosmetic.client.OrbitData.settings().checkUpdates, v -> {
 					dev.orbit.cosmetic.client.OrbitData.settings().checkUpdates = v;
 					dev.orbit.cosmetic.client.OrbitData.settings().save();
-			});
-			page.toggle("screenshot_notifications", () -> config.screenshotNotifications, v -> config.screenshotNotifications = v);
-			page.toggle("friend_online", () -> config.friendOnlineNotifications, v -> config.friendOnlineNotifications = v);
+			}).resetsTo(dataDefaults().checkUpdates);
+			page.toggle("screenshot_notifications", () -> config.screenshotNotifications, v -> config.screenshotNotifications = v).resetsTo(defaults().screenshotNotifications);
+			page.toggle("friend_online", () -> config.friendOnlineNotifications, v -> config.friendOnlineNotifications = v).resetsTo(defaults().friendOnlineNotifications);
 			page.toggle("discord", () -> dev.orbit.cosmetic.client.OrbitData.settings().discordPresence, v -> {
 				dev.orbit.cosmetic.client.OrbitData.settings().discordPresence = v;
 				dev.orbit.cosmetic.client.OrbitData.settings().save();
-			});
+			}).resetsTo(dataDefaults().discordPresence);
 			})
 			.category("appearance", page -> {
 				ClientConfig config = config();
-				page.toggle("emojis", () -> config.emojis, v -> config.emojis = v);
-				page.toggle("chat_bubbles", () -> config.chatBubbles, v -> config.chatBubbles = v);
-				page.toggle("waypoints_in_world", () -> config.waypointsInWorld, v -> config.waypointsInWorld = v);
-				page.toggle("menu_player", () -> config.menuPlayer, v -> config.menuPlayer = v);
-				page.toggle("custom_panorama", () -> config.customPanorama, v -> config.customPanorama = v);
-				page.toggle("grid_background", () -> config.gridBackground, v -> config.gridBackground = v);
-				page.toggle("menu_animations", () -> config.menuAnimations, v -> config.menuAnimations = v);
+				page.toggle("emojis", () -> config.emojis, v -> config.emojis = v).resetsTo(defaults().emojis);
+				page.toggle("chat_bubbles", () -> config.chatBubbles, v -> config.chatBubbles = v).resetsTo(defaults().chatBubbles);
+				page.toggle("waypoints_in_world", () -> config.waypointsInWorld, v -> config.waypointsInWorld = v).resetsTo(defaults().waypointsInWorld);
+				page.toggle("menu_player", () -> config.menuPlayer, v -> config.menuPlayer = v).resetsTo(defaults().menuPlayer);
+				page.toggle("custom_panorama", () -> config.customPanorama, v -> config.customPanorama = v).resetsTo(defaults().customPanorama);
+				page.toggle("grid_background", () -> config.gridBackground, v -> config.gridBackground = v).resetsTo(defaults().gridBackground);
+				page.toggle("menu_animations", () -> config.menuAnimations, v -> config.menuAnimations = v).resetsTo(defaults().menuAnimations);
 				if (dev.orbit.cosmetic.client.lobby.Lobby.available()) {
-					page.choice("lobby", ClientConfig.LobbyMode.values(), () -> config.lobby, v -> config.lobby = v);
-					page.toggle("save_lobby_world", () -> config.saveLobbyWorld, v -> config.saveLobbyWorld = v);
+					page.choice("lobby", ClientConfig.LobbyMode.values(), () -> config.lobby, v -> config.lobby = v).resetsTo(defaults().lobby);
+					page.toggle("save_lobby_world", () -> config.saveLobbyWorld, v -> config.saveLobbyWorld = v).resetsTo(defaults().saveLobbyWorld);
 				}
-				page.choice("menu_title", ClientConfig.TitleStyle.values(), () -> config.title, v -> config.title = v);
-				page.choice("grid_style", dev.orbit.settings.ui.GridStyle.values(), () -> config.gridStyle, v -> config.gridStyle = v);
-				page.toggle("vanilla_buttons", () -> config.vanillaButtons, v -> config.vanillaButtons = v);
-				page.toggle("icons", () -> config.showNameplateIcons, v -> config.showNameplateIcons = v);
-				page.toggle("own_nameplate", () -> config.showOwnNameplate, v -> config.showOwnNameplate = v);
-				page.choice("attach", ClientConfig.AttachMode.values(), () -> config.attachMode, v -> config.attachMode = v);
+				page.choice("menu_title", ClientConfig.TitleStyle.values(), () -> config.title, v -> config.title = v).resetsTo(defaults().title);
+				page.choice("grid_style", dev.orbit.settings.ui.GridStyle.values(), () -> config.gridStyle, v -> config.gridStyle = v).resetsTo(defaults().gridStyle);
+				page.toggle("vanilla_buttons", () -> config.vanillaButtons, v -> config.vanillaButtons = v).resetsTo(defaults().vanillaButtons);
+				page.toggle("icons", () -> config.showNameplateIcons, v -> config.showNameplateIcons = v).resetsTo(defaults().showNameplateIcons);
+				page.toggle("own_nameplate", () -> config.showOwnNameplate, v -> config.showOwnNameplate = v).resetsTo(defaults().showOwnNameplate);
+				page.choice("attach", ClientConfig.AttachMode.values(), () -> config.attachMode, v -> config.attachMode = v).resetsTo(defaults().attachMode);
 			})
 			.category("emotes", page -> {
 				ClientConfig config = config();
-				page.toggle("other_emotes", () -> config.showOtherEmotes, v -> config.showOtherEmotes = v);
+				page.toggle("other_emotes", () -> config.showOtherEmotes, v -> config.showOtherEmotes = v).resetsTo(defaults().showOtherEmotes);
 				page.action("emote_wheels", () -> Component.translatable("orbit_cosmetic.settings.emote_wheels.open"),
 					() -> Compat.setScreen(OrbitMenuScreen.emotes(page.screen())));
 				page.heading(Component.translatable("orbit_cosmetic.settings.emote_key", OrbitClient.get().emoteWheelKey().getTranslatedKeyMessage()));
@@ -114,14 +126,14 @@ public final class OrbitSettingsPages {
 						nearest = Math.abs(rates[i] - config.recordFps) < Math.abs(rates[nearest] - config.recordFps) ? i : nearest;
 					}
 					return nearest;
-				}, v -> config.recordFps = rates[(int) v], v -> rates[(int) v] + " FPS");
-				page.choice("record_quality", ClientConfig.RecordQuality.values(), () -> config.recordQuality, v -> config.recordQuality = v);
-				page.choice("record_resolution", ClientConfig.RecordResolution.values(), () -> config.recordResolution, v -> config.recordResolution = v);
-				page.toggle("record_sound", () -> config.recordSound, v -> config.recordSound = v);
+				}, v -> config.recordFps = rates[(int) v], v -> rates[(int) v] + " FPS").resetsTo(java.util.Arrays.binarySearch(rates, defaults().recordFps));
+				page.choice("record_quality", ClientConfig.RecordQuality.values(), () -> config.recordQuality, v -> config.recordQuality = v).resetsTo(defaults().recordQuality);
+				page.choice("record_resolution", ClientConfig.RecordResolution.values(), () -> config.recordResolution, v -> config.recordResolution = v).resetsTo(defaults().recordResolution);
+				page.toggle("record_sound", () -> config.recordSound, v -> config.recordSound = v).resetsTo(defaults().recordSound);
 				page.action("record_sources", () -> Component.translatable("orbit_cosmetic.settings.record_sources.open", config.recordSources.size()),
 					() -> Compat.setScreen(new SoundSourcesScreen(page.screen())));
-				page.toggle("record_hide_hud", () -> config.recordHideHud, v -> config.recordHideHud = v);
-				page.toggle("record_indicator", () -> config.recordIndicator, v -> config.recordIndicator = v);
+				page.toggle("record_hide_hud", () -> config.recordHideHud, v -> config.recordHideHud = v).resetsTo(defaults().recordHideHud);
+				page.toggle("record_indicator", () -> config.recordIndicator, v -> config.recordIndicator = v).resetsTo(defaults().recordIndicator);
 				page.heading(Component.translatable("orbit_cosmetic.settings.replay.how", net.minecraft.client.Minecraft.getInstance().options.keyScreenshot.getTranslatedKeyMessage()));
 				page.toggle("instant_replay", () -> config.instantReplay, v -> {
 					if (v) {
@@ -130,11 +142,11 @@ public final class OrbitSettingsPages {
 						});
 					}
 					config.instantReplay = v;
-			});
-			page.slider("replay_seconds", 10, 120, 5, () -> config.replaySeconds, v -> config.replaySeconds = (int) v, v -> dev.orbit.cosmetic.common.video.VideoInfo.clock((long) v * 1000));
+			}).resetsTo(defaults().instantReplay);
+			page.slider("replay_seconds", 10, 120, 5, () -> config.replaySeconds, v -> config.replaySeconds = (int) v, v -> dev.orbit.cosmetic.common.video.VideoInfo.clock((long) v * 1000)).resetsTo(defaults().replaySeconds);
 			page.slider("record_minutes", 0, 60, 1, () -> config.recordMinutes, v -> config.recordMinutes = (int) v,
-				v -> v < 1 ? Component.translatable("orbit_cosmetic.settings.record_minutes.none").getString() : (int) v + " min");
-			page.toggle("record_graphics_card", () -> config.recordGraphicsCard, v -> config.recordGraphicsCard = v);
+				v -> v < 1 ? Component.translatable("orbit_cosmetic.settings.record_minutes.none").getString() : (int) v + " min").resetsTo(defaults().recordMinutes);
+			page.toggle("record_graphics_card", () -> config.recordGraphicsCard, v -> config.recordGraphicsCard = v).resetsTo(defaults().recordGraphicsCard);
 			page.action("record_folder", () -> Component.translatable("orbit_cosmetic.settings.folder.open"), () -> {
 				dev.orbit.cosmetic.client.video.Recorder.folder().toFile().mkdirs();
 				Compat.openPath(dev.orbit.cosmetic.client.video.Recorder.folder());
@@ -156,21 +168,21 @@ public final class OrbitSettingsPages {
 			})
 			.category("cloud", page -> {
 				ClientConfig config = config();
-				page.toggle("backend", () -> config.useBackend, v -> config.useBackend = v);
-				page.toggle("downloads", () -> config.downloadFromServers, v -> config.downloadFromServers = v);
+				page.toggle("backend", () -> config.useBackend, v -> config.useBackend = v).resetsTo(defaults().useBackend);
+				page.toggle("downloads", () -> config.downloadFromServers, v -> config.downloadFromServers = v).resetsTo(defaults().downloadFromServers);
 				page.toggle("share_statistics", () -> config.shareStatistics, v -> {
 					config.shareStatistics = v;
 					OrbitClient.get().social().shareStats();
-			});
+			}).resetsTo(defaults().shareStatistics);
 			page.toggle("share_activity", () -> config.shareActivity, v -> {
 				config.shareActivity = v;
 				OrbitClient.get().social().activitySettingChanged();
-			});
+			}).resetsTo(defaults().shareActivity);
 			// Content: the mod list friends, your party and players joining your world see, and CurseForge.
 			page.toggle("share_mod_list", () -> config.shareModList, v -> {
 				config.shareModList = v;
 				dev.orbit.cosmetic.client.content.ModLists.share();
-			});
+			}).resetsTo(defaults().shareModList);
 			page.action("curseforge_key", () -> Component.translatable(config.curseForgeKey.isBlank() ? "orbit_cosmetic.settings.curseforge_key.cloud"
 				: "orbit_cosmetic.settings.curseforge_key.own"), () -> Compat.setScreen(new CurseForgeKeyScreen(page.screen())));
 			// Orbit Cloud is connected from launch (friends, messages); servers only add sharing what you wear.
@@ -178,15 +190,15 @@ public final class OrbitSettingsPages {
 			})
 			.category("performance", page -> {
 				ClientConfig config = config();
-				page.slider("render_distance", 8, 256, 8, () -> config.renderDistance, v -> config.renderDistance = (int) v, v -> (int) v + " blocks");
-				page.slider("animation_distance", 4, 256, 4, () -> config.animationDistance, v -> config.animationDistance = (int) v, v -> (int) v + " blocks");
-				page.slider("max_faces", 500, ModelLimits.HARD.maxQuads(), 500, () -> config.maxFacesPerPlayer, v -> config.maxFacesPerPlayer = (int) v, v -> String.valueOf((int) v));
+				page.slider("render_distance", 8, 256, 8, () -> config.renderDistance, v -> config.renderDistance = (int) v, v -> (int) v + " blocks").resetsTo(defaults().renderDistance);
+				page.slider("animation_distance", 4, 256, 4, () -> config.animationDistance, v -> config.animationDistance = (int) v, v -> (int) v + " blocks").resetsTo(defaults().animationDistance);
+				page.slider("max_faces", 500, ModelLimits.HARD.maxQuads(), 500, () -> config.maxFacesPerPlayer, v -> config.maxFacesPerPlayer = (int) v, v -> String.valueOf((int) v)).resetsTo(defaults().maxFacesPerPlayer);
 			})
 			.category("advanced", page -> {
 				ClientConfig config = config();
 				// How much the cache takes, worked out in the background.
 				measureCache();
-				page.slider("cache_size", 16, 1024, 16, () -> config.maxCacheMegabytes, v -> config.maxCacheMegabytes = (int) v, v -> (int) v + " MiB");
+				page.slider("cache_size", 16, 1024, 16, () -> config.maxCacheMegabytes, v -> config.maxCacheMegabytes = (int) v, v -> (int) v + " MiB").resetsTo(defaults().maxCacheMegabytes);
 				page.action("clear_cache", () -> cacheBytes < 0 ? Component.translatable("orbit_cosmetic.settings.clear_cache.button")
 					: Component.translatable("orbit_cosmetic.settings.cache_usage", cacheBytes / 1024), OrbitSettingsPages::clearCache);
 				page.action("folder", () -> Component.translatable("orbit_cosmetic.settings.folder.open"), () -> Compat.openPath(OrbitClient.get().paths().root()));
@@ -206,13 +218,13 @@ public final class OrbitSettingsPages {
 						Compat.setScreen(page.screen());
 					}, Component.translatable("orbit_cosmetic.settings.auto_server_party.confirm.title").withStyle(net.minecraft.ChatFormatting.RED),
 						Component.translatable("orbit_cosmetic.settings.auto_server_party.confirm.text")));
-			});
+			}).resetsTo(dataDefaults().autoServerParty);
 			// Hidden at the very bottom, as promised.
 			page.heading(Component.translatable("orbit_cosmetic.settings.just_for_fun"));
 			page.toggle("joke_coins", () -> dev.orbit.cosmetic.client.OrbitData.settings().jokeCoins, v -> {
 				dev.orbit.cosmetic.client.OrbitData.settings().jokeCoins = v;
 				dev.orbit.cosmetic.client.OrbitData.settings().save();
-			});
+			}).resetsTo(dataDefaults().jokeCoins);
 			});
 	}
 
