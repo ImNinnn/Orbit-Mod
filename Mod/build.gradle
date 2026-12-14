@@ -160,9 +160,25 @@ base {
 	archivesName = loader == 'fabric' ? "orbit-mod-mc${project.minecraft_version}" : "orbit-mod-mc${project.minecraft_version}-${loader}"
 }
 
+// Orbit Settings API (src/settings), the settings library: a mod of its own that Orbit's code builds on. It sees
+// nothing of Orbit's; Orbit sees it. Each loader's script decides how it ships (inside Orbit's jar, or as a jar of its
+// own inside it).
+sourceSets {
+	settings {
+		compileClasspath += main.compileClasspath
+		runtimeClasspath += main.runtimeClasspath
+	}
+	main {
+		compileClasspath += settings.output
+		runtimeClasspath += settings.output
+	}
+}
+ext.settingsVersion = "${project.settings_api_version}+mc${project.minecraft_version}"
+
 // A loader's project also takes the classes its Minecraft version's project has (versions/1.20.1 for 1.20.1-forge).
 if (stonecutter.current.project != stonecutter.current.version) {
 	sourceSets.main.java.srcDir("../${stonecutter.current.version}/src/main/java")
+	sourceSets.settings.java.srcDir("../${stonecutter.current.version}/src/settings/java")
 }
 // A class in a project's own folders replaces the shared one of the same name (Forge's OrbitPlatform...).
 def ownDirs = [file('src/main/java'), file("../${stonecutter.current.version}/src/main/java")].findAll { it.isDirectory() }
@@ -201,5 +217,9 @@ processResources {
 // Loom's production run (fabric.gradle), named here: scripts applied from a file cannot see plugin classes.
 if (loader == 'fabric') {
 	ext.productionRunTask = net.fabricmc.loom.task.prod.ClientProductionRunTask
+	// and the nesting of jars (Orbit carries the settings library's jar): the remapped jar's task, and Loom's nesting
+	// for a plain jar (which also lists the nested jar in fabric.mod.json).
+	ext.remapJarTask = obfuscated ? net.fabricmc.loom.task.RemapJarTask : null
+	ext.nestJars = { task, files -> net.fabricmc.loom.task.NestJarsAction.addToTask(task, files) }
 }
 apply from: parent.file("${loader}.gradle")

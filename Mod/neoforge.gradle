@@ -7,8 +7,11 @@ def harness = file('../../src/testmod').isDirectory()
 
 // Fabric-only shared classes: the entrypoint, the self-updater and the Mod Menu button.
 sourceSets.main.java.exclude('dev/orbit/cosmetic/client/platform/OrbitFabric.java', 'dev/orbit/cosmetic/client/update/**',
-	'dev/orbit/cosmetic/client/gui/OrbitModMenu.java', 'dev/orbit/settings/impl/SettingsModMenu.java')
+	'dev/orbit/cosmetic/client/gui/OrbitModMenu.java')
 sourceSets.main.resources.exclude('fabric.mod.json', 'orbit-release.pub')
+// The settings library ships inside Orbit's jar here (it is published for Fabric only), without its Fabric parts.
+sourceSets.settings.java.exclude('dev/orbit/settings/impl/SettingsModMenu.java')
+sourceSets.settings.resources.exclude('fabric.mod.json')
 
 // Built and run on the Java that Minecraft version uses.
 java.toolchain.languageVersion = JavaLanguageVersion.of(project.java_release as int)
@@ -27,6 +30,7 @@ neoForge {
 	mods {
 		"orbit_cosmetic" {
 			sourceSet sourceSets.main
+			sourceSet sourceSets.settings
 			sourceSet project(':common').sourceSets.main
 		}
 		if (harness) {
@@ -102,9 +106,19 @@ processResources {
 	def properties = [version: project.version, minecraft: project.minecraft_dependency, java: project.java_release,
 		description: fabricJson.description]
 	inputs.properties properties
-	filesMatching(['META-INF/neoforge.mods.toml', 'orbit_cosmetic.mixins.json', 'orbit_settings_api.mixins.json']) {
+	filesMatching(['META-INF/neoforge.mods.toml', 'orbit_cosmetic.mixins.json']) {
 		expand properties
 	}
+}
+processSettingsResources {
+	def properties = [java: project.java_release]
+	inputs.properties properties
+	filesMatching('orbit_settings_api.mixins.json') {
+		expand properties
+	}
+}
+jar {
+	from sourceSets.settings.output
 }
 
 // The jar players get is the plain one.

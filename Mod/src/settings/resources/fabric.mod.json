@@ -1,0 +1,28 @@
+{
+	"schemaVersion": 1,
+	"id": "orbit_settings_api",
+	"version": "${version}",
+	"name": "Orbit Settings API",
+	"description": "Settings screens in Orbit's look for any mod, each in its own colours: toggles, sliders, choices, colours, key bindings, text and sub-pages, with Configure buttons in Mod Menu.",
+	"license": "MIT",
+	"icon": "assets/orbit_settings_api/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"modmenu": [
+			"dev.orbit.settings.impl.SettingsModMenu"
+		]
+	},
+	"mixins": [
+		"orbit_settings_api.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.15",
+		"minecraft": "${minecraft}",
+		"java": ">=${java}"
+	},
+	"custom": {
+		"modmenu": {
+			"badges": ["library"]
+		}
+	}
+}

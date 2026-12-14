@@ -20,6 +20,10 @@ loom {
 		"orbit_cosmetic" {
 			sourceSet sourceSets.main
 		}
+		// The settings library is a mod of its own, in development runs too.
+		"orbit_settings_api" {
+			sourceSet sourceSets.settings
+		}
 		if (harness) {
 			"orbit_cosmetic_testharness" {
 				sourceSet sourceSets.testmod
@@ -154,15 +158,93 @@ if (System.getenv('ORBIT_TEST_JARS') && System.getenv('ORBIT_TEST_MODS_PROJECT')
 
 processResources {
 	def properties = [version: project.version, minecraft: project.minecraft_dependency, target: project.minecraft_version,
+		java: project.findProperty('java_release') ?: '25', settingsApi: project.settings_api_version]
+	inputs.properties properties
+	filesMatching(['fabric.mod.json', 'orbit_cosmetic.mixins.json']) {
+		expand properties
+	}
+}
+processSettingsResources {
+	def properties = [version: settingsVersion, minecraft: project.minecraft_dependency,
 		java: project.findProperty('java_release') ?: '25']
 	inputs.properties properties
-	filesMatching(['fabric.mod.json', 'orbit_cosmetic.mixins.json', 'orbit_settings_api.mixins.json']) {
+	filesMatching(['fabric.mod.json', 'orbit_settings_api.mixins.json']) {
 		expand properties
 	}
 }
 
+// The settings library's own jar (orbit-settings-api-mc<version>-<library version>.jar), carried inside Orbit's: Fabric
+// Loader runs the newest copy when other mods carry it too.
+def settingsJar = tasks.register('settingsJar', Jar) {
+	group = 'build'
+	description = 'Builds the Orbit Settings API jar.'
+	from sourceSets.settings.output
+	archiveBaseName = "orbit-settings-api-mc${project.minecraft_version}"
+	archiveVersion = project.settings_api_version
+	archiveClassifier = obfuscated ? 'dev' : ''
+	destinationDirectory = layout.buildDirectory.dir(obfuscated ? 'devlibs' : 'libs')
+}
 // The jar players get: the remapped one where Minecraft is obfuscated (the plain jar has development names there).
 ext.releaseJar = obfuscated ? 'remapJar' : 'jar'
+ext.settingsReleaseJar = 'settingsJar'
+if (obfuscated) {
+	def remapSettingsJar = tasks.register('remapSettingsJar', remapJarTask) {
+		group = 'build'
+		description = 'Builds the Orbit Settings API jar with the game\'s obfuscated names.'
+		inputFile = settingsJar.flatMap { it.archiveFile }
+		archiveBaseName = "orbit-settings-api-mc${project.minecraft_version}"
+		archiveVersion = project.settings_api_version
+		archiveClassifier = ''
+		destinationDirectory = layout.buildDirectory.dir('libs')
+	}
+	ext.settingsReleaseJar = 'remapSettingsJar'
+	tasks.named('remapJar') {
+		nestedJars.from(remapSettingsJar)
+		// Orbit's classes call Minecraft's methods through the library's (FlatButton.setPosition): the remapper needs
+		// the library's classes to see where they come from.
+		classpath.from(sourceSets.settings.output)
+	}
+} else {
+	tasks.named('jar', Jar) { task ->
+		nestJars(task, files(settingsJar))
+	}
+}
+
+// The library for other mods' builds (published for 26.x, where Minecraft is not obfuscated):
+// dev.orbit:orbit-settings-api:<library version>+mc<version>, with its sources. Until it has a Maven host,
+// ./gradlew :Mod:26.3:publishSettingsApiPublicationToMavenLocal puts it in the computer's own Maven repository
+// (~/.m2), where other mods find it through mavenLocal().
+if (!obfuscated) {
+	apply plugin: 'maven-publish'
+	def settingsSourcesJar = tasks.register('settingsSourcesJar', Jar) {
+		from sourceSets.settings.allSource
+		archiveBaseName = "orbit-settings-api-mc${project.minecraft_version}"
+		archiveVersion = project.settings_api_version
+		archiveClassifier = 'sources'
+		destinationDirectory = layout.buildDirectory.dir('libs')
+	}
+	publishing {
+		publications {
+			settingsApi(MavenPublication) {
+				groupId = 'dev.orbit'
+				artifactId = 'orbit-settings-api'
+				version = settingsVersion
+				artifact settingsJar
+				artifact settingsSourcesJar
+				pom {
+					name = 'Orbit Settings API'
+					description = 'Settings screens in Orbit\'s look for any Fabric mod.'
+					url = 'https://orbitcosmetics.dev/'
+					licenses {
+						license {
+							name = 'MIT'
+						}
+					}
+				}
+			}
+		}
+	}
+}
 
 // The game as players run it, with the jar players get and Fabric API only (no development names, no harness), on
 // the Java that Minecraft version uses: ./gradlew :Mod:<version>:prodClient. ORBIT_PROD_SERVER joins a server at once;
@@ -190,12 +272,14 @@ tasks.register('prodClient', productionRunTask) {
 // the preLaunch entrypoint that starts the update check: orbit-mod-mc<version>-<mod version>-store.jar.
 def storeMeta = layout.buildDirectory.dir('store-meta')
 def storeMetadata = tasks.register('storeMetadata') {
-	dependsOn tasks.named('processResources')
-	def source = layout.buildDirectory.file('resources/main/fabric.mod.json')
-	inputs.file source
+	// From the release jar: building it adds the nested settings library to fabric.mod.json ("jars").
+	def releaseArchive = tasks.named(releaseJar).flatMap { it.archiveFile }
+	inputs.file releaseArchive
 	outputs.dir storeMeta
 	doLast {
-		def json = new groovy.json.JsonSlurper().parse(source.get().asFile)
+		def json = new java.util.zip.ZipFile(releaseArchive.get().asFile).withCloseable { zip ->
+			new groovy.json.JsonSlurper().parse(zip.getInputStream(zip.getEntry('fabric.mod.json')))
+		}
 		json.entrypoints.remove('preLaunch')
 		def out = storeMeta.get().file('fabric.mod.json').asFile
 		out.parentFile.mkdirs()

@@ -544,6 +544,9 @@ The gear in the Orbit menu (also the **Configure** button of Orbit in Mod Menu's
 other players' emotes), the player on the title and pause screens, nameplate icons, Orbit Cloud, render and
 animation distances, the download cache, and, at the very bottom of Advanced, something just for fun.
 
+Other mods built on the Orbit Settings API show their settings in the same screen: the mod's name in the top left
+corner opens a list of them, and Mod Menu's (or Forge's) **Configure** button opens them too.
+
 ### Orbit's data folder
 
 What is the same for every Minecraft instance of your computer user is kept outside the instances, in a
@@ -947,6 +950,13 @@ To add a version: make its folder in `Mod/versions` with a `gradle.properties` (
 copy compat/ from the closest version, add the version to `stonecutter { create(':Mod') { versions(...) } }` in
 `settings.gradle`, and fix whatever no longer compiles or no longer finds its mixin target (start it once:
 a mixin whose target is missing stops the game).
+
+## Orbit Settings API
+
+Orbit's settings screens are built on a library of their own, **Orbit Settings API** (`Mod/src/settings`, MIT): other
+Fabric mods use it for settings screens in Orbit's look, in their own colours, and carry it inside their jar. Orbit's
+Fabric jars carry it too (`orbit-settings-api-mc<version>-<library version>.jar`, nested); on Forge and NeoForge it is
+part of Orbit's jar. How to use it: [Mod/src/settings/README.md](Mod/src/settings/README.md).
 
 ## How the EMF / Fresh Animations compatibility works
 
