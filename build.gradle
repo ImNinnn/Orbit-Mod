@@ -22,6 +22,9 @@ plugins {
 //   ./gradlew storeRelease                     builds the jars for mod sites (Modrinth, CurseForge: no self-updating)
 //                                              and puts them into ~/orbit-data/releases/<version>-store/. Orbit Cloud
 //                                              never offers that folder as an update (its name is not a version).
+//   ./gradlew settingsApiRelease               puts the Orbit Settings API's jars and sources jars (Fabric, each
+//                                              Minecraft version) into ~/orbit-data/releases/settings-api-<version>/,
+//                                              where the Gravity catalogue and its Maven repository offer them.
 
 def releaseKeyFile = file(System.getenv('ORBIT_RELEASE_KEY') ?: "${System.getProperty('user.home')}/.config/orbit-release.key")
 def publicKeyFile = file('Mod/src/main/resources/orbit-release.pub')
@@ -137,5 +140,45 @@ tasks.register('storeRelease') {
 			throw new GradleException("Could not move ${staging} to ${folder}")
 		}
 		logger.lifecycle("Made the mod-site jars of Orbit {} for Minecraft {} in {}", version, files.keySet().join(', '), folder)
+	}
+}
+
+tasks.register('settingsApiRelease') {
+	group = 'orbit'
+	description = 'Puts the Orbit Settings API (jar and sources, every Fabric version) into the releases folder for the Gravity catalogue.'
+	selfUpdatingProjects.each { path ->
+		dependsOn "${path}:settingsSourcesJar"
+		dependsOn project(path).provider { "${path}:${project(path).settingsReleaseJar}" }
+	}
+	doLast {
+		def version = project.settings_api_version
+		if (!(version ==~ /\d+\.\d+\.\d+/)) {
+			throw new GradleException("Versions look like 1.1.0 (settings_api_version ${version})")
+		}
+		def releases = file(project.findProperty('releasesDir') ?: System.getenv('ORBIT_RELEASES_DIR') ?: "${System.getProperty('user.home')}/orbit-data/releases")
+		def folder = new File(releases, "settings-api-${version}")
+		if (folder.exists()) {
+			throw new GradleException("${folder} already exists: raise settings_api_version in gradle.properties for a new release")
+		}
+		def staging = new File(releases, ".settings-api-${version}.tmp")
+		project.delete(staging)
+		staging.mkdirs()
+		def files = [:]
+		selfUpdatingProjects.each { path ->
+			def client = project(path)
+			def jar = client.tasks.named(client.settingsReleaseJar).get().archiveFile.get().asFile
+			def sources = client.tasks.named('settingsSourcesJar').get().archiveFile.get().asFile
+			def bytes = jar.bytes
+			new File(staging, jar.name).bytes = bytes
+			new File(staging, sources.name).bytes = sources.bytes
+			files[client.minecraft_version] = [file: jar.name, sources: sources.name, size: bytes.length,
+				sha256: java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()]
+		}
+		new File(staging, 'settings-api.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([version: version, files: files])) + '\n'
+		// Appears to Orbit Cloud only once complete.
+		if (!staging.renameTo(folder)) {
+			throw new GradleException("Could not move ${staging} to ${folder}")
+		}
+		logger.lifecycle("Released the Orbit Settings API {} for Minecraft {} to {}", version, files.keySet().join(', '), folder)
 	}
 }

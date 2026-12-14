@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Orbit Settings API – settings screens for your Fabric mod</title>
+	<meta name="description" content="Give your Fabric mod a settings screen in Orbit's look, in your own colours: switches, sliders, colours, keys, reset buttons and saving, from one Maven dependency. MIT licence.">
+	<meta name="theme-color" content="#141416">
+	<link rel="canonical" href="https://orbitcosmetics.dev/settings-api.html">
+	<meta property="og:title" content="Orbit Settings API">
+	<meta property="og:description" content="Settings screens in Orbit's look for any Fabric mod.">
+	<meta property="og:image" content="https://orbitcosmetics.dev/assets/img/settings-api.webp">
+	<link rel="icon" type="image/png" sizes="32x32" href="assets/img/icon-32.png">
+	<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap">
+	<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+	<header class="site-header">
+		<div class="wrap">
+			<a class="logo" href="./"><span class="dot" aria-hidden="true"></span>Orbit</a>
+			<button class="nav-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
+			<nav class="nav" id="nav">
+				<a href="./#download">Download</a>
+				<a href="./#features">Features</a>
+				<a href="./#cosmetics">Cosmetics</a>
+				<a href="./#projects">Other projects</a>
+				<a href="guide.html">Creator guide</a>
+				<a href="settings-api.html" aria-current="page">Settings API</a>
+				<a href="https://github.com/ImNinnn/Orbit-Mod">GitHub</a>
+			</nav>
+		</div>
+	</header>
+
+	<main class="wrap doc">
+		<aside class="toc">
+			<p>On this page</p>
+			<a href="#what">What you get</a>
+			<a href="#add">Add it to your mod</a>
+			<a href="#register">Register your settings</a>
+			<a href="#rows">Rows</a>
+			<a href="#reset">Reset buttons</a>
+			<a href="#style">Colours and background</a>
+			<a href="#saving">Saving</a>
+			<a href="#texts">Texts</a>
+			<a href="#forge">Forge and NeoForge</a>
+		</aside>
+
+		<article class="prose">
+			<p class="eyebrow">For mod developers</p>
+			<h1>Orbit Settings API</h1>
+			<p>Give your Fabric mod a settings screen in Orbit's look, in your own colours. You describe the settings; the library draws them, saves them, and adds a <strong>Configure</strong> button to Mod Menu. Orbit's own settings are built on it. MIT licence.</p>
+			<img class="shot" src="assets/img/settings-api.webp" width="960" height="540" alt="A mod's settings in the Orbit Settings API: categories on the left, a switch, a slider, a choice, a colour, a text field and a key binding in blue.">
+
+			<h2 id="what">What you get</h2>
+			<ul>
+				<li><strong>Rows:</strong> switches, sliders, choices, buttons, colours with a picker, key bindings, text fields, headings and sub-pages, in categories down the side.</li>
+				<li><strong>Reset buttons</strong> beside any setting changed from its default.</li>
+				<li><strong>Your look:</strong> an accent colour, and Minecraft's background, a plain colour, or Orbit's grid, still or moving.</li>
+				<li><strong>One place for every mod:</strong> the header lists every other mod using the library (Orbit too), with a fade between their backgrounds.</li>
+				<li><strong>Saving</strong> to a JSON file in <code>config/</code>, if you want it.</li>
+				<li><strong>Nothing for players to install:</strong> the library goes inside your jar. When several mods carry it, Fabric runs the newest copy, so your mod never needs Orbit.</li>
+				<li><strong>The player decides</strong> about menu animations, Minecraft's buttons and the grid: from Orbit's settings, or the library's own page without Orbit.</li>
+			</ul>
+
+			<h2 id="add">Add it to your mod</h2>
+			<p>It is in the <a href="https://catalog.orbitcosmetics.dev/#/project/orbit-settings-api">Gravity Studios catalogue</a>'s Maven repository, for Fabric on Minecraft 1.20.1, 1.21 – 1.21.1, 1.21.6 – 1.21.11 and 26.1 – 26.4. In <code>build.gradle</code>:</p>
+<pre><code>repositories {
+    maven { url = 'https://api.orbitcosmetics.dev/v1/catalog/maven' }
+}
+
+dependencies {
+    implementation 'dev.orbit:orbit-settings-api:1.1.0+mc26.3'
+    // Inside your jar: players need nothing else.
+    include 'dev.orbit:orbit-settings-api:1.1.0+mc26.3'
+}</code></pre>
+			<p>Change <code>mc26.3</code> to your Minecraft version (<code>mc1.21.1</code>, <code>mc1.21.11</code>...). Before 26.1, use <code>modImplementation</code> instead of <code>implementation</code>. Sources jars are published too, so your IDE shows the library's code and comments. The catalogue lists <a href="https://catalog.orbitcosmetics.dev/#/project/orbit-settings-api">every version</a>.</p>
+			<p>Then, in <code>fabric.mod.json</code>, name the class that registers your settings, and depend on the library:</p>
+<pre><code>"entrypoints": {
+    "orbit_settings_api": ["com.example.mymod.MySettings"]
+},
+"depends": {
+    "orbit_settings_api": "&gt;=1.1.0"
+}</code></pre>
+
+			<h2 id="register">Register your settings</h2>
+<pre><code>public final class MySettings implements OrbitSettingsEntrypoint {
+    // The library keeps config/my_mod.json (optional).
+    public static final ConfigFile&lt;Config&gt; CONFIG = ConfigFile.of("my_mod", Config.class, Config::new);
+
+    public static final class Config {
+        public boolean enabled = true;
+        public double strength = 0.5;
+        public Mode mode = Mode.SOFT;
+        public int color = 0x4DA6FF;
+    }
+
+    @Override
+    public void register() {
+        Config config = CONFIG.get();
+        Config defaults = new Config();
+        OrbitSettings.mod("my_mod")
+            .style(Style.accent(0xFF4DA6FF).background(Background.solid(0xFF101820).grid()))
+            .saves(CONFIG)
+            .link("github", Component.literal("Source code"), "https://github.com/me/my_mod")
+            .category("general", page -&gt; page
+                .toggle("enabled", () -&gt; config.enabled, v -&gt; config.enabled = v).resetsTo(defaults.enabled)
+                .slider("strength", 0, 1, 0.05, () -&gt; config.strength, v -&gt; config.strength = v).resetsTo(defaults.strength)
+                .choice("mode", Mode.values(), () -&gt; config.mode, v -&gt; config.mode = v).resetsTo(defaults.mode)
+                .color("color", () -&gt; config.color, v -&gt; config.color = v).resetsTo(defaults.color)
+                .key("zoom", MyKeys.ZOOM));
+    }
+}</code></pre>
+			<p>Mod Menu's <strong>Configure</strong> button opens it. To open it yourself, from a key or a button: <code>OrbitSettings.open("my_mod")</code>, or <code>OrbitSettings.screen("my_mod", parent)</code> for the screen. A category is built again each time it shows, so rows can depend on other settings.</p>
+
+			<h2 id="rows">Rows</h2>
+			<div class="table-wrap">
+				<table>
+					<thead><tr><th>Row</th><th>What it is</th></tr></thead>
+					<tbody>
+						<tr><td><code>heading(text)</code></td><td>A title between rows.</td></tr>
+						<tr><td><code>toggle(id, get, set)</code></td><td>A switch.</td></tr>
+						<tr><td><code>slider(id, min, max, step, get, set[, format])</code></td><td>A slider: whole numbers when the step is whole, otherwise two decimals; <code>format</code> changes that.</td></tr>
+						<tr><td><code>choice(id, values, get, set)</code></td><td>One of an enum's values.</td></tr>
+						<tr><td><code>action(id, label, run)</code></td><td>A button; its label is read each time it is drawn.</td></tr>
+						<tr><td><code>color(id, get, set)</code></td><td>A colour (<code>0xRRGGBB</code>) with a picker, presets and a hex code field.</td></tr>
+						<tr><td><code>key(id, mapping)</code></td><td>One of the game's key bindings.</td></tr>
+						<tr><td><code>text(id, get, set)</code></td><td>A text field.</td></tr>
+						<tr><td><code>page(id, build)</code></td><td>A button opening a page of its own, built like a category.</td></tr>
+					</tbody>
+				</table>
+			</div>
+
+			<h2 id="reset">Reset buttons</h2>
+			<p>Add <code>.resetsTo(value)</code> right after a setting. Once the player changes it, a reset button shows beside its control and puts the default back. A toggle takes a boolean, a slider a number, a choice one of its values, a colour <code>0xRRGGBB</code> and a text row a string. Key rows reset to the binding's own default by themselves.</p>
+			<img class="shot" src="assets/img/settings-reset.webp" width="960" height="540" loading="lazy" alt="A settings row with its switch turned off and a reset arrow beside it.">
+
+			<h2 id="style">Colours and background</h2>
+			<p><code>Style.accent(color)</code> colours switches, sliders, checkboxes and main buttons; text on a light accent turns dark by itself. <code>.background(...)</code> picks what is behind your screen:</p>
+			<div class="table-wrap">
+				<table>
+					<thead><tr><th>Background</th><th>Looks like</th></tr></thead>
+					<tbody>
+						<tr><td><code>Background.vanilla()</code></td><td>Minecraft's own menu background.</td></tr>
+						<tr><td><code>Background.solid(color)</code></td><td>A plain colour.</td></tr>
+						<tr><td><code>Background.solid(color).grid()</code></td><td>A plain colour with Orbit's grid.</td></tr>
+						<tr><td><code>Background.solid(color).movingGrid()</code></td><td>The same with the grid drifting.</td></tr>
+						<tr><td><code>Background.orbit()</code></td><td>Orbit's dark background with its grid.</td></tr>
+					</tbody>
+				</table>
+			</div>
+
+			<h2 id="saving">Saving</h2>
+			<p><code>ConfigFile.of(name, Class, defaults)</code> keeps a class's public fields in <code>config/&lt;name&gt;.json</code>, and <code>saves(file)</code> writes it whenever a setting changes and when the screen closes. A file that can't be read is renamed <code>.broken</code> instead of being written over. With a config of your own, <code>onSave(runnable)</code> is called at the same moments.</p>
+
+			<h2 id="texts">Texts</h2>
+			<p>Texts come from your language files, under <code>&lt;mod id&gt;.settings</code>: <code>my_mod.settings.title</code> (your mod's name), <code>my_mod.settings.category.general</code>, <code>my_mod.settings.enabled</code> and <code>my_mod.settings.enabled.description</code> (optional), and a choice's values as <code>my_mod.settings.mode.soft</code>.</p>
+			<p>The full guide, with every option, is in the <a href="https://github.com/ImNinnn/Orbit-Mod/blob/main/Mod/src/settings/README.md">library's README</a>.</p>
+
+			<h2 id="forge">Forge and NeoForge</h2>
+			<p>The library is published for Fabric. Orbit's Forge and NeoForge builds carry the same code, and give mods using it the Config button in the mod list.</p>
+		</article>
+	</main>
+
+	<footer class="site-footer">
+		<div class="wrap">
+			<a class="logo" href="./"><span class="dot" aria-hidden="true"></span>Orbit</a>
+			<nav>
+				<a href="guide.html">Creator guide</a>
+				<a href="settings-api.html">Settings API</a>
+				<a href="https://catalog.orbitcosmetics.dev/">Gravity catalogue</a>
+				<a href="terms.html">Terms</a>
+				<a href="privacy.html">Privacy</a>
+				<a href="https://github.com/ImNinnn/Orbit-Mod">Source code</a>
+				<a href="https://github.com/ImNinnn/Orbit-Mod/issues">Report a bug</a>
+			</nav>
+			<p>Not affiliated with Mojang or Microsoft.</p>
+		</div>
+	</footer>
+
+	<script src="assets/site.js" defer></script>
+</body>
+</html>

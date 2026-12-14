@@ -29,8 +29,10 @@
 				<a href="#download">Download</a>
 				<a href="#features">Features</a>
 				<a href="#cosmetics">Cosmetics</a>
+				<a href="#projects">Other projects</a>
 				<a href="#faq">Questions</a>
 				<a href="guide.html">Creator guide</a>
+				<a href="settings-api.html">Settings API</a>
 				<a href="https://github.com/ImNinnn/Orbit-Mod">GitHub</a>
 			</nav>
 		</div>
@@ -96,6 +98,18 @@
 						<h3>Cosmetics and emotes</h3>
 						<p>Wear Blockbench models and play emotes that every Orbit player sees, on any server.</p>
 					</div>
+					<div class="card">
+						<h3>Main menu lobby</h3>
+						<p>You and your party stand in the world you last left, right in the main menu, with its light and weather.</p>
+					</div>
+					<div class="card">
+						<h3>Chat and waypoints</h3>
+						<p>Emojis, chat bubbles over players’ heads, and waypoints shown in the world and on your compass.</p>
+					</div>
+					<div class="card">
+						<h3>Quick menu and zoom</h3>
+						<p>Nine squares of your choice under one key, and a smooth zoom up to 60 times.</p>
+					</div>
 				</div>
 			</div>
 		</section>
@@ -111,11 +125,12 @@
 						<h3>A HUD of your own</h3>
 						<p>Drag components where you want them, size them, colour them, and save several layouts.</p>
 						<ul>
-							<li>FPS, coordinates, compass, time, keystrokes and clicks</li>
-							<li>Armour, held item, inventory, and how many of an item you carry, bundles and shulker boxes included</li>
-							<li>Arrows left, shown on your bow or crossbow</li>
+							<li>FPS, coordinates, compass, time, biome, dimension, keystrokes and clicks</li>
+							<li>Armour, held item, inventory, space left, and how many of an item you carry, bundles and shulker boxes included</li>
+							<li>The arrows your bow shoots next, and how many you have</li>
 							<li>Your party’s health, hunger, armour and effects</li>
 							<li>The music or video playing on your computer, with its buttons (Windows and Linux)</li>
+							<li>The game’s chat, scoreboard and effects restyled to match</li>
 						</ul>
 					</div>
 				</div>
@@ -124,6 +139,18 @@
 					<div>
 						<h3>Know what you’re looking at</h3>
 						<p>Contents of chests and minecarts, furnace progress, a mob’s armour, a horse’s speed and jump, redstone power. On servers, containers show what they held when you last opened them.</p>
+					</div>
+				</div>
+				<div class="split">
+					<img class="shot" src="assets/img/bundles.webp" width="1280" height="720" loading="lazy" alt="The Survival hotbar bundle: arrows, armour and held items in columns on each side of the hotbar.">
+					<div>
+						<h3>Ready-made, and docked to the game</h3>
+						<p>Add a whole set at once from <strong>Bundles</strong>: the Survival hotbar puts your arrows, armour and held items on each side of the hotbar. Drop a component against the hotbar, crosshair, scoreboard, boss bars, effects or chat and it sticks to it, following it as it moves and grows.</p>
+						<ul>
+							<li>Works with Crosshair Snapping and Unanchored GUI</li>
+							<li>FPS or your name sits over the hunger bar like the game’s own numbers</li>
+							<li>One click turns snapping off to place things freely</li>
+						</ul>
 					</div>
 				</div>
 			</div>
@@ -188,6 +215,7 @@
 					<div>
 						<h3>Every mod’s settings</h3>
 						<p>Open a mod’s own settings screen. If it has none, Orbit turns its config file into one, or opens it in a text editor.</p>
+						<p>Mods built on the <a href="settings-api.html">Orbit Settings API</a> share Orbit’s settings screen, in their own colours: switch between them from its header, and put any changed setting back with its reset button.</p>
 					</div>
 				</div>
 				<div class="split">
@@ -254,6 +282,7 @@
 					<div>
 						<h3>Your wardrobe</h3>
 						<p>Your own Blockbench models, plus cosmetics and emotes from the Featured Catalog, free to claim. Press <kbd>B</kbd> to open it.</p>
+						<p>Your skins and Minecraft capes are there too, and Orbit capes: your own cape pictures, which other Orbit players see.</p>
 						<div class="button-row"><a class="button secondary" href="guide.html">Make a cosmetic</a></div>
 					</div>
 				</div>
@@ -267,29 +296,102 @@
 			</div>
 		</section>
 
+		<section id="menu" class="band">
+			<div class="wrap">
+				<div class="section-head">
+					<h2>A main menu of your own</h2>
+				</div>
+				<div class="split flip">
+					<img class="shot" src="assets/img/lobby.webp" width="1280" height="720" loading="lazy" alt="The main menu lobby: the player standing in the world they last left, seen from above, with Orbit’s buttons around.">
+					<div>
+						<h3>The lobby</h3>
+						<p>On Minecraft 26.1 and later, you and your party stand in the world or server you last left, seen from above, with its light and weather. Chat with your party, play emotes, and click a friend to join them.</p>
+						<ul>
+							<li>Torches flicker, portals swirl and rain splashes, with Particle Rain’s weather if you have it</li>
+							<li>The sky of where you were: the Overworld at that time of day, the Nether’s fog, the End’s flashes</li>
+							<li>In a party, always, or never: your choice</li>
+						</ul>
+					</div>
+				</div>
+				<div class="split">
+					<img class="shot" src="assets/img/look.webp" width="1280" height="720" loading="lazy" alt="Minecraft’s title screen with a panorama of the player’s last world and buttons in Orbit’s flat look.">
+					<div>
+						<h3>Your world as the panorama</h3>
+						<p>Minecraft’s menu shows a panorama taken where you last stopped playing, on every version. The <strong>Orbit look</strong> resource pack gives Minecraft’s buttons, sliders and fields Orbit’s flat look, and the title can be Minecraft’s or Orbit’s.</p>
+						<p><strong>Set up Orbit</strong> walks you through the main choices the first time, and a short tour shows where everything is.</p>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<section id="developers">
+			<div class="wrap">
+				<div class="split">
+					<img class="shot" src="assets/img/settings-api.webp" width="960" height="540" loading="lazy" alt="A mod’s settings in the Orbit Settings API, in blue: a switch, a slider, a choice, a colour, a text field and a key.">
+					<div>
+						<p class="eyebrow">For mod developers</p>
+						<h3>Orbit Settings API</h3>
+						<p>Give your Fabric mod a settings screen in Orbit’s look, in your own colours: switches, sliders, colours, keys, reset buttons and saving, with a Configure button in Mod Menu. It goes inside your jar, so players install nothing more. MIT licence.</p>
+<pre><code>repositories {
+    maven { url = 'https://api.orbitcosmetics.dev/v1/catalog/maven' }
+}
+dependencies {
+    implementation 'dev.orbit:orbit-settings-api:1.1.0+mc26.3'
+    include 'dev.orbit:orbit-settings-api:1.1.0+mc26.3'
+}</code></pre>
+						<div class="button-row"><a class="button secondary" href="settings-api.html">Read the guide</a></div>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<section id="projects" class="band">
+			<div class="wrap">
+				<div class="section-head">
+					<h2>Other projects</h2>
+					<p>More from Gravity Studios, the makers of Orbit. Install them from Orbit’s Content menu, or get them from the catalogue.</p>
+				</div>
+				<div class="features projects" data-projects>
+					<a class="card project" href="https://catalog.orbitcosmetics.dev/#/project/unanchored-gui">
+						<h3>Unanchored GUI</h3>
+						<p>Makes the HUD feel physically connected to you: it bobs, lags, bounces and shakes with your movement, like the HUD in a modern FPS.</p>
+					</a>
+					<a class="card project" href="https://catalog.orbitcosmetics.dev/#/project/crosshair-snapping">
+						<h3>Crosshair Snapping</h3>
+						<p>The crosshair snaps to the block you can use or are mining, or the mob you look at, and returns to the centre when you look away.</p>
+					</a>
+					<a class="card project" href="https://catalog.orbitcosmetics.dev/#/project/orbit-settings-api">
+						<h3>Orbit Settings API</h3>
+						<p>Settings screens in Orbit’s look for any Fabric mod, in the mod’s own colours. A library for mod developers.</p>
+					</a>
+				</div>
+				<div class="button-row"><a class="button" href="https://catalog.orbitcosmetics.dev/">Browse the Gravity Studios catalogue</a></div>
+			</div>
+		</section>
+
 		<section id="download">
 			<div class="wrap">
 				<div class="section-head">
 					<h2>Download</h2>
-					<p>Pick the jar for your Minecraft version and mod loader. <span data-latest>Orbit 2.0.0</span>, made by the Orbit team.</p>
+					<p>Pick the jar for your Minecraft version and mod loader. <span data-latest>Orbit 3.3.3</span>, made by the Orbit team.</p>
 				</div>
 				<h3 class="loader">Fabric</h3>
 				<div class="downloads">
-					<a class="button" data-target="26.4" href="https://api.orbitcosmetics.dev/v1/mod/releases/2.0.0/26.4">26.4</a>
-					<a class="button secondary" data-target="26.3" href="https://api.orbitcosmetics.dev/v1/mod/releases/2.0.0/26.3">26.3</a>
-					<a class="button secondary" data-target="26.2" href="https://api.orbitcosmetics.dev/v1/mod/releases/2.0.0/26.2">26.2</a>
-					<a class="button secondary" data-target="26.1" href="https://api.orbitcosmetics.dev/v1/mod/releases/2.0.0/26.1">26.1</a>
-					<a class="button secondary" data-target="1.21.11" href="https://api.orbitcosmetics.dev/v1/mod/releases/2.0.0/1.21.11">1.21.11</a>
-					<a class="button secondary" data-target="1.21.10" href="https://api.orbitcosmetics.dev/v1/mod/releases/2.0.0/1.21.10">1.21.9 – 1.21.10</a>
-					<a class="button secondary" data-target="1.21.8" href="https://api.orbitcosmetics.dev/v1/mod/releases/2.0.0/1.21.8">1.21.6 – 1.21.8</a>
-					<a class="button secondary" data-target="1.21.1" href="https://api.orbitcosmetics.dev/v1/mod/releases/2.0.0/1.21.1">1.21 – 1.21.1</a>
-					<a class="button secondary" data-target="1.20.1" href="https://api.orbitcosmetics.dev/v1/mod/releases/2.0.0/1.20.1">1.20.1</a>
+					<a class="button" data-target="26.4" href="https://api.orbitcosmetics.dev/v1/mod/releases/3.3.3/26.4">26.4</a>
+					<a class="button secondary" data-target="26.3" href="https://api.orbitcosmetics.dev/v1/mod/releases/3.3.3/26.3">26.3</a>
+					<a class="button secondary" data-target="26.2" href="https://api.orbitcosmetics.dev/v1/mod/releases/3.3.3/26.2">26.2</a>
+					<a class="button secondary" data-target="26.1" href="https://api.orbitcosmetics.dev/v1/mod/releases/3.3.3/26.1">26.1</a>
+					<a class="button secondary" data-target="1.21.11" href="https://api.orbitcosmetics.dev/v1/mod/releases/3.3.3/1.21.11">1.21.11</a>
+					<a class="button secondary" data-target="1.21.10" href="https://api.orbitcosmetics.dev/v1/mod/releases/3.3.3/1.21.10">1.21.9 – 1.21.10</a>
+					<a class="button secondary" data-target="1.21.8" href="https://api.orbitcosmetics.dev/v1/mod/releases/3.3.3/1.21.8">1.21.6 – 1.21.8</a>
+					<a class="button secondary" data-target="1.21.1" href="https://api.orbitcosmetics.dev/v1/mod/releases/3.3.3/1.21.1">1.21 – 1.21.1</a>
+					<a class="button secondary" data-target="1.20.1" href="https://api.orbitcosmetics.dev/v1/mod/releases/3.3.3/1.20.1">1.20.1</a>
 				</div>
 				<p class="meta">With Fabric Loader 0.20.1+ and Fabric API. It updates itself when a new version comes out (signed by the Orbit team).</p>
 				<h3 class="loader">Forge and NeoForge</h3>
 				<div class="downloads">
-					<a class="button secondary" data-target="forge-1.20.1" href="https://api.orbitcosmetics.dev/v1/mod/releases/2.0.0/forge-1.20.1">Forge 1.20.1</a>
-					<a class="button secondary" data-target="neoforge-1.21.1" href="https://api.orbitcosmetics.dev/v1/mod/releases/2.0.0/neoforge-1.21.1">NeoForge 1.21.1</a>
+					<a class="button secondary" data-target="forge-1.20.1" href="https://api.orbitcosmetics.dev/v1/mod/releases/3.3.3/forge-1.20.1">Forge 1.20.1</a>
+					<a class="button secondary" data-target="neoforge-1.21.1" href="https://api.orbitcosmetics.dev/v1/mod/releases/3.3.3/neoforge-1.21.1">NeoForge 1.21.1</a>
 				</div>
 				<p class="meta">Forge 47+ or NeoForge 21.1+, nothing else needed. These builds don't update themselves: your launcher or mod site keeps them up to date.</p>
 				<p class="meta">By downloading Orbit you agree to the <a href="terms.html">Terms of Service</a> and <a href="privacy.html">Privacy Policy</a>, which the game also asks you to accept.</p>
@@ -331,6 +433,10 @@
 						<p>Minecraft Java 1.20.1, 1.21 – 1.21.1, 1.21.6 – 1.21.11 and 26.1 – 26.4 on Fabric (with Fabric API), 1.20.1 on Forge and 1.21.1 on NeoForge. Download the jar made for your version and loader. Players on different versions see each other's cosmetics and can be friends and play in a party together.</p>
 					</details>
 					<details>
+						<summary>I make mods. Can my mod’s settings look like Orbit’s?</summary>
+						<p>Yes: the <a href="settings-api.html">Orbit Settings API</a> is free (MIT) and goes inside your mod’s jar, so your players don’t need Orbit. Your settings get Orbit’s screen in your own colours, with a Configure button in Mod Menu.</p>
+					</details>
+					<details>
 						<summary>Does it work with Sodium, Iris and other mods?</summary>
 						<p>Yes. Orbit is tested with Sodium, Embeddium, Iris and Oculus (shaders on), Entity Model Features, playerAnimator and Better Combat, Epic Fight, First-Person Model and Curios.</p>
 					</details>
@@ -344,6 +450,8 @@
 			<a class="logo" href="./"><span class="dot" aria-hidden="true"></span>Orbit</a>
 			<nav>
 				<a href="guide.html">Creator guide</a>
+				<a href="settings-api.html">Settings API</a>
+				<a href="https://catalog.orbitcosmetics.dev/">Gravity catalogue</a>
 				<a href="terms.html">Terms</a>
 				<a href="privacy.html">Privacy</a>
 				<a href="https://github.com/ImNinnn/Orbit-Mod">Source code</a>

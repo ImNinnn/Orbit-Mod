@@ -20,24 +20,19 @@ Licence: MIT. Mod id `orbit_settings_api`, packages `dev.orbit.settings.api` (yo
 
 ## Versions
 
-One jar per Minecraft version: `orbit-settings-api-<library version>+mc<Minecraft version>`, for Fabric on 26.1, 26.2,
-26.3 and 26.4. Carry it inside your mod's jar (jar-in-jar). When several mods carry it, Fabric Loader runs the newest
-copy only, so your mod never needs Orbit installed.
+One jar per Minecraft version: `orbit-settings-api-<library version>+mc<Minecraft version>`, for Fabric on 1.20.1,
+1.21.1, 1.21.8, 1.21.10, 1.21.11, 26.1, 26.2, 26.3 and 26.4 (each also runs on the releases its Orbit jar covers, such
+as 1.21.6 to 1.21.8). Carry it inside your mod's jar (jar-in-jar). When several mods carry it, Fabric Loader runs the
+newest copy only, so your mod never needs Orbit installed. Every version and its sources are listed on
+[catalog.orbitcosmetics.dev](https://catalog.orbitcosmetics.dev/#/project/orbit-settings-api).
 
 ## Adding it to your mod
 
-It has no public Maven repository yet. Build it into your computer's own one (`~/.m2`) from Orbit's repository,
-once per Minecraft version you need:
-
-```sh
-./gradlew :Mod:26.3:publishSettingsApiPublicationToMavenLocal
-```
-
-Then, in your mod's `build.gradle`:
+It is in the Gravity Studios catalogue's Maven repository. In your mod's `build.gradle`:
 
 ```groovy
 repositories {
-	mavenLocal()
+	maven { url = 'https://api.orbitcosmetics.dev/v1/catalog/maven' }
 }
 
 dependencies {
@@ -46,6 +41,16 @@ dependencies {
 	include 'dev.orbit:orbit-settings-api:1.1.0+mc26.3'
 }
 ```
+
+Before 26.1 (where Minecraft is obfuscated and Loom remaps mods), use `modImplementation` instead of
+`implementation`. Sources jars are published too, so your IDE shows the library's code and comments.
+
+To try a change to the library in your mod before it is released, `./gradlew :Mod:26.3:publishSettingsApiPublicationToMavenLocal`
+in Orbit's repository puts it in your computer's own Maven repository (`~/.m2`), found through `mavenLocal()`.
+
+Releasing a new version (Orbit's maintainers): raise `settings_api_version` in `gradle.properties`, then
+`./gradlew settingsApiRelease` puts every Fabric version's jar and sources jar into Orbit Cloud's releases folder,
+where the catalogue and its Maven repository offer them.
 
 In your `fabric.mod.json`, name the class that registers your settings, and depend on the library:
 

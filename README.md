@@ -956,7 +956,9 @@ a mixin whose target is missing stops the game).
 Orbit's settings screens are built on a library of their own, **Orbit Settings API** (`Mod/src/settings`, MIT): other
 Fabric mods use it for settings screens in Orbit's look, in their own colours, and carry it inside their jar. Orbit's
 Fabric jars carry it too (`orbit-settings-api-mc<version>-<library version>.jar`, nested); on Forge and NeoForge it is
-part of Orbit's jar. How to use it: [Mod/src/settings/README.md](Mod/src/settings/README.md).
+part of Orbit's jar. Mod developers get it from the Gravity Studios catalogue's Maven repository
+(`https://api.orbitcosmetics.dev/v1/catalog/maven`, `dev.orbit:orbit-settings-api`); how to use it:
+[Mod/src/settings/README.md](Mod/src/settings/README.md). `./gradlew settingsApiRelease` releases a new version.
 
 ## How the EMF / Fresh Animations compatibility works
 

@@ -210,19 +210,21 @@ if (obfuscated) {
 	}
 }
 
-// The library for other mods' builds (published for 26.x, where Minecraft is not obfuscated):
-// dev.orbit:orbit-settings-api:<library version>+mc<version>, with its sources. Until it has a Maven host,
-// ./gradlew :Mod:26.3:publishSettingsApiPublicationToMavenLocal puts it in the computer's own Maven repository
-// (~/.m2), where other mods find it through mavenLocal().
+// The library's sources, published beside its jar (./gradlew settingsApiRelease, for the Gravity catalogue's Maven
+// repository; the jar is settingsReleaseJar: remapped where Minecraft is obfuscated, for Loom's modImplementation).
+def settingsSourcesJar = tasks.register('settingsSourcesJar', Jar) {
+	from sourceSets.settings.allSource
+	archiveBaseName = "orbit-settings-api-mc${project.minecraft_version}"
+	archiveVersion = project.settings_api_version
+	archiveClassifier = 'sources'
+	destinationDirectory = layout.buildDirectory.dir('libs')
+}
+
+// The library in the computer's own Maven repository (~/.m2), for trying a change in another mod before it is
+// released: ./gradlew :Mod:26.3:publishSettingsApiPublicationToMavenLocal, then mavenLocal() in that mod (26.x, where
+// Minecraft is not obfuscated).
 if (!obfuscated) {
 	apply plugin: 'maven-publish'
-	def settingsSourcesJar = tasks.register('settingsSourcesJar', Jar) {
-		from sourceSets.settings.allSource
-		archiveBaseName = "orbit-settings-api-mc${project.minecraft_version}"
-		archiveVersion = project.settings_api_version
-		archiveClassifier = 'sources'
-		destinationDirectory = layout.buildDirectory.dir('libs')
-	}
 	publishing {
 		publications {
 			settingsApi(MavenPublication) {

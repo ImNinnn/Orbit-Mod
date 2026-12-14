@@ -34,3 +34,39 @@ if (downloads.length) {
 		})
 		.catch(() => {});
 }
+
+// Other projects: Gravity Studios' projects, from the catalogue (Orbit itself left out), with their icons. The cards in
+// the page are shown without this.
+const projects = document.querySelector("[data-projects]");
+if (projects) {
+	fetch("https://api.orbitcosmetics.dev/v1/catalog/search?limit=24&index=downloads")
+		.then((response) => (response.ok ? response.json() : null))
+		.then((body) => {
+			const hits = body && Array.isArray(body.hits) ? body.hits.filter((hit) => hit.slug !== "orbit" && hit.slug !== "orbit-store") : [];
+			if (!hits.length) {
+				return;
+			}
+			projects.replaceChildren(...hits.map((hit) => {
+				const card = document.createElement("a");
+				card.className = "card project";
+				card.href = `https://catalog.orbitcosmetics.dev/#/project/${encodeURIComponent(hit.slug)}`;
+				const title = document.createElement("h3");
+				if (typeof hit.icon_url === "string" && hit.icon_url.startsWith("https://")) {
+					const icon = document.createElement("img");
+					icon.className = "project-icon";
+					icon.src = hit.icon_url;
+					icon.alt = "";
+					icon.width = 40;
+					icon.height = 40;
+					icon.loading = "lazy";
+					title.append(icon);
+				}
+				title.append(String(hit.title || hit.slug));
+				const text = document.createElement("p");
+				text.textContent = String(hit.description || "");
+				card.append(title, text);
+				return card;
+			}));
+		})
+		.catch(() => {});
+}
