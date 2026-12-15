@@ -103,6 +103,13 @@ public final class PhysicsPartScreen extends OrbitScreen {
 				value -> Component.literal(String.format(Locale.ROOT, "%.2f", value)),
 				value -> update(a, current(a).withResistance((float) value))));
 		}
+		// Bending away from blocks: how far, 0 for not at all.
+		ValueSlider avoid = addRenderableWidget(new ValueSlider(left() + labelWidth(), TOP + PhysicsLink.AXES * ROW_HEIGHT, column * 2 + 4, 0, PhysicsLink.MAX_AVOID_BLOCKS, 5,
+			cosmetic.avoidBlocksFor(bone),
+			value -> value < 1 ? Component.translatable("orbit_cosmetic.physics.avoid_blocks.off")
+				: Component.translatable("orbit_cosmetic.physics.avoid_blocks.max", Math.round(value)),
+			value -> OrbitClient.get().library().setAvoidBlocks(cosmetic, bone, (int) Math.round(value))));
+		avoid.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.physics.avoid_blocks.tooltip")));
 		int footerY = height - 28;
 		addRenderableWidget(new FlatButton(width / 2 - 154, footerY, 150, 20, Component.translatable("orbit_cosmetic.physics.remove_part"), null, FlatButton.Style.SECONDARY, b -> {
 			OrbitClient.get().library().removePhysics(cosmetic, bone);
@@ -163,7 +170,9 @@ public final class PhysicsPartScreen extends OrbitScreen {
 			graphics.text(font, Theme.clip(font, Component.translatable("orbit_cosmetic.physics.axis." + PhysicsLink.AXIS_NAMES[axis]), labelWidth() - 3),
 				left, TOP + axis * ROW_HEIGHT + 6, Theme.TEXT);
 		}
-		int y = TOP + PhysicsLink.AXES * ROW_HEIGHT + 6;
+		graphics.text(font, Theme.clip(font, Component.translatable("orbit_cosmetic.physics.avoid_blocks"), labelWidth() - 3),
+			left, TOP + PhysicsLink.AXES * ROW_HEIGHT + 6, Theme.TEXT);
+		int y = TOP + (PhysicsLink.AXES + 1) * ROW_HEIGHT + 6;
 		// Only as many help lines as fit above the footer buttons.
 		for (FormattedCharSequence line : font.split(Component.translatable("orbit_cosmetic.physics.help").withStyle(ChatFormatting.GRAY), rowWidth)) {
 			if (y + 9 > height - 32) {

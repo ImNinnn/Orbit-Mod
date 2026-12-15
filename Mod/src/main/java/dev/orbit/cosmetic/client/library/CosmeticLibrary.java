@@ -659,6 +659,19 @@ public final class CosmeticLibrary {
 		Map<String, List<AxisDrive>> updated = new LinkedHashMap<>(entry.savedPhysics);
 		updated.remove(key);
 		entry.savedPhysics = updated;
+		if (entry.model != null) {
+			entry.settingsRoot = CosmeticSettingsFile.withAvoidBlocks(entry.settingsRoot, entry.model, bone, 0);
+		}
+		writeSettings(entry);
+		changed();
+	}
+
+	/** How far a movement part bends away from blocks, in degrees (0: it goes through them). */
+	public void setAvoidBlocks(LocalCosmetic entry, int bone, int degrees) {
+		if (entry.model == null || bone < 0 || bone >= entry.model.bones().size()) {
+			return;
+		}
+		entry.settingsRoot = CosmeticSettingsFile.withAvoidBlocks(entry.settingsRoot, entry.model, bone, degrees);
 		writeSettings(entry);
 		changed();
 	}

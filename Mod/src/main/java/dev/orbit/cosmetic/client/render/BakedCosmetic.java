@@ -13,6 +13,8 @@ import dev.orbit.cosmetic.common.model.Quad;
 import dev.orbit.cosmetic.common.model.TextureStyles;
 import dev.orbit.cosmetic.common.protocol.AssetId;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -39,6 +41,7 @@ public final class BakedCosmetic {
 	final float[][][] meshes;
 	/** Bones per anchor, parents before children. */
 	final Map<Anchor, int[]> bonesByAnchor = new EnumMap<>(Anchor.class);
+	private Vector3f @Nullable [] reach;
 	/** Anchors that have at least one face to draw (directly or through descendants). */
 	final List<Anchor> drawnAnchors = new ArrayList<>();
 	/** The Figura pivot each group is (see FiguraPivot), or null, by group index. */
@@ -207,6 +210,42 @@ public final class BakedCosmetic {
 
 	int textureCount() {
 		return textureIds.length;
+	}
+
+	/**
+	 * How far a group's own geometry reaches from its pivot: its farthest corner, in its own space (blocks), or the
+	 * farthest of its groups' pivots when it draws nothing itself; null when it has neither. Bending away from blocks
+	 * checks points out to there.
+	 */
+	public @Nullable Vector3f reach(int bone) {
+		if (reach == null) {
+			List<Bone> bones = model.bones();
+			Vector3f[] result = new Vector3f[bones.size()];
+			for (Bone b : bones) {
+				Vector3f best = null;
+				for (Quad quad : b.quads()) {
+					for (int v = 0; v < 4; v++) {
+						Vector3f corner = new Vector3f(quad.positions()[v * 3], quad.positions()[v * 3 + 1], quad.positions()[v * 3 + 2]).div(16);
+						if (best == null || corner.lengthSquared() > best.lengthSquared()) {
+							best = corner;
+						}
+					}
+				}
+				if (best == null) {
+					for (Bone child : bones) {
+						if (child.parent() == b.index()) {
+							Vector3f at = new Vector3f(child.pivotX(), child.pivotY(), child.pivotZ()).div(16);
+							if (best == null || at.lengthSquared() > best.lengthSquared()) {
+								best = at;
+							}
+						}
+					}
+				}
+				result[b.index()] = best;
+			}
+			reach = result;
+		}
+		return bone >= 0 && bone < reach.length ? reach[bone] : null;
 	}
 
 	public boolean isReleased() {

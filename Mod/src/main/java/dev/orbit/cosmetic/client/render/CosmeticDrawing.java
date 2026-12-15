@@ -2,6 +2,7 @@ package dev.orbit.cosmetic.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.orbit.cosmetic.client.OrbitClient;
+import dev.orbit.cosmetic.client.anim.BlockAvoidance;
 import dev.orbit.cosmetic.client.anim.ParticleSystem;
 import dev.orbit.cosmetic.client.config.ClientConfig;
 import dev.orbit.cosmetic.client.gfx.OrbitCanvas;
@@ -50,6 +51,9 @@ public final class CosmeticDrawing {
 			if (particles != null && base != null) {
 				emit(particles, frame.pieces, body, poseStack, base, player, light);
 			}
+			if (!frame.preview && base != null) {
+				avoidBlocks(frame.pieces, body, poseStack, base, player);
+			}
 		} else if (frame.pick != null) {
 			frame.pick.reset();
 		}
@@ -62,6 +66,65 @@ public final class CosmeticDrawing {
 			// Lit from the front in menus: facing the viewer.
 			Vector3f normal = base.transformDirection(new Vector3f(right).cross(up)).normalize();
 			ParticleRenderer.submit(particles, 0, 0, 0, base, right, up, normal, new PoseStack(), canvas);
+		}
+	}
+
+	/** Parts bend away from blocks only on players this close to the viewer (blocks). */
+	private static final double AVOID_DISTANCE = 32;
+
+	/** Checks the parts that bend away from blocks against the world where they are drawn now. */
+	private static void avoidBlocks(List<RenderPiece> pieces, PlayerBody model, PoseStack poseStack, Matrix4f base, PlayerState player) {
+		net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+		net.minecraft.client.multiplayer.ClientLevel level = minecraft.level;
+		net.minecraft.world.entity.Entity viewer = minecraft.getCameraEntity();
+		boolean near = level != null && viewer != null && viewer.distanceToSqr(player.x(), player.y(), player.z()) <= AVOID_DISTANCE * AVOID_DISTANCE;
+		Matrix4f toPlayer = null;
+		for (RenderPiece piece : pieces) {
+			BlockAvoidance avoid = piece.avoid();
+			BakedCosmetic baked = piece.baked();
+			if (avoid == null || baked.isReleased() || piece.pose() == null) {
+				continue;
+			}
+			if (!near) {
+				avoid.relax();
+				continue;
+			}
+			if (toPlayer == null) {
+				toPlayer = new Matrix4f(base).invert();
+			}
+			Matrix4f toWearer = toPlayer;
+			List<Bone> bones = baked.model().bones();
+			java.util.Map<dev.orbit.cosmetic.common.model.Anchor, Matrix4f[]> matrices = new java.util.EnumMap<>(dev.orbit.cosmetic.common.model.Anchor.class);
+			java.util.Map<dev.orbit.cosmetic.common.model.Anchor, Matrix4f> parts = new java.util.EnumMap<>(dev.orbit.cosmetic.common.model.Anchor.class);
+			avoid.update(bones, piece.pose(), new BlockAvoidance.Placement() {
+				@Override
+				public Matrix4f parent(int index) {
+					Bone bone = bones.get(index);
+					dev.orbit.cosmetic.common.model.Anchor anchor = bone.anchor();
+					int[] anchorBones = baked.bonesByAnchor.get(anchor);
+					if (anchorBones == null || !piece.draws(anchor)) {
+						return null;
+					}
+					Matrix4f part = parts.computeIfAbsent(anchor, a -> {
+						poseStack.pushPose();
+						model.moveTo(a, poseStack);
+						piece.unshift(a, poseStack);
+						Matrix4f m = new Matrix4f(toWearer).mul(poseStack.last().pose());
+						poseStack.popPose();
+						return m;
+					});
+					if (bone.parent() < 0) {
+						return part;
+					}
+					Matrix4f[] own = matrices.computeIfAbsent(anchor, a -> CosmeticRenderer.boneMatrices(bones, anchorBones, piece.pose()));
+					return own[bone.parent()] == null ? null : new Matrix4f(part).mul(own[bone.parent()]);
+				}
+
+				@Override
+				public Vector3f reach(int index) {
+					return baked.reach(index);
+				}
+			}, level, player.x(), player.y(), player.z());
 		}
 	}
 

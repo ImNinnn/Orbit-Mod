@@ -109,6 +109,8 @@ public final class Wearer {
 		float scale = 1;
 		AnimationPlayer player;
 		final PhysicsState physics = new PhysicsState();
+		/** Its parts that bend away from blocks. */
+		final BlockAvoidance avoid = new BlockAvoidance();
 		BakedCosmetic boundTo;
 		PoseBuffer pose;
 
@@ -261,6 +263,7 @@ public final class Wearer {
 			}
 			int bones = baked.model().bones().size();
 			w.physics.setLinks(w.physicsLinks.stream().filter(link -> link.bone() < bones).toList());
+			w.avoid.setLinks(w.physicsLinks.stream().filter(link -> link.bone() < bones).toList());
 			if (w.player != null) {
 				if (newTimeline) {
 					w.player.restart();
@@ -399,6 +402,7 @@ public final class Wearer {
 			}
 			int bones = baked.model().bones().size();
 			w.physics.setLinks(w.physicsLinks.stream().filter(link -> link.bone() < bones).toList());
+			w.avoid.setLinks(w.physicsLinks.stream().filter(link -> link.bone() < bones).toList());
 			if (w.player != null) {
 				w.player.tick(time, motion);
 			}
@@ -518,6 +522,7 @@ public final class Wearer {
 					w.pose.reset();
 				}
 				w.physics.apply(partialTick, w.pose);
+				w.avoid.apply(w.pose);
 				if (cape) {
 					CapeSwing.apply(baked.model().bones(), baked.capeBones(), moving, w.pose);
 				}
@@ -525,7 +530,8 @@ public final class Wearer {
 			}
 			RenderPiece piece = new RenderPiece(baked, pose, w.style, w.particles).withSkin(skin)
 				.withFrames(w.textures.isEmpty() ? null : dev.orbit.cosmetic.common.anim.TextureAnimation.transforms(baked.model().textures(), w.textures, time))
-				.withArmor(equipment == null ? null : ArmorDress.of(baked.model(), w.armor, equipment));
+				.withArmor(equipment == null ? null : ArmorDress.of(baked.model(), w.armor, equipment))
+				.withAvoid(pose == null || w.avoid.isEmpty() ? null : w.avoid);
 			pieces.add(w.replaces != 0 ? piece.replacing(bodyParts[index]) : piece);
 			if (w.replaces != 0 && w.scale != 1) {
 				scale = w.scale;

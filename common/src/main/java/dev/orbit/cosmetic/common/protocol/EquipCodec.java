@@ -25,7 +25,9 @@ import java.util.List;
  * ({@code [tag: u8][length: u16][bytes]}, closed by tag 0). A reader skips the blocks it does not know, so later
  * versions add data without a new format. Blocks: 1, armor parts ({@code [count: u8]} then group (u16), slot (u8)
  * and flags (u8: 1 hides Minecraft's own piece) for each; see {@link ArmorPart}); 2, a body part's scale of the
- * player's look ({@code [hundredths: u16]}, only when not 1).
+ * player's look ({@code [hundredths: u16]}, only when not 1); 3, the movement parts that bend away from blocks
+ * ({@code [count: u8]} then group (u16) and the most they bend, in degrees (u8), for each; see
+ * {@link PhysicsLink#avoidBlocks}).
  *
  * <p>Orbit Cloud stores it as sent and only reads the asset IDs, so every client decodes and validates what other
  * players publish with {@link #decode}.
@@ -51,6 +53,7 @@ public final class EquipCodec {
 	private static final int MAX_EXTENSIONS = 32;
 	private static final int ARMOR = 1;
 	private static final int SCALE = 2;
+	private static final int AVOID_BLOCKS = 3;
 
 	private EquipCodec() {
 	}
@@ -111,6 +114,16 @@ public final class EquipCodec {
 					out.writeShort(part.bone());
 					out.writeByte(part.slot().ordinal());
 					out.writeByte(part.hideVanilla() ? 1 : 0);
+				}
+			}
+			List<PhysicsLink> avoiding = cosmetic.physics().subList(0, links).stream().filter(link -> link.avoidBlocks() > 0).toList();
+			if (!avoiding.isEmpty()) {
+				out.writeByte(AVOID_BLOCKS);
+				out.writeShort(1 + avoiding.size() * 3);
+				out.writeByte(avoiding.size());
+				for (PhysicsLink link : avoiding) {
+					out.writeShort(link.bone());
+					out.writeByte(link.avoidBlocks());
 				}
 			}
 			int scale = Math.round(cosmetic.scale() * 100);
@@ -220,6 +233,8 @@ public final class EquipCodec {
 						throw new ProtocolException("Bad scale");
 					}
 					scale = in.readUnsignedShort() / 100F;
+				} else if (tag == AVOID_BLOCKS) {
+					physics = readAvoidBlocks(in, length, physics);
 				} else {
 					// Skipped, as from a newer version.
 					in.readFixed(length);
@@ -228,6 +243,25 @@ public final class EquipCodec {
 			result.add(new EquippedCosmetic(asset, name, settings, physics, style, particles, replaces, animated, armor, scale));
 		}
 		in.expectEnd();
+		return result;
+	}
+
+	/** The movement parts with the ones in an avoid-blocks block set to bend away from blocks. */
+	private static List<PhysicsLink> readAvoidBlocks(ByteReader in, int length, List<PhysicsLink> physics) throws ProtocolException {
+		int count = in.readUnsignedByte();
+		if (count > MAX_PHYSICS_LINKS || length != 1 + count * 3) {
+			throw new ProtocolException("Bad avoid-blocks parts");
+		}
+		List<PhysicsLink> result = new ArrayList<>(physics);
+		for (int i = 0; i < count; i++) {
+			int bone = in.readUnsignedShort();
+			int degrees = in.readUnsignedByte();
+			for (int l = 0; l < result.size(); l++) {
+				if (result.get(l).bone() == bone) {
+					result.set(l, result.get(l).withAvoidBlocks(degrees));
+				}
+			}
+		}
 		return result;
 	}
 

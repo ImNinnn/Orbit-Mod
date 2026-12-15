@@ -317,6 +317,46 @@ public final class CosmeticSettingsFile {
 		return out;
 	}
 
+	/**
+	 * How far each movement part bends away from blocks ({@code "avoid_blocks": {"<group key>": {"part", "max"}}}),
+	 * in degrees by group index; parts that go through blocks are left out.
+	 */
+	public static Map<Integer, Integer> avoidBlocks(CosmeticModel model, JsonObject root) {
+		JsonObject avoid = object(root, "avoid_blocks");
+		Map<Integer, Integer> result = new LinkedHashMap<>();
+		if (avoid == null) {
+			return result;
+		}
+		for (Bone bone : model.bones()) {
+			JsonObject json = object(avoid, boneKey(bone));
+			int degrees = json == null ? 0 : Math.round(number(json, "max", 0));
+			if (degrees > 0) {
+				result.put(bone.index(), Math.min(PhysicsLink.MAX_AVOID_BLOCKS, degrees));
+			}
+		}
+		return result;
+	}
+
+	/** A copy of a settings file's JSON where a group bends up to {@code degrees} away from blocks (0: not at all). */
+	public static JsonObject withAvoidBlocks(JsonObject root, CosmeticModel model, int bone, int degrees) {
+		JsonObject out = root.deepCopy();
+		JsonObject avoid = object(out, "avoid_blocks");
+		if (avoid == null) {
+			avoid = new JsonObject();
+			out.add("avoid_blocks", avoid);
+		}
+		Bone b = model.bones().get(bone);
+		if (degrees <= 0) {
+			avoid.remove(boneKey(b));
+		} else {
+			JsonObject json = new JsonObject();
+			json.addProperty("part", b.name());
+			json.addProperty("max", Math.min(PhysicsLink.MAX_AVOID_BLOCKS, degrees));
+			avoid.add(boneKey(b), json);
+		}
+		return out;
+	}
+
 	/** Settings for a group that just became an emitter. */
 	public static ParticleSettings newEmitter(CosmeticModel model, int bone) {
 		return ParticleSettings.defaults(bone, ParticleEmitters.defaultTexture(model));

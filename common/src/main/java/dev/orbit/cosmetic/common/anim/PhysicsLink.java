@@ -8,9 +8,13 @@ import java.util.List;
  * Axes are in Blockbench terms: position X, Y, Z (pixels) then rotation X, Y, Z (degrees).
  *
  * @param bone index into the model's bones
+ * @param avoidBlocks how far the part may bend away from blocks it would go into, in degrees (0: it goes through
+ *                    them); see {@link #MAX_AVOID_BLOCKS}
  */
-public record PhysicsLink(int bone, List<AxisDrive> axes) {
+public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks) {
 	public static final int AXES = 6;
+	/** The most a part bends away from blocks, in degrees. */
+	public static final int MAX_AVOID_BLOCKS = 90;
 	public static final String[] AXIS_NAMES = {"position_x", "position_y", "position_z", "rotation_x", "rotation_y", "rotation_z"};
 
 	public PhysicsLink {
@@ -24,6 +28,15 @@ public record PhysicsLink(int bone, List<AxisDrive> axes) {
 			}
 		}
 		axes = List.of(normalized);
+		avoidBlocks = Math.max(0, Math.min(MAX_AVOID_BLOCKS, avoidBlocks));
+	}
+
+	public PhysicsLink(int bone, List<AxisDrive> axes) {
+		this(bone, axes, 0);
+	}
+
+	public PhysicsLink withAvoidBlocks(int degrees) {
+		return new PhysicsLink(bone, axes, degrees);
 	}
 
 	public static PhysicsLink empty(int bone) {
@@ -33,10 +46,11 @@ public record PhysicsLink(int bone, List<AxisDrive> axes) {
 	public PhysicsLink withAxis(int axis, AxisDrive drive) {
 		AxisDrive[] copy = axes.toArray(new AxisDrive[0]);
 		copy[axis] = drive;
-		return new PhysicsLink(bone, List.of(copy));
+		return new PhysicsLink(bone, List.of(copy), avoidBlocks);
 	}
 
+	/** Whether the part moves at all: with the wearer's movement, or away from blocks. */
 	public boolean active() {
-		return axes.stream().anyMatch(AxisDrive::active);
+		return avoidBlocks > 0 || axes.stream().anyMatch(AxisDrive::active);
 	}
 }

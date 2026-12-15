@@ -207,16 +207,22 @@ public final class LocalCosmetic {
 			return List.of();
 		}
 		List<PhysicsLink> links = new ArrayList<>();
+		Map<Integer, Integer> avoid = CosmeticSettingsFile.avoidBlocks(model, settingsRoot);
 		for (Map.Entry<String, List<AxisDrive>> entry : savedPhysics.entrySet()) {
 			for (Bone bone : model.bones()) {
 				String key = bone.uuid() != null ? bone.uuid() : "name:" + bone.name();
 				if (key.equals(entry.getKey())) {
-					links.add(new PhysicsLink(bone.index(), entry.getValue()));
+					links.add(new PhysicsLink(bone.index(), entry.getValue(), avoid.getOrDefault(bone.index(), 0)));
 					break;
 				}
 			}
 		}
 		return links;
+	}
+
+	/** How far a part bends away from blocks, in degrees (0: it goes through them). */
+	public int avoidBlocksFor(int bone) {
+		return model == null ? 0 : CosmeticSettingsFile.avoidBlocks(model, settingsRoot).getOrDefault(bone, 0);
 	}
 
 	/** The axes configured for a part, or null if it has no physics. */

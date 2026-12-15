@@ -1,6 +1,7 @@
 package dev.orbit.cosmetic.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.orbit.cosmetic.client.anim.BlockAvoidance;
 import dev.orbit.cosmetic.common.anim.ParticleSettings;
 import dev.orbit.cosmetic.common.anim.PoseBuffer;
 import dev.orbit.cosmetic.common.armor.ArmorDress;
@@ -21,14 +22,15 @@ import java.util.List;
  * @param replaces a body part: the vanilla parts in {@code anchors} are hidden
  * @param skin the wearer's skin, drawn on the model's player/skin textures (null: unknown, they keep their own pixels)
  * @param armor how its armor parts look on the wearer (null: it has none)
+ * @param avoid its parts that bend away from blocks (null: none does)
  */
 public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<ParticleSettings> particles, int overlay, int color, int anchors,
-	boolean replaces, @Nullable Identifier skin, float @Nullable [][] frames, @Nullable ArmorDress armor) {
+	boolean replaces, @Nullable Identifier skin, float @Nullable [][] frames, @Nullable ArmorDress armor, @Nullable BlockAvoidance avoid) {
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int ALL_ANCHORS = (1 << Anchor.values().length) - 1;
 
 	public RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<ParticleSettings> particles) {
-		this(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, WHITE, ALL_ANCHORS, false, null, null, null);
+		this(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, WHITE, ALL_ANCHORS, false, null, null, null, null);
 	}
 
 	public RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style) {
@@ -47,12 +49,12 @@ public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<
 
 	/** Hovered in a menu: slightly whitened. */
 	public RenderPiece hovered() {
-		return new RenderPiece(baked, pose, style, particles, OverlayTexture.pack(OverlayTexture.u(0.3F), OverlayTexture.v(false)), WHITE, anchors, replaces, skin, frames, armor);
+		return new RenderPiece(baked, pose, style, particles, OverlayTexture.pack(OverlayTexture.u(0.3F), OverlayTexture.v(false)), WHITE, anchors, replaces, skin, frames, armor, avoid);
 	}
 
 	/** Selected in a menu: slightly reddened. */
 	public RenderPiece selected() {
-		return new RenderPiece(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, 0xFFFFC4C4, anchors, replaces, skin, frames, armor);
+		return new RenderPiece(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, 0xFFFFC4C4, anchors, replaces, skin, frames, armor, avoid);
 	}
 
 	/**
@@ -92,7 +94,7 @@ public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<
 
 	/** A body part replacing these parts of the player (bits of {@link Anchor#ordinal()}). */
 	public RenderPiece replacing(int parts) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, parts, true, skin, frames, armor);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, parts, true, skin, frames, armor, avoid);
 	}
 
 	/**
@@ -100,15 +102,19 @@ public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<
 	 * texture of the model, or null.
 	 */
 	public RenderPiece withFrames(float @Nullable [][] value) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, replaces, skin, value, armor);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, replaces, skin, value, armor, avoid);
 	}
 
 	public RenderPiece withSkin(@Nullable Identifier value) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, replaces, value, frames, armor);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, replaces, value, frames, armor, avoid);
+	}
+
+	public RenderPiece withAvoid(@Nullable BlockAvoidance value) {
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, replaces, skin, frames, armor, value);
 	}
 
 	public RenderPiece withArmor(@Nullable ArmorDress value) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, replaces, skin, frames, value);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, replaces, skin, frames, value, avoid);
 	}
 
 	/** Minecraft's own armor pieces this cosmetic hides on its wearer (bits of ArmorSlot#bit). */
