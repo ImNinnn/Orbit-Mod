@@ -228,9 +228,55 @@ final class LobbyMesh {
 		private float oy;
 		private float oz;
 
+		/** The light's colour for each block and sky light level (16 * block + sky; red, green, blue), or null. */
+		private final float @org.jspecify.annotations.Nullable [] lightmap;
+
 		Builder(LobbyWorld world, Vector3fc toCamera) {
 			this.world = world;
 			this.toCamera = toCamera;
+			lightmap = world.skyFactor < 0 ? null : lightmap(world, Minecraft.getInstance().options.gamma().get().floatValue());
+		}
+
+		/**
+		 * The game's lightmap (its lightmap shader, without the flicker of block light or effects such as night vision),
+		 * from the light the world had: the lobby is as light as the world was, in rain and at night too, at the
+		 * Brightness option.
+		 */
+		private static float[] lightmap(LobbyWorld world, float brightness) {
+			float[] sky = rgb(world.skyLight);
+			float[] ambient = rgb(world.ambientLight);
+			float[] tint = rgb(world.blockLightTint);
+			float[] map = new float[16 * 16 * 3];
+			for (int block = 0; block < 16; block++) {
+				float blockLevel = block / 15F;
+				float blockBrightness = brightness(blockLevel) * 1.4F;
+				// Weak block light takes the tint (orange), strong light and none are white.
+				float white = 0.9F * (2 * blockLevel - 1) * (2 * blockLevel - 1);
+				for (int skyLevel = 0; skyLevel < 16; skyLevel++) {
+					float skyBrightness = brightness(skyLevel / 15F) * world.skyFactor;
+					float[] color = new float[3];
+					for (int c = 0; c < 3; c++) {
+						float blockColor = tint[c] + (1 - tint[c]) * white;
+						color[c] = Math.max(0, Math.min(1, ambient[c] + sky[c] * skyBrightness + blockColor * blockBrightness));
+					}
+					// The Brightness option lifts the dark colours.
+					float most = Math.max(color[0], Math.max(color[1], color[2]));
+					float inverted = 1 - most;
+					float lifted = most > 0 ? (1 - inverted * inverted * inverted * inverted) / most : 0;
+					for (int c = 0; c < 3; c++) {
+						map[(block * 16 + skyLevel) * 3 + c] = color[c] + (color[c] * lifted - color[c]) * brightness;
+					}
+				}
+			}
+			return map;
+		}
+
+		private static float brightness(float level) {
+			return level / (4 - 3 * level);
+		}
+
+		private static float[] rgb(int color) {
+			return new float[] {(color >> 16 & 255) / 255F, (color >> 8 & 255) / 255F, (color & 255) / 255F};
 		}
 
 		void offset(float x, float y, float z) {
@@ -339,6 +385,13 @@ final class LobbyMesh {
 
 		/** A colour in the world's light, fading towards the edges. */
 		private int lit(int color, int light, float x, float z) {
+			int alpha = Math.round((color >>> 24) * Math.max(0, fade(x, z)));
+			if (lightmap != null) {
+				int at = ((light >> 4 & 15) * 16 + (light >> 20 & 15)) * 3;
+				return alpha << 24 | Math.round((color >> 16 & 255) * lightmap[at]) << 16 | Math.round((color >> 8 & 255) * lightmap[at + 1]) << 8
+					| Math.round((color & 255) * lightmap[at + 2]);
+			}
+			// A lobby saved before its light was kept: near enough.
 			float sky = curve(light >> 20 & 15) * (1 - world.skyDarken / 11F * 0.78F);
 			float block = curve(light >> 4 & 15);
 			float night = world.skyDarken / 11F;
@@ -347,7 +400,6 @@ final class LobbyMesh {
 			float red = least + (1 - least) * Math.min(1, Math.max(sky * (1 - night * 0.35F), block));
 			float green = least * 0.97F + (1 - least) * Math.min(1, Math.max(sky * (1 - night * 0.2F), block * 0.9F));
 			float blue = least + (1 - least) * Math.min(1, Math.max(sky, block * 0.74F));
-			int alpha = Math.round((color >>> 24) * Math.max(0, fade(x, z)));
 			return alpha << 24 | Math.round((color >> 16 & 255) * red) << 16 | Math.round((color >> 8 & 255) * green) << 8 | Math.round((color & 255) * blue);
 		}
 

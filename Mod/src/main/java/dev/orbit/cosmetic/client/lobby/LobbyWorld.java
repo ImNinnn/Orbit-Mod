@@ -54,7 +54,7 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	/** Blocks kept under and over the feet. */
 	static final int DOWN = 24;
 	static final int HEIGHT = 48;
-	private static final int FORMAT = 6;
+	private static final int FORMAT = 7;
 	/** At most this many entities are kept, the nearest to the feet. */
 	private static final int MOST_ENTITIES = 256;
 	private static final int MOST_BLOCK_ENTITIES = 512;
@@ -102,6 +102,15 @@ public final class LobbyWorld implements BlockAndTintGetter {
 	int sky = OVERWORLD_SKY;
 	int skyColor = 0x78A7FF;
 	int fogColor = 0xC0D8FF;
+	/**
+	 * The light as the game's lightmap made it when the world was left (see LobbyMesh.Builder.light): how strong the sky's
+	 * light was, its colour, the light everywhere and the tint of block light (RGB). Rain and the time of day change the
+	 * first two. A sky factor below 0: a lobby saved before these were kept.
+	 */
+	float skyFactor = -1;
+	int skyLight = 0xFFFFFF;
+	int ambientLight;
+	int blockLightTint = 0xFFFFFF;
 
 	/** What floats in the air of the biome (ash, spores). */
 	List<AmbientParticle> particles = List.of();
@@ -147,6 +156,10 @@ public final class LobbyWorld implements BlockAndTintGetter {
 			: skybox == net.minecraft.world.level.dimension.DimensionType.Skybox.OVERWORLD ? OVERWORLD_SKY : NO_SKY;
 		world.skyColor = rgb(level.environmentAttributes().getValue(EnvironmentAttributes.SKY_COLOR, feet));
 		world.fogColor = rgb(level.environmentAttributes().getValue(EnvironmentAttributes.FOG_COLOR, feet));
+		world.skyFactor = level.environmentAttributes().getValue(EnvironmentAttributes.SKY_LIGHT_FACTOR, feet);
+		world.skyLight = rgb(level.environmentAttributes().getValue(EnvironmentAttributes.SKY_LIGHT_COLOR, feet));
+		world.ambientLight = rgb(level.environmentAttributes().getValue(EnvironmentAttributes.AMBIENT_LIGHT_COLOR, feet));
+		world.blockLightTint = rgb(level.environmentAttributes().getValue(EnvironmentAttributes.BLOCK_LIGHT_TINT, feet));
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int y = 0; y < HEIGHT; y++) {
 			for (int z = 0; z < SIZE; z++) {
@@ -336,6 +349,10 @@ public final class LobbyWorld implements BlockAndTintGetter {
 				NbtIo.write(entity, out);
 			}
 			out.writeInt(ridden);
+			out.writeFloat(skyFactor);
+			out.writeInt(skyLight);
+			out.writeInt(ambientLight);
+			out.writeInt(blockLightTint);
 		}
 		Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
 	}
@@ -411,6 +428,12 @@ public final class LobbyWorld implements BlockAndTintGetter {
 					world.entities.add(NbtIo.read(in, NbtAccounter.create(1 << 20)));
 				}
 				world.ridden = in.readInt();
+			}
+			if (format >= 7) {
+				world.skyFactor = in.readFloat();
+				world.skyLight = in.readInt();
+				world.ambientLight = in.readInt();
+				world.blockLightTint = in.readInt();
 			}
 			return world;
 		} catch (RuntimeException e) {
