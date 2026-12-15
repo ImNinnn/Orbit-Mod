@@ -82,7 +82,7 @@ public final class CosmeticRenderer {
 	/**
 	 * Draws the armor groups that show (see ArmorDress) as Minecraft draws armor: each face with the worn material's
 	 * texture where the model has one (else its own), tinted for dyed leather, then the leather overlay untinted, then
-	 * the glint.
+	 * the trim, then the glint.
 	 */
 	private static void drawArmor(BakedCosmetic baked, RenderPiece piece, ArmorDress dress, int[] bones, Matrix4f[] matrices, PoseStack poseStack, OrbitCanvas canvas, int light) {
 		int style = piece.style();
@@ -110,8 +110,14 @@ public final class CosmeticRenderer {
 					canvas.draw(poseStack, baked.texture(overlay, style), OrbitCanvas.Look.ARMOR, 1,
 						(posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), null));
 				}
+				int trim = dress.trim[bone];
+				if (trim >= 0) {
+					int trimColor = multiply(piece.color(), dress.trimTint[bone]);
+					canvas.draw(poseStack, baked.texture(trim, style), OrbitCanvas.Look.ARMOR, 2,
+						(posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), trimColor, null));
+				}
 				if (glint && !OrbitCanvas.GLINT_DRAWS_TEXTURE) {
-					canvas.drawGlint(poseStack, image, 2, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), null));
+					canvas.drawGlint(poseStack, image, 3, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), null));
 				}
 			}
 		}

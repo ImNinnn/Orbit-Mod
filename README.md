@@ -815,16 +815,23 @@ wears something in its slot (helmet, chestplate, leggings, boots, or elytra), an
 what they wear. In game, open the cosmetic's **Armor** tab, click **Add armor part** and choose a group (up to 32);
 groups named like Figura's (`HelmetPivot`, `LeftBootPivot`, `elytra`...) get the right slot at once. Each part can
 also hide Minecraft's own piece in its slot (**Hide own**). The player next to the list wears a test outfit (any
-material, a leather dye, enchanted or not) so you can check the textures without the armor.
+material, including copper and any modded material the cosmetic has a texture for, a leather dye, a trim, enchanted
+or not) so you can check the textures without the armor.
 
-* Textures: `armor_<material>` or `<material>_armor` (any case: `armor_diamond`, `gold_armor`, `armor_netherite`,
-  `armor_chainmail`, `armor_turtle`..., as the game names the material; modded armor uses its own material's name),
-  with `armor_default` for armor no texture is named for. A part with none of them keeps its own textures. Every face
+* Textures: `armor_<material>` or `<material>_armor` (any case: `armor_diamond`, `gold_armor`, `armor_copper`,
+  `armor_chainmail`, `armor_turtle`..., as the game names the material; modded armor uses its own material's name;
+  Minecraft's own file names such as `diamond_layer_1` work too), with `armor_default` for armor no texture is
+  named for. A part with none of them keeps its own textures. Every face
   of the part is drawn with that texture, so map the parts onto the same layout in each.
 * Elytra parts are drawn with a texture named `elytra`. A chestplate part hides while an elytra is worn, and the
   other way round.
 * Dyed leather tints the part with its colour; then `armor_leather_overlay` (if there is one) is drawn over it
   untinted, as Minecraft does. Enchanted armor shimmers.
+* Armor trims: a texture named `trim_<pattern>` (or `<pattern>_trim`), with the pattern as the game names it
+  (`trim_sentry`, `trim_coast`, `trim_wayfinder`, a modded pattern's name), is drawn over the part, tinted with the
+  colour of the trim's material, as Minecraft colours its grey trim textures. `trim_<pattern>_<material>`
+  (`trim_sentry_gold`) is drawn as painted for that material. A trim with a pattern no texture is named for uses the
+  first trim texture of the model.
 
 ### Figura pivots
 

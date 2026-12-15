@@ -32,8 +32,10 @@ import java.util.Locale;
 public final class ArmorScreen extends OrbitScreen {
 	private static final int ROW_HEIGHT = 24;
 	private static final int TOP = SettingsTabs.HEIGHT + 64;
-	/** The test outfits: "as modelled" (null), nothing, then each material. */
-	private static final List<String> OUTFITS = Arrays.asList(null, "none", "leather", "chainmail", "iron", "gold", "diamond", "netherite", "turtle", ArmorTextures.ELYTRA);
+	/** The test outfits: "as modelled" (null), nothing, then each vanilla material (the model's own come after, see outfits()). */
+	private static final List<String> OUTFITS = Arrays.asList(null, "none", "leather", "chainmail", "iron", "copper", "gold", "diamond", "netherite", "turtle", ArmorTextures.ELYTRA);
+	/** The colour of a test trim without a material in its texture's name: Minecraft's gold trim. */
+	private static final int TEST_TRIM_COLOR = 0xDEB12D;
 	/** Dyes for leather in the test outfit: undyed, then a few of the game's dye colours. */
 	private static final List<Integer> DYES = List.of(ArmorWorn.UNDYED_LEATHER, 0xB02E26, 0x3C44AA, 0x5E7C16, 0xF9FFFE, 0x1D1D21, 0xC74EBD);
 
@@ -41,6 +43,8 @@ public final class ArmorScreen extends OrbitScreen {
 	private static String outfit = "diamond";
 	private static int dye = ArmorWorn.UNDYED_LEATHER;
 	private static boolean glint;
+	/** The test trim: a trim texture's key (see ArmorTextures#trimKey), or null for none. */
+	private static String trim;
 
 	private final LocalCosmetic cosmetic;
 	private final MotionPreview preview;
@@ -51,6 +55,29 @@ public final class ArmorScreen extends OrbitScreen {
 		this.cosmetic = cosmetic;
 		this.preview = new MotionPreview(cosmetic);
 		preview.setEquipment(testOutfit());
+	}
+
+	/** The test outfits: vanilla's, then the materials only this model has textures for (modded armor). */
+	private List<String> outfits() {
+		List<String> all = new java.util.ArrayList<>(OUTFITS);
+		if (cosmetic.model() != null) {
+			for (String material : ArmorTextures.materials(cosmetic.model().textures())) {
+				if (!all.contains(material)) {
+					all.add(material);
+				}
+			}
+		}
+		return all;
+	}
+
+	/** The test trims: none, then each trim texture of the model. */
+	private List<String> trims() {
+		List<String> all = new java.util.ArrayList<>();
+		all.add(null);
+		if (cosmetic.model() != null) {
+			all.addAll(ArmorTextures.trims(cosmetic.model().textures()));
+		}
+		return all;
 	}
 
 	/** What the preview player wears. */
@@ -65,6 +92,15 @@ public final class ArmorScreen extends OrbitScreen {
 		if (!outfit.equals("none")) {
 			for (ArmorSlot slot : List.of(ArmorSlot.HEAD, ArmorSlot.CHEST, ArmorSlot.LEGS, ArmorSlot.FEET)) {
 				worn.set(slot, outfit, dye, glint);
+				if (trim != null) {
+					// trim_sentry_gold is the sentry pattern in gold, as painted; trim_sentry is tinted like gold.
+					int split = trim.lastIndexOf('_');
+					if (split > 0) {
+						worn.trim(slot, trim.substring(0, split), trim.substring(split + 1), 0xFFFFFF);
+					} else {
+						worn.trim(slot, trim, "gold", TEST_TRIM_COLOR);
+					}
+				}
 			}
 		}
 		return worn;
@@ -90,10 +126,18 @@ public final class ArmorScreen extends OrbitScreen {
 		int rowWidth = rowWidth();
 		int left = left();
 
-		// The test outfit: material, leather dye, glint.
-		int third = (rowWidth - 8) / 3;
+		// The test outfit: material, leather dye, trim, glint.
+		int third = (rowWidth - 12) / 4;
 		int testY = SettingsTabs.HEIGHT + 36;
-		addRenderableWidget(FlatCycle.of(left, testY, third, 20, Component.translatable("orbit_cosmetic.armor.test"), OUTFITS, outfit, ArmorScreen::outfitName,
+		List<String> outfits = outfits();
+		if (!outfits.contains(outfit)) {
+			outfit = "diamond";
+		}
+		List<String> trims = trims();
+		if (!trims.contains(trim)) {
+			trim = null;
+		}
+		addRenderableWidget(FlatCycle.of(left, testY, third, 20, Component.translatable("orbit_cosmetic.armor.test"), outfits, outfit, ArmorScreen::outfitName,
 			v -> Component.translatable("orbit_cosmetic.armor.test.tooltip"), v -> {
 				outfit = v;
 				rebuildWidgets();
@@ -105,7 +149,14 @@ public final class ArmorScreen extends OrbitScreen {
 				preview.setEquipment(testOutfit());
 			}));
 		dyeButton.active = "leather".equals(outfit);
-		addRenderableWidget(FlatCycle.onOff(left + 2 * (third + 4), testY, third, 20, Component.translatable("orbit_cosmetic.armor.glint"), glint,
+		FlatButton trimButton = addRenderableWidget(FlatCycle.of(left + 2 * (third + 4), testY, third, 20, Component.translatable("orbit_cosmetic.armor.trim"), trims, trim,
+			v -> v == null ? Component.translatable("orbit_cosmetic.armor.trim.none") : Component.literal(v),
+			v -> Component.translatable("orbit_cosmetic.armor.trim.tooltip"), v -> {
+				trim = v;
+				preview.setEquipment(testOutfit());
+			}));
+		trimButton.active = trims.size() > 1 && outfit != null && !outfit.equals("none") && !outfit.equals(ArmorTextures.ELYTRA);
+		addRenderableWidget(FlatCycle.onOff(left + 3 * (third + 4), testY, third, 20, Component.translatable("orbit_cosmetic.armor.glint"), glint,
 			Component.translatable("orbit_cosmetic.armor.glint.tooltip"), v -> {
 				glint = v;
 				preview.setEquipment(testOutfit());
@@ -201,7 +252,9 @@ public final class ArmorScreen extends OrbitScreen {
 	}
 
 	private static Component outfitName(String value) {
-		return Component.translatable("orbit_cosmetic.armor.test." + (value == null ? "model" : value));
+		// A modded material shows its name as it is.
+		return value == null ? Component.translatable("orbit_cosmetic.armor.test.model")
+			: Component.translatableWithFallback("orbit_cosmetic.armor.test." + value, value.replace('_', ' '));
 	}
 
 	@Override

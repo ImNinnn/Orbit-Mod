@@ -8,7 +8,8 @@ import java.util.List;
 
 /**
  * How a cosmetic's armor parts look on one wearer this frame, per group: hidden (the slot is empty), or drawn with
- * the texture of the worn material, tinted (dyed leather), with the leather overlay and the enchantment glint.
+ * the texture of the worn material, tinted (dyed leather), with the leather overlay, the armor trim and the
+ * enchantment glint.
  * Groups inside an armor part go with it, unless they are armor parts of their own.
  */
 public final class ArmorDress {
@@ -24,6 +25,9 @@ public final class ArmorDress {
 	public final int[] tint;
 	/** The texture drawn untinted over each armor group (the leather overlay), or -1. */
 	public final int[] overlay;
+	/** The trim texture drawn over each armor group (index in the model), or -1, and its ARGB tint. */
+	public final int[] trim;
+	public final int[] trimTint;
 	/** Whether each armor group shimmers. */
 	public final boolean[] glint;
 	/** Minecraft's own pieces the cosmetic hides (bits of {@link ArmorSlot#bit}), among those worn. */
@@ -35,7 +39,11 @@ public final class ArmorDress {
 		texture = new int[bones];
 		tint = new int[bones];
 		overlay = new int[bones];
+		trim = new int[bones];
+		trimTint = new int[bones];
 		glint = new boolean[bones];
+		Arrays.fill(trim, -1);
+		Arrays.fill(trimTint, WHITE);
 		Arrays.fill(texture, -1);
 		Arrays.fill(tint, WHITE);
 		Arrays.fill(overlay, -1);
@@ -80,6 +88,14 @@ public final class ArmorDress {
 			if (material.equals(ArmorTextures.LEATHER)) {
 				dress.tint[i] = 0xFF000000 | worn.dye(slot);
 				dress.overlay[i] = ArmorTextures.find(model.textures(), ArmorTextures.LEATHER_OVERLAY);
+			}
+			String pattern = worn.trim(slot);
+			if (pattern != null) {
+				int found = ArmorTextures.findTrim(model.textures(), pattern, worn.trimMaterial(slot));
+				if (found >= 0) {
+					dress.trim[i] = found / 2;
+					dress.trimTint[i] = found % 2 == 1 ? 0xFF000000 | worn.trimColor(slot) : WHITE;
+				}
 			}
 		}
 		return dress;
