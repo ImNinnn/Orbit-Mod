@@ -760,8 +760,9 @@ like a chest lid that opens but never sinks into the chest. Up to 16 parts per c
 it live: set its speed forward, sideways and up under it, and the background moves to show how fast it goes.
 
 **Avoid blocks**, under the axes, makes a part bend away from blocks it would go into, up to the angle set: a tail
-lifts off the floor, a cape slides along a wall. Groups inside it can avoid blocks too, so a tail curls along what it
-touches. Its resistance slows the bend. Only players within 32 blocks are checked.
+lifts off the floor, a cape slides along a wall. The whole part is checked, groups inside it included, so for a chain
+(a tendril made of segments) setting it on the first group is enough; groups inside can avoid blocks too, to curl
+along what they touch. Its resistance slows the bend. Only players within 32 blocks are checked.
 
 ### Particles
 

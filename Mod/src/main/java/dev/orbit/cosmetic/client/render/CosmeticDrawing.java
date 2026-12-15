@@ -121,11 +121,60 @@ public final class CosmeticDrawing {
 				}
 
 				@Override
-				public Vector3f reach(int index) {
-					return baked.reach(index);
+				public List<Vector3f> points(int index) {
+					int[] anchorBones = baked.bonesByAnchor.get(bones.get(index).anchor());
+					Matrix4f[] own = matrices.computeIfAbsent(bones.get(index).anchor(), a -> CosmeticRenderer.boneMatrices(bones, anchorBones, piece.pose()));
+					return own[index] == null ? null : avoidPoints(bones, anchorBones, own, index, baked);
 				}
 			}, level, player.x(), player.y(), player.z());
 		}
+	}
+
+	/**
+	 * Points to check on a part that avoids blocks, in its own space: a few along its own geometry, and the joint and
+	 * far end of every group inside it, posed as they are drawn.
+	 */
+	private static List<Vector3f> avoidPoints(List<Bone> bones, int[] anchorBones, Matrix4f[] matrices, int part, BakedCosmetic baked) {
+		List<Vector3f> points = new java.util.ArrayList<>();
+		Vector3f reach = baked.reach(part);
+		if (reach != null) {
+			points.add(new Vector3f(reach).mul(0.34F));
+			points.add(new Vector3f(reach).mul(0.67F));
+			points.add(new Vector3f(reach));
+		}
+		Matrix4f back = null;
+		for (int index : anchorBones) {
+			if (index == part || matrices[index] == null || !inside(bones, index, part)) {
+				continue;
+			}
+			if (back == null) {
+				back = new Matrix4f(matrices[part]).invert();
+			}
+			// From the group's space to the part's.
+			Matrix4f toPart = new Matrix4f(back).mul(matrices[index]);
+			points.add(toPart.transformPosition(new Vector3f()));
+			Vector3f end = baked.reach(index);
+			if (end != null) {
+				points.add(toPart.transformPosition(new Vector3f(end)));
+			}
+			if (points.size() >= MAX_AVOID_POINTS) {
+				break;
+			}
+		}
+		return points;
+	}
+
+	/** At most this many points are checked on a part (each costs a few block lookups per frame). */
+	private static final int MAX_AVOID_POINTS = 32;
+
+	/** Whether a group is somewhere inside another. */
+	private static boolean inside(List<Bone> bones, int index, int ancestor) {
+		for (int at = bones.get(index).parent(); at >= 0; at = bones.get(at).parent()) {
+			if (at == ancestor) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Gives every enabled emitter of the worn cosmetics (and the emote) the chance to spawn a particle where it is. */

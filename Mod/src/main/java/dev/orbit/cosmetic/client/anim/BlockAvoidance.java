@@ -17,8 +17,8 @@ import java.util.List;
 
 /**
  * Bends a worn cosmetic's movement parts away from blocks they would go into (PhysicsLink#avoidBlocks): a tail
- * lifts off the floor, a cape slides along a wall. Where each part is drawn, a few points along it (out to its
- * farthest corner) are checked against the blocks' collision shapes; while any is inside, the part bends a step
+ * lifts off the floor, a cape slides along a wall. Where each part is drawn, points along it and the groups inside it
+ * are checked against the blocks' collision shapes; while any is inside, the part bends a step
  * further around its pivot, about X or Z, whichever way frees a point at the smallest angle, up to its limit; once
  * clear it eases back while that stays clear. The bend is added to the part's pose for the next frame ({@link #apply}). Parents come before
  * their groups, so a chain of parts curls along what it touches.
@@ -28,7 +28,6 @@ public final class BlockAvoidance {
 	private static final float LOOK_AHEAD = (float) Math.toRadians(15);
 	/** How fast a part bends with no resistance, in radians per second. */
 	private static final float SPEED = (float) Math.toRadians(300);
-	private static final float[] SAMPLES = {0.34F, 0.67F, 1.0F};
 
 	private int[] bones = new int[0];
 	private float[] limits = new float[0];
@@ -91,13 +90,16 @@ public final class BlockAvoidance {
 		lastNanos = 0;
 	}
 
-	/** Where a part's parent is (blocks, world axes, from the wearer's feet), and how far its geometry reaches. */
+	/** Where a part's parent is (blocks, world axes, from the wearer's feet), and the points to check on the part. */
 	public interface Placement {
 		/** The parent's transform to the wearer's space, or null when the part is not drawn now. */
 		Matrix4f parent(int bone);
 
-		/** The part's farthest corner from its pivot, in its own space (blocks), or null when it has no geometry. */
-		Vector3f reach(int bone);
+		/**
+		 * Points along the part and every group inside it as they are posed now, in the part's own space (blocks),
+		 * or null when it has no geometry: a tendril made of a chain of groups is checked all along.
+		 */
+		List<Vector3f> points(int bone);
 	}
 
 	/**
@@ -116,8 +118,8 @@ public final class BlockAvoidance {
 		for (int i = 0; i < bones.length; i++) {
 			Bone bone = allBones.get(bones[i]);
 			Matrix4f parent = placement.parent(bones[i]);
-			Vector3f reach = placement.reach(bones[i]);
-			if (parent == null || reach == null) {
+			List<Vector3f> reach = placement.points(bones[i]);
+			if (parent == null || reach == null || reach.isEmpty()) {
 				continue;
 			}
 			float step = speeds[i] * seconds;
@@ -167,7 +169,7 @@ public final class BlockAvoidance {
 	}
 
 	/** How many points along the part are inside blocks with its rotation changed by {@code x} and {@code z}. */
-	private static int inside(Where where, Matrix4f parent, Bone bone, PoseBuffer pose, Vector3f reach, float x, float z) {
+	private static int inside(Where where, Matrix4f parent, Bone bone, PoseBuffer pose, List<Vector3f> points, float x, float z) {
 		int o = bone.index() * 3;
 		Matrix4f world = new Matrix4f(parent)
 			.translate((bone.pivotX() + pose.position[o]) / 16F, (bone.pivotY() + pose.position[o + 1]) / 16F, (bone.pivotZ() + pose.position[o + 2]) / 16F)
@@ -175,8 +177,8 @@ public final class BlockAvoidance {
 			.scale(pose.scale[o], pose.scale[o + 1], pose.scale[o + 2]);
 		int count = 0;
 		Vector3f point = new Vector3f();
-		for (float fraction : SAMPLES) {
-			world.transformPosition(point.set(reach).mul(fraction));
+		for (Vector3f at : points) {
+			world.transformPosition(point.set(at));
 			if (solid(where.level(), where.x() + point.x, where.y() + point.y, where.z() + point.z)) {
 				count++;
 			}
