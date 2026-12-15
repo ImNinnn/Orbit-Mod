@@ -915,22 +915,25 @@ emote plays. Its animations are known by name:
 | Animation | Plays |
 |---|---|
 | `PLAY` | Once, at the start |
-| `LOOP` (or `IDLE`) | Then over and over, until the emote stops |
-| `WALKING` | Instead of `LOOP` while you walk (and while you sprint, without `SPRINTING`) |
-| `SPRINTING` | Instead of `LOOP` while you sprint |
-| `BACKWARDS` | Instead of `LOOP` while you walk backwards (else `WALKING`) |
+| `LOOP` (or `IDLE`) | Then over and over, until the emote stops, when no state animation plays |
+| a player state | While the player is in it (Mobile emotes) |
 
-An emote needs `PLAY`, `LOOP` or both. One with `WALKING`, `SPRINTING` or `BACKWARDS` is made for moving, so it
-is always *Mobile*. Click **+** in the Emotes section for a new emote from a template, straight in
-`Orbit/Emotes/new_emote/`, with an example `PLAY` (a wave).
+The player states are those of Figura's EZAnims script, the same as for cosmetics (see Animations above): `idle`,
+`walk`, `walkback`, `sprint`, `crouch`, `crouchwalk`, `jumpup`, `jumpdown`, `fall`, `swim`, `crawl`, `elytra`,
+`fly`, `climb`, `sit`, `sleep`, `hurt`, `death`, and hand actions such as `attackR`, `mineR`, `eatR`, `blockR` or
+`bowR`, with EZAnims' fallbacks (a sprint plays `walk` when there is no `sprint`). Orbit's older `WALKING`,
+`SPRINTING` and `BACKWARDS` still work. An emote with state animations can replace every vanilla animation, and is
+always *Mobile*. An emote needs `PLAY`, `LOOP` or one of them. Click **+** in the Emotes section for a new emote
+from a template, straight in `Orbit/Emotes/new_emote/`, with an example `PLAY` (a wave).
 
 * **Playing**: hold **R** to open the emote wheel, point at an emote and let go of the key. The last emote
   you pointed at stays chosen, so you can let go anywhere. Clicking an emote plays it too.
 * **Wheels**: in the Orbit menu's Emotes section, select an emote and click a slot of the wheel (right-click
   empties a slot). The arrows (or the mouse wheel) switch between wheels; **New** adds one (up to 10).
 * **Camera**: an emote switches to the third-person view, and back when it ends.
-* **Stopping**: crouch. *Standard* emotes (the default) also stop when you move or jump; *Mobile* emotes,
-  made for walking and running animations, keep playing.
+* **Stopping**: *Standard* emotes (the default) stop when you move, jump or crouch. A *Mobile* emote stays on,
+  whatever you do, until you select it again or play another Mobile emote. A Standard emote played while a Mobile
+  one is on plays on top of it, and the Mobile emote comes back when it ends.
 * **Settings**: select an emote and click **Settings** for its particles and its mode (*Standard* or *Mobile*).
 
 ## Security

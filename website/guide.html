@@ -205,8 +205,9 @@
     └── HEAD</code></pre>
 			<ul>
 				<li>Animate the groups in the Animate tab. Parts you don't animate keep their normal pose, so the head still follows where the player looks.</li>
-				<li><code>PLAY</code> plays once; <code>LOOP</code> (or <code>IDLE</code>) loops until the player crouches (or moves, for Standard emotes). With both, <code>PLAY</code> plays first, then <code>LOOP</code>.</li>
-				<li>For emotes you can walk with: <code>WALKING</code>, <code>SPRINTING</code> and <code>BACKWARDS</code> loop instead of <code>LOOP</code> while the player moves that way (<code>WALKING</code> also while sprinting or going backwards when those are missing). An emote with them is always Mobile.</li>
+				<li><code>PLAY</code> plays once; <code>LOOP</code> (or <code>IDLE</code>) loops until the emote stops. With both, <code>PLAY</code> plays first, then <code>LOOP</code>.</li>
+				<li>Mobile emotes: any other animation is named after a player state of Figura's EZAnims (<code>idle</code>, <code>walk</code>, <code>sprint</code>, <code>crouch</code>, <code>jumpup</code>, <code>fall</code>, <code>swim</code>, <code>elytra</code>, <code>sit</code>, <code>attackR</code>, <code>mineR</code>, <code>eatR</code>…, the same as for cosmetics) and plays while the player is in it, with EZAnims' fallbacks, so an emote can replace every vanilla animation. <code>LOOP</code> plays when none does. The older <code>WALKING</code>, <code>SPRINTING</code> and <code>BACKWARDS</code> still work. An emote with them is always Mobile.</li>
+				<li>A Standard emote stops when you move, jump or crouch. A Mobile emote stays on until you select it again or play another Mobile emote; a Standard emote played meanwhile plays on top of it, then the Mobile one comes back.</li>
 				<li>Anything else in the file with Export on, like a prop in a hand, is drawn while the emote plays.</li>
 				<li>The template is made straight in <code>Orbit/Emotes/new_emote/</code>; rename the folder and the file to name it (<code>big_wave/big_wave.bbmodel</code> is "big wave"), then put it on your wheel in the Orbit menu. Hold <kbd>R</kbd> in game to play it.</li>
 			</ul>

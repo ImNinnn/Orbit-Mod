@@ -117,7 +117,7 @@ public final class ParticlesScreen extends OrbitScreen {
 				value -> Component.translatable(value == EmoteMode.MOBILE ? "orbit_cosmetic.menu.emote.mobile_hint" : "orbit_cosmetic.menu.emote.standard_hint"),
 				value -> emotes.setMode(emote, value)));
 			if (emote.animation().isMobile()) {
-				// It has animations for walking: always Mobile.
+				// It has animations for player states: always Mobile.
 				mode.active = false;
 				mode.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.emote_settings.mode.walking")));
 			}

@@ -297,11 +297,14 @@ public final class TemplateGenerator {
 			                   only a guide and is never drawn. Geometry you add (with Export on) is drawn
 			                   while the emote plays, for example a prop held in a hand.
 
-			Animations         PLAY plays once. LOOP (or IDLE) loops until the player crouches (or moves, for
-			                   Standard emotes). With both, PLAY plays first, then LOOP loops.
-			                   For emotes you can walk with: WALKING, SPRINTING and BACKWARDS loop while the
-			                   player moves that way (WALKING also while sprinting when there is no
-			                   SPRINTING); an emote with them is always Mobile. No other animations.
+			Animations         PLAY plays once. LOOP (or IDLE) loops until the emote stops. With both, PLAY
+			                   plays first, then LOOP loops.
+			                   Mobile emotes: any other animation is named after a player state of Figura's
+			                   EZAnims (idle, walk, walkback, sprint, crouch, jumpup, fall, swim, elytra, sit,
+			                   attackR, mineR, eatR...) and plays while the player is in it, so an emote can
+			                   replace every vanilla animation; LOOP plays when none does. An emote with them
+			                   is always Mobile: it stays on until you select it again or play another
+			                   Mobile emote.
 
 			Particles          Any group can make particles, from the emote's Settings in game: they appear
 			                   where the group is. Scale the group in an animation to make fewer (size 0 makes

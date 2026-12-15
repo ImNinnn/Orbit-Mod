@@ -61,6 +61,8 @@ public final class Wearer {
 		EmoteAnimation resolved;
 		BakedCosmetic boundTo;
 		PoseBuffer props;
+		/** A mobile emote's state animations (walk, crouch, attackR...) for this wearer, or null. */
+		dev.orbit.cosmetic.common.anim.AnimationPlayer states;
 
 		public Emote(AssetId asset, boolean mobile, int seq, List<ParticleSettings> particles, double receivedAt, double age) {
 			this.asset = asset;
@@ -434,6 +436,7 @@ public final class Wearer {
 				emote = null;
 				return;
 			}
+			current.states = current.mobile ? current.resolved.newStates(RandomSchedule.seed(id, current.asset.hex(), 0)) : null;
 			if (Double.isNaN(current.startTime)) {
 				// Catch up with the player, but show most of a short emote even when it arrived late.
 				double offset = current.resolved.loops() ? current.age : Math.max(0, Math.min(current.age, current.resolved.playSeconds() - 1.5));
@@ -443,6 +446,10 @@ public final class Wearer {
 		if (current.isFinished(time)) {
 			emote = null;
 			body.reset();
+			return;
+		}
+		if (current.states != null) {
+			current.states.tick(time, motion);
 		}
 	}
 
@@ -476,7 +483,7 @@ public final class Wearer {
 			if (elapsed >= 0) {
 				fillContext(moving, time);
 				contextReady = true;
-				current.resolved.evaluate(elapsed, emoteMovement(), molang, current.props, body);
+				current.resolved.evaluate(elapsed, current.states, time, molang, current.props, body);
 				// Its props (if it has any) and its particles.
 				faces += current.boundTo.model().quadCount();
 				pieces.add(new RenderPiece(current.boundTo, current.props, 0, current.particles)
@@ -528,17 +535,6 @@ public final class Wearer {
 		}
 		bodyScale = scale;
 		return pieces;
-	}
-
-	/** How the player moves, for emotes with WALKING, SPRINTING and BACKWARDS animations (jumping keeps it). */
-	private EmoteAnimation.Movement emoteMovement() {
-		if (groundSpeed <= MotionTracker.MOVING_THRESHOLD) {
-			return EmoteAnimation.Movement.STILL;
-		}
-		if (motion.last() != null && motion.last().sprinting) {
-			return EmoteAnimation.Movement.SPRINTING;
-		}
-		return forwardSpeed < -MotionTracker.BACKWARDS_SHARE * groundSpeed ? EmoteAnimation.Movement.BACKWARDS : EmoteAnimation.Movement.WALKING;
 	}
 
 	private void fillContext(@Nullable PlayerMotion moving, double time) {

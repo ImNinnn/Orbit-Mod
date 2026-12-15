@@ -11,15 +11,21 @@ import net.minecraft.client.Options;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
- * The local player's emote. Starting one switches to the third-person camera (and back when it ends). Crouching
- * stops any emote; moving or jumping stops Standard emotes, while Mobile emotes keep playing.
+ * The local player's emote. Starting one switches to the third-person camera (and back when it ends).
+ *
+ * <p>A Mobile emote stays on, whatever the player does, until it is selected again or another Mobile emote is
+ * played: its state animations can replace the vanilla ones. A Standard emote stops when the player moves, jumps or
+ * crouches; played while a Mobile emote is on, it plays on top of it, and the Mobile emote comes back when it ends.
  */
 public final class EmoteController {
 	private final OrbitClient orbit;
+	/** The emote shown now. */
 	private EmoteLibrary.LocalEmote playing;
 	/** Played in the main menu, which shows it. */
 	private boolean inMenu;
 	private EmoteMode mode = EmoteMode.STANDARD;
+	/** The Mobile emote that is on (shown now, or under a Standard one), or null. */
+	private EmoteLibrary.LocalEmote mobile;
 	private int seq;
 	/** The camera before the emote switched it, or null if it did not. */
 	private CameraType cameraBefore;
@@ -38,8 +44,30 @@ public final class EmoteController {
 		return playing != null;
 	}
 
-	/** Plays an emote on the local player. Returns false when there is no player (menus) or the emote is not ready. */
+	/**
+	 * Plays an emote on the local player; selecting the Mobile emote that is on turns it off. Returns false when there
+	 * is no player (menus) or the emote is not ready.
+	 */
 	public boolean play(EmoteLibrary.LocalEmote emote) {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.player == null || orbit.localWearer() == null || emote.asset() == null) {
+			return false;
+		}
+		if (orbit.emotes().mode(emote) == EmoteMode.MOBILE) {
+			if (mobile != null && emote.asset().equals(mobile.asset())) {
+				// Selected again: off (a Standard emote on top of it plays on).
+				mobile = null;
+				if (mode == EmoteMode.MOBILE) {
+					end();
+				}
+				return true;
+			}
+			mobile = emote;
+		}
+		return start(emote);
+	}
+
+	private boolean start(EmoteLibrary.LocalEmote emote) {
 		Minecraft minecraft = Minecraft.getInstance();
 		Wearer wearer = orbit.localWearer();
 		if (minecraft.player == null || wearer == null || emote.asset() == null) {
@@ -64,12 +92,20 @@ public final class EmoteController {
 	public void playInMenu(EmoteLibrary.LocalEmote emote) {
 		playing = emote;
 		inMenu = true;
+		mobile = null;
 		mode = EmoteMode.MOBILE;
 		seq = (seq + 1) & 0x7FFFFFFF;
 		orbit.backend().publishSoon();
 	}
 
+	/** Stops every emote, the Mobile one included (leaving the world, crouching in the lobby). */
 	public void stop() {
+		mobile = null;
+		end();
+	}
+
+	/** Ends the emote shown now; a Mobile emote that is on comes back. */
+	private void end() {
 		if (playing == null) {
 			return;
 		}
@@ -80,7 +116,12 @@ public final class EmoteController {
 			orbit.backend().publishSoon();
 			return;
 		}
+		boolean wasMobile = mode == EmoteMode.MOBILE;
 		playing = null;
+		if (mobile != null && !wasMobile && start(mobile)) {
+			return;
+		}
+		mobile = null;
 		Wearer wearer = orbit.localWearer();
 		if (wearer != null) {
 			wearer.setEmote(null);
@@ -94,7 +135,17 @@ public final class EmoteController {
 		orbit.backend().publishSoon();
 	}
 
-	/** Ends the emote when it finished, the player crouches, or (Standard emotes) moves. */
+	/**
+	 * A new level (another dimension or server): a Standard emote ends. A Mobile one starts again there once the new
+	 * timeline is going (see {@link #tick}).
+	 */
+	public void newLevel() {
+		if (!inMenu && playing != null && mode == EmoteMode.STANDARD) {
+			end();
+		}
+	}
+
+	/** Ends the emote when it finished, or (Standard emotes) when the player crouches or moves. */
 	public void tick(Minecraft minecraft) {
 		if (playing == null) {
 			return;
@@ -107,8 +158,23 @@ public final class EmoteController {
 			return;
 		}
 		Wearer wearer = orbit.localWearer();
-		if (player == null || wearer == null || wearer.emote() == null || !player.isAlive()) {
+		if (player == null || wearer == null) {
 			stop();
+			return;
+		}
+		if (wearer.emote() == null) {
+			// It ended (a Mobile emote too, when it has nothing but PLAY), or its timeline went away.
+			if (mode == EmoteMode.MOBILE && mobile != null && mobile.animation().loops()) {
+				start(mobile);
+			} else {
+				if (mode == EmoteMode.MOBILE) {
+					mobile = null;
+				}
+				end();
+			}
+			return;
+		}
+		if (mode == EmoteMode.MOBILE) {
 			return;
 		}
 		if (grace > 0) {
@@ -118,8 +184,8 @@ public final class EmoteController {
 		Options options = minecraft.options;
 		boolean crouching = options.keyShift.isDown() || player.isShiftKeyDown();
 		boolean moving = options.keyUp.isDown() || options.keyDown.isDown() || options.keyLeft.isDown() || options.keyRight.isDown() || options.keyJump.isDown();
-		if (crouching || mode == EmoteMode.STANDARD && moving || player.isPassenger() || player.isFallFlying() || player.isVisuallySwimming()) {
-			stop();
+		if (!player.isAlive() || crouching || moving || player.isPassenger() || player.isFallFlying() || player.isVisuallySwimming()) {
+			end();
 		}
 	}
 

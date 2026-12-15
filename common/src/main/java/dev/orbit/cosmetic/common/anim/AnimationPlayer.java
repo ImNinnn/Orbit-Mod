@@ -227,6 +227,11 @@ public final class AnimationPlayer {
 		lastPose.copyFrom(out);
 	}
 
+	/** Whether an animation was part of the last pose {@link #evaluate} wrote. */
+	public boolean isShown(int index) {
+		return index >= 0 && index < shown.length && shown[index];
+	}
+
 	private boolean isRunning(int index, double time) {
 		return playing[index] && !clips.get(index).isFinished(elapsedSeconds(index, time), loopMode(index));
 	}

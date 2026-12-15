@@ -1,6 +1,9 @@
 package dev.orbit.cosmetic.common.emote;
 
 import dev.orbit.cosmetic.common.anim.AnimationClip;
+import dev.orbit.cosmetic.common.anim.AnimationPlayer;
+import dev.orbit.cosmetic.common.anim.AnimationSettings;
+import dev.orbit.cosmetic.common.anim.AnimationTrigger;
 import dev.orbit.cosmetic.common.anim.BoneTrack;
 import dev.orbit.cosmetic.common.anim.LoopMode;
 import dev.orbit.cosmetic.common.anim.PoseBuffer;
@@ -30,31 +33,22 @@ import java.util.Locale;
  * Animating one of the six body part groups moves that part of the player. Any other geometry in the file (a prop
  * held in a hand, for example) is drawn like a cosmetic while the emote plays. Its animations are known by name
  * (Blockbench's own loop mode is ignored): {@code PLAY} plays once at the start; {@code LOOP} (or {@code IDLE}) then
- * loops. Emotes made for moving also have {@code WALKING}, {@code SPRINTING} (else WALKING plays while sprinting) and
- * {@code BACKWARDS}, which loop while the player moves that way; such emotes are always Mobile (see {@link #isMobile}).
+ * loops. Any other animation is named after a player state of Figura's EZAnims script ({@code walk}, {@code sprint},
+ * {@code crouch}, {@code jumpup}, {@code attackR}..., see {@link AnimationTrigger}; Orbit's older {@code WALKING},
+ * {@code SPRINTING} and {@code BACKWARDS} too) and plays while the player is in that state, with EZAnims' fallbacks,
+ * so an emote can replace every vanilla animation. LOOP (else IDLE) plays when no state animation does. Emotes with
+ * state animations are always Mobile (see {@link #isMobile}).
  */
 public final class EmoteAnimation {
 	public static final String PLAY = "PLAY";
 	public static final String LOOP = "LOOP";
 	/** Another name for {@link #LOOP}. */
 	public static final String IDLE = "IDLE";
-	public static final String WALKING = "WALKING";
-	public static final String SPRINTING = "SPRINTING";
-	public static final String BACKWARDS = "BACKWARDS";
-	private static final List<String> NAMES = List.of(PLAY, LOOP, IDLE, WALKING, SPRINTING, BACKWARDS);
 	/** The group that moves the whole player, and the one that bends the upper half. */
 	public static final String ROOT_GROUP = "ROOT";
 	public static final String UPPER_GROUP = "UPPERHALF";
 	/** The body parts an emote can move, in the order {@link BodyPose} stores them. */
 	public static final Anchor[] PARTS = {Anchor.HEAD, Anchor.BODY, Anchor.RIGHT_ARM, Anchor.LEFT_ARM, Anchor.RIGHT_LEG, Anchor.LEFT_LEG};
-
-	/** How the player moves, which picks the animation of a mobile emote. */
-	public enum Movement {
-		STILL,
-		WALKING,
-		SPRINTING,
-		BACKWARDS
-	}
 
 	/** One animation of the emote, with the body slots it animates. */
 	private record Part(AnimationClip clip, boolean[] slots) {
@@ -64,10 +58,14 @@ public final class EmoteAnimation {
 	/** Bone index of each part's group in the model (then UPPERHALF, then ROOT), or -1. */
 	private final int[] slotBones = new int[BodyPose.ROOT + 1];
 	private final Part play;
+	/** LOOP, else IDLE: what plays after PLAY when no state animation does. */
 	private final Part loop;
-	private final Part walking;
-	private final Part sprinting;
-	private final Part backwards;
+	/** The state animations (every one but PLAY and LOOP, IDLE included), with their triggers and body slots. */
+	private final List<AnimationClip> stateClips = new ArrayList<>();
+	private final List<AnimationSettings> stateSettings = new ArrayList<>();
+	private final List<boolean[]> stateSlots = new ArrayList<>();
+	/** True when a state animation other than IDLE or ALWAYS is there (see {@link #isMobile}). */
+	private final boolean mobile;
 	private final float[] upperPivot;
 	private final float[] rootPivot;
 
@@ -81,9 +79,19 @@ public final class EmoteAnimation {
 		play = part(clip(model, PLAY));
 		AnimationClip looping = clip(model, LOOP);
 		loop = part(looping != null ? looping : clip(model, IDLE));
-		walking = part(clip(model, WALKING));
-		sprinting = part(clip(model, SPRINTING));
-		backwards = part(clip(model, BACKWARDS));
+		boolean moves = false;
+		for (AnimationClip clip : model.animations()) {
+			AnimationTrigger trigger = stateOf(clip.name());
+			if (trigger == null) {
+				continue;
+			}
+			stateClips.add(clip);
+			// Blockbench's loop mode is ignored, as for PLAY and LOOP: states loop, jumps and moments play once.
+			stateSettings.add(new AnimationSettings(trigger, trigger.defaultLoop(), 1, trigger.defaultPriority(), false));
+			stateSlots.add(part(clip).slots());
+			moves |= trigger != AnimationTrigger.IDLE && trigger != AnimationTrigger.ALWAYS;
+		}
+		mobile = moves;
 		upperPivot = pivot(model, slotBones[BodyPose.UPPER], new float[] {0, 12, 0});
 		rootPivot = pivot(model, slotBones[BodyPose.ROOT], new float[] {0, 24, 0});
 	}
@@ -112,17 +120,29 @@ public final class EmoteAnimation {
 	public static String problem(CosmeticModel model) {
 		List<String> others = new ArrayList<>();
 		for (AnimationClip clip : model.animations()) {
-			if (!NAMES.contains(clip.name().toUpperCase(Locale.ROOT))) {
+			String name = clip.name().toUpperCase(Locale.ROOT);
+			if (!name.equals(PLAY) && !name.equals(LOOP) && stateOf(clip.name()) == null) {
 				others.add(clip.name());
 			}
 		}
 		if (!others.isEmpty()) {
-			return "Emote animations are named PLAY, LOOP (or IDLE), WALKING, SPRINTING and BACKWARDS; rename or remove " + String.join(", ", others);
+			return "Emote animations are named PLAY, LOOP, or after a player state (idle, walk, sprint, crouch, jumpup, attackR...); rename or remove "
+				+ String.join(", ", others);
 		}
 		if (clip(model, PLAY) == null && clip(model, LOOP) == null && clip(model, IDLE) == null) {
 			return "An emote needs a PLAY animation (plays once), a LOOP animation (loops), or both";
 		}
 		return null;
+	}
+
+	/** The player state an animation plays in (EZAnims names, Orbit's older ones), or null for PLAY, LOOP and other names. */
+	private static AnimationTrigger stateOf(String name) {
+		String upper = name.toUpperCase(Locale.ROOT);
+		if (upper.equals(PLAY) || upper.equals(LOOP)) {
+			return null;
+		}
+		AnimationTrigger trigger = AnimationTrigger.suggest(name);
+		return trigger == AnimationTrigger.NONE ? null : trigger;
 	}
 
 	private static AnimationClip clip(CosmeticModel model, String name) {
@@ -176,9 +196,26 @@ public final class EmoteAnimation {
 		return loop != null || isMobile();
 	}
 
-	/** True when it has animations for moving (WALKING, SPRINTING, BACKWARDS): it then keeps playing while the player moves. */
+	/**
+	 * True when it has animations for player states (walk, crouch, attackR...; IDLE alone is a loop): it then keeps
+	 * playing while the player moves.
+	 */
 	public boolean isMobile() {
-		return walking != null || sprinting != null || backwards != null;
+		return mobile;
+	}
+
+	/**
+	 * A player of its state animations for one wearer, or null when it has none. Tick it with the wearer's motion
+	 * every game tick and give it to {@link #evaluate}.
+	 */
+	public AnimationPlayer newStates(long seed) {
+		if (stateClips.isEmpty()) {
+			return null;
+		}
+		AnimationPlayer player = new AnimationPlayer(List.copyOf(stateClips), stateSettings.toArray(new AnimationSettings[0]), seed);
+		// One state hands over to the next smoothly, as vanilla animations do.
+		player.setSmoothing(true);
+		return player;
 	}
 
 	/** Seconds the PLAY animation lasts (0 without one). */
@@ -188,12 +225,16 @@ public final class EmoteAnimation {
 
 	/** True when the emote moves at least one body part (or the whole player). */
 	public boolean movesBody() {
-		for (Part part : new Part[] {play, loop, walking, sprinting, backwards}) {
+		List<boolean[]> all = new ArrayList<>(stateSlots);
+		for (Part part : new Part[] {play, loop}) {
 			if (part != null) {
-				for (boolean slot : part.slots()) {
-					if (slot) {
-						return true;
-					}
+				all.add(part.slots());
+			}
+		}
+		for (boolean[] slots : all) {
+			for (boolean slot : slots) {
+				if (slot) {
+					return true;
 				}
 			}
 		}
@@ -205,53 +246,68 @@ public final class EmoteAnimation {
 		return !loops() && elapsedSeconds > playSeconds();
 	}
 
-	/** The looping animation for how the player moves: its own one when the emote has it, else LOOP (or nothing). */
-	private Part looping(Movement movement) {
-		Part moving = switch (movement) {
-			case STILL -> null;
-			case WALKING -> walking;
-			case SPRINTING -> sprinting != null ? sprinting : walking;
-			case BACKWARDS -> backwards != null ? backwards : walking;
-		};
-		return moving != null ? moving : loop;
-	}
-
 	/**
-	 * Samples the emote {@code elapsedSeconds} after it started, for a player moving like {@code movement}.
+	 * Samples the emote {@code elapsedSeconds} after it started: PLAY, then its state animations for what the player
+	 * does (when {@code states} is given, see {@link #newStates}), else LOOP.
 	 *
+	 * @param time the clock time in ticks, for the state animations
 	 * @param props receives the pose of the file's other bones, for drawing its props; the body part and ROOT groups
 	 *              are left at rest there because the player carries their motion
 	 * @param body receives the offsets of the body parts, the upper half and the whole player
 	 */
-	public void evaluate(double elapsedSeconds, Movement movement, MolangContext context, PoseBuffer props, BodyPose body) {
+	public void evaluate(double elapsedSeconds, AnimationPlayer states, double time, MolangContext context, PoseBuffer props, BodyPose body) {
 		props.reset();
 		body.reset();
 		double elapsed = Math.max(0, elapsedSeconds);
+		boolean afterPlay = play == null || elapsed > playSeconds();
+		if (afterPlay && states != null) {
+			states.evaluate(time, context, props);
+			boolean[] slots = new boolean[slotBones.length];
+			boolean any = false;
+			for (int i = 0; i < stateClips.size(); i++) {
+				if (states.isShown(i)) {
+					any = true;
+					for (int slot = 0; slot < slots.length; slot++) {
+						slots[slot] |= stateSlots.get(i)[slot];
+					}
+				}
+			}
+			if (any) {
+				toBody(slots, props, body);
+				return;
+			}
+			props.reset();
+		}
 		Part part;
-		double time;
+		double clipTime;
 		boolean looping;
-		Part after = looping(movement);
-		if (play != null && (elapsed <= playSeconds() || after == null)) {
+		if (!afterPlay || play != null && loop == null) {
+			// PLAY, held on its last frame when nothing follows it.
 			part = play;
-			time = play.clip().clipTime(elapsed, LoopMode.ONCE);
+			clipTime = play.clip().clipTime(elapsed, LoopMode.ONCE);
 			looping = false;
-		} else if (after != null) {
-			part = after;
-			time = after.clip().clipTime(elapsed - playSeconds(), LoopMode.LOOP);
+		} else if (loop != null) {
+			part = loop;
+			clipTime = loop.clip().clipTime(elapsed - playSeconds(), LoopMode.LOOP);
 			looping = true;
 		} else {
 			return;
 		}
-		if (time < 0) {
+		if (clipTime < 0) {
 			return;
 		}
 		context.resetVariables();
-		part.clip().sample(time, looping, context, (bone, channel, x, y, z) -> props.apply(bone, channel, x, y, z, 0));
+		part.clip().sample(clipTime, looping, context, (bone, channel, x, y, z) -> props.apply(bone, channel, x, y, z, 0));
+		toBody(part.slots(), props, body);
+	}
+
+	/** Moves the animated body groups' pose from {@code props} to {@code body}, which the player carries. */
+	private void toBody(boolean[] slots, PoseBuffer props, BodyPose body) {
 		System.arraycopy(upperPivot, 0, body.upperPivot, 0, 3);
 		System.arraycopy(rootPivot, 0, body.rootPivot, 0, 3);
 		for (int slot = 0; slot < slotBones.length; slot++) {
 			int bone = slotBones[slot];
-			if (bone < 0 || !part.slots()[slot]) {
+			if (bone < 0 || !slots[slot]) {
 				continue;
 			}
 			int o = bone * 3;

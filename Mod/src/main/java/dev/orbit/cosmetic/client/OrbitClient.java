@@ -446,7 +446,7 @@ public final class OrbitClient {
 				// Joined a server, changed dimension or switched subserver: a new level and timeline.
 				clockLevel = minecraft.level;
 				clock.reset();
-				emoteController.stop();
+				emoteController.newLevel();
 			}
 			clock.tick(minecraft.level.getGameTime());
 			double time = clock.time();

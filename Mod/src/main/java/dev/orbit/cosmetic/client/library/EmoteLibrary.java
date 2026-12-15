@@ -229,7 +229,7 @@ public final class EmoteLibrary {
 
 	// ---------------------------------------------------------------- settings and wheels
 
-	/** Standard or Mobile; emotes you can walk with (WALKING, SPRINTING, BACKWARDS) are always Mobile. */
+	/** Standard or Mobile; emotes with player state animations (walk, crouch, attackR...) are always Mobile. */
 	public EmoteMode mode(LocalEmote emote) {
 		return emote.animation().isMobile() ? EmoteMode.MOBILE : emote.file().mode;
 	}
