@@ -551,10 +551,12 @@ public final class OrbitClient {
 		for (RenderPiece piece : pieces) {
 			frame.hiddenEquipment |= piece.hiddenEquipment();
 		}
+		frame.scale = wearer.bodyScale();
+		frame.partShifts = RenderPiece.partShifts(pieces);
 		if (frame.hiddenEquipment != 0) {
 			state.hideArmor(frame.hiddenEquipment);
 		}
-		if (!pieces.isEmpty() || frame.emote != null) {
+		if (!pieces.isEmpty() || frame.emote != null || frame.scale != 1) {
 			state.setFrame(frame);
 		}
 	}

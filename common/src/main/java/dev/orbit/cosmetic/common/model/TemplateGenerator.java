@@ -240,13 +240,14 @@ public final class TemplateGenerator {
 
 			HEAD, BODY,        One group per part, with its piece of the player inside. Every group that
 			RIGHT_ARM,         has something in it replaces that part of the player; delete a group's
-			LEFT_ARM,          contents to keep the player's own part there. Names are exact. Keep the
-			RIGHT_LEG,         group origins where they are: they are the player's joints, so the part
-			LEFT_LEG           moves like the real one.
+			LEFT_ARM,          contents to keep the player's own part there. Names are exact. The group
+			RIGHT_LEG,         origins are the player's joints: the part turns around its origin, so move
+			LEFT_LEG           it to make the part turn somewhere else. Groups inside a part (an extra arm,
+			                   a tail) go with it.
 
-			Size               Each part may be up to 50% bigger than the player's own part (in every
-			                   direction, around its centre). A part that is bigger, or empty, is not used:
-			                   the player's own part shows instead.
+			Size               Everything must fit in a box twice as wide and deep as the player and half
+			                   again as tall, and each part must draw something where the player's own part
+			                   is. A part that breaks these rules is not used: the player's own part shows.
 
 			PLAYER texture     The template is mapped onto a 64x64 texture named PLAYER (skin, any case, works
 			                   too), which Orbit replaces with the skin of whoever wears it: unchanged, the
@@ -254,9 +255,9 @@ public final class TemplateGenerator {
 			                   new looks (a pirate arm, a robot leg), or keep faces on PLAYER to show the
 			                   skin. Whatever is painted on PLAYER only shows when the skin is not known.
 
-			Settings           In game, the body part's settings choose which of its parts are used, and
-			                   any group can make particles. Body parts have no animations: they move with
-			                   the player.
+			Settings           In game, the body part's settings choose which of its parts are used and how
+			                   big the player looks (0.25x to 2x). Body parts have animations, movement,
+			                   particles and armor parts like other cosmetics.
 
 			This file is already in its own folder in Orbit/Body Parts and shows up in the Orbit menu
 			(Body Parts). The folder name is its name: rename the folder (and the file) to rename it.

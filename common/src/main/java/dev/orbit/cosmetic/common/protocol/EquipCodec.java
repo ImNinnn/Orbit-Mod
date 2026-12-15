@@ -24,7 +24,8 @@ import java.util.List;
  * frame width and height (u16 each) and ticks per frame (u8) for each), then extension blocks
  * ({@code [tag: u8][length: u16][bytes]}, closed by tag 0). A reader skips the blocks it does not know, so later
  * versions add data without a new format. Blocks: 1, armor parts ({@code [count: u8]} then group (u16), slot (u8)
- * and flags (u8: 1 hides Minecraft's own piece) for each; see {@link ArmorPart}).
+ * and flags (u8: 1 hides Minecraft's own piece) for each; see {@link ArmorPart}); 2, a body part's scale of the
+ * player's look ({@code [hundredths: u16]}, only when not 1).
  *
  * <p>Orbit Cloud stores it as sent and only reads the asset IDs, so every client decodes and validates what other
  * players publish with {@link #decode}.
@@ -49,6 +50,7 @@ public final class EquipCodec {
 	/** Extension blocks a cosmetic may carry; far more than any version writes. */
 	private static final int MAX_EXTENSIONS = 32;
 	private static final int ARMOR = 1;
+	private static final int SCALE = 2;
 
 	private EquipCodec() {
 	}
@@ -110,6 +112,12 @@ public final class EquipCodec {
 					out.writeByte(part.slot().ordinal());
 					out.writeByte(part.hideVanilla() ? 1 : 0);
 				}
+			}
+			int scale = Math.round(cosmetic.scale() * 100);
+			if (scale != 100) {
+				out.writeByte(SCALE);
+				out.writeShort(2);
+				out.writeShort(scale);
 			}
 			out.writeByte(END_OF_EXTENSIONS);
 		}
@@ -195,6 +203,7 @@ public final class EquipCodec {
 				animated.add(new TextureAnimation(texture, width, height, ticks));
 			}
 			List<ArmorPart> armor = List.of();
+			float scale = 1;
 			for (int blocks = 0; ; blocks++) {
 				int tag = in.readUnsignedByte();
 				if (tag == END_OF_EXTENSIONS) {
@@ -206,12 +215,17 @@ public final class EquipCodec {
 				int length = in.readUnsignedShort();
 				if (tag == ARMOR) {
 					armor = readArmor(in, length);
+				} else if (tag == SCALE) {
+					if (length != 2) {
+						throw new ProtocolException("Bad scale");
+					}
+					scale = in.readUnsignedShort() / 100F;
 				} else {
 					// Skipped, as from a newer version.
 					in.readFixed(length);
 				}
 			}
-			result.add(new EquippedCosmetic(asset, name, settings, physics, style, particles, replaces, animated, armor));
+			result.add(new EquippedCosmetic(asset, name, settings, physics, style, particles, replaces, animated, armor, scale));
 		}
 		in.expectEnd();
 		return result;

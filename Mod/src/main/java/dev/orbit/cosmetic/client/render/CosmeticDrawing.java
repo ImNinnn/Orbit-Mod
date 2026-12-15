@@ -87,6 +87,7 @@ public final class CosmeticDrawing {
 				}
 				poseStack.pushPose();
 				model.moveTo(bone.anchor(), poseStack);
+				piece.unshift(bone.anchor(), poseStack);
 				Vector3f at = poseStack.last().pose().transformPosition(matrices[bone.index()].transformPosition(new Vector3f()));
 				poseStack.popPose();
 				if (toPlayer == null) {

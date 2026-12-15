@@ -39,8 +39,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * While a player plays an emote, and always for the players in Orbit's menus, draws them with a plain vanilla player
  * model. Model replacement mods (Entity Model Features packs such as Fresh Animations) animate their own model and
  * would override the emote; the vanilla model shows it as made, and the layers drawn on top (armor, cosmetics)
- * follow that same body. An emote's ROOT group moves the whole player, layers and all. The pose the player is
- * started with is kept on the render state, for placing particles.
+ * follow that same body. An emote's ROOT group moves the whole player, layers and all, and a body part's scale
+ * scales it. The pose the player is started with is kept on the render state, for placing particles.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
@@ -73,6 +73,10 @@ public abstract class LivingEntityRendererMixin {
 		if (frame != null && frame.emote != null) {
 			EmotePoser.applyRoot(frame.emote, poseStack);
 		}
+		// A body part's scale: how the player looks only, around their feet.
+		if (frame != null && frame.scale != 1) {
+			poseStack.scale(frame.scale, frame.scale, frame.scale);
+		}
 	}
 
 	@Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("RETURN"))
@@ -104,6 +108,10 @@ public abstract class LivingEntityRendererMixin {
 		PlayerFrame frame = state instanceof AvatarRenderState avatar ? PlayerState.of(avatar).frame() : null;
 		if (frame != null && frame.emote != null) {
 			EmotePoser.applyRoot(frame.emote, poseStack);
+		}
+		// A body part's scale: how the player looks only, around their feet.
+		if (frame != null && frame.scale != 1) {
+			poseStack.scale(frame.scale, frame.scale, frame.scale);
 		}
 	}
 
@@ -172,6 +180,10 @@ public abstract class LivingEntityRendererMixin {
 		PlayerFrame frame = state == null ? null : state.frame();
 		if (frame != null && frame.emote != null) {
 			EmotePoser.applyRoot(frame.emote, poseStack);
+		}
+		// A body part's scale: how the player looks only, around their feet.
+		if (frame != null && frame.scale != 1) {
+			poseStack.scale(frame.scale, frame.scale, frame.scale);
 		}
 	}
 

@@ -105,6 +105,8 @@ public final class Wearer {
 		List<dev.orbit.cosmetic.common.anim.TextureAnimation> textures = List.of();
 		/** Its armor parts (see EquippedCosmetic#armor). */
 		List<ArmorPart> armor = List.of();
+		/** For a body part, how much bigger the player looks (see EquippedCosmetic#scale). */
+		float scale = 1;
 		AnimationPlayer player;
 		final PhysicsState physics = new PhysicsState();
 		BakedCosmetic boundTo;
@@ -160,6 +162,13 @@ public final class Wearer {
 		return worn;
 	}
 
+	/** How much bigger the player looks, from the last body part drawn by {@link #pieces} that scales them (1 without). */
+	private float bodyScale = 1;
+
+	public float bodyScale() {
+		return bodyScale;
+	}
+
 	public Emote emote() {
 		return emote;
 	}
@@ -196,6 +205,7 @@ public final class Wearer {
 				existing.replaces = cosmetic.replaces();
 				existing.textures = cosmetic.textures();
 				existing.armor = cosmetic.armor();
+				existing.scale = cosmetic.scale();
 			} else {
 				if (!existing.settings.equals(cosmetic.animations())) {
 					existing.settings = cosmetic.animations();
@@ -210,6 +220,7 @@ public final class Wearer {
 				existing.replaces = cosmetic.replaces();
 				existing.textures = cosmetic.textures();
 				existing.armor = cosmetic.armor();
+				existing.scale = cosmetic.scale();
 			}
 			updated.add(existing);
 		}
@@ -244,7 +255,7 @@ public final class Wearer {
 			if (w.boundTo != baked) {
 				long seed = RandomSchedule.seed(id, w.asset.hex(), 0);
 				// Body parts have no animations: they move with the player.
-				w.player = baked.model().hasAnimations() && w.replaces == 0 ? new AnimationPlayer(baked.model().animations(), w.settings.toArray(new AnimationSettings[0]), seed) : null;
+				w.player = baked.model().hasAnimations() ? new AnimationPlayer(baked.model().animations(), w.settings.toArray(new AnimationSettings[0]), seed) : null;
 				w.pose = new PoseBuffer(baked.model().bones().size());
 				w.boundTo = baked;
 			}
@@ -382,7 +393,7 @@ public final class Wearer {
 			if (w.boundTo != baked) {
 				long seed = RandomSchedule.seed(id, w.asset.hex(), 0);
 				// Body parts have no animations: they move with the player.
-				w.player = baked.model().hasAnimations() && w.replaces == 0 ? new AnimationPlayer(baked.model().animations(), w.settings.toArray(new AnimationSettings[0]), seed) : null;
+				w.player = baked.model().hasAnimations() ? new AnimationPlayer(baked.model().animations(), w.settings.toArray(new AnimationSettings[0]), seed) : null;
 				w.pose = new PoseBuffer(baked.model().bones().size());
 				w.boundTo = baked;
 			}
@@ -474,6 +485,7 @@ public final class Wearer {
 		// (empty, or too big) is never drawn, so the player's own part shows there.
 		int[] bodyParts = new int[worn.size()];
 		int claimed = 0;
+		float scale = 1;
 		for (int i = worn.size() - 1; i >= 0; i--) {
 			Worn w = worn.get(i);
 			BakedCosmetic baked = w.replaces == 0 ? null : lookup.apply(w.asset);
@@ -515,7 +527,11 @@ public final class Wearer {
 				.withFrames(w.textures.isEmpty() ? null : dev.orbit.cosmetic.common.anim.TextureAnimation.transforms(baked.model().textures(), w.textures, time))
 				.withArmor(equipment == null ? null : ArmorDress.of(baked.model(), w.armor, equipment));
 			pieces.add(w.replaces != 0 ? piece.replacing(bodyParts[index]) : piece);
+			if (w.replaces != 0 && w.scale != 1) {
+				scale = w.scale;
+			}
 		}
+		bodyScale = scale;
 		return pieces;
 	}
 

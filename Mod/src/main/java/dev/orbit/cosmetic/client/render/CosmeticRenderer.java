@@ -47,6 +47,7 @@ public final class CosmeticRenderer {
 				}
 				poseStack.pushPose();
 				model.moveTo(anchor, poseStack);
+				piece.unshift(anchor, poseStack);
 				submitAnchor(baked, piece, anchor, poseStack, canvas, light);
 				poseStack.popPose();
 			}
@@ -156,6 +157,7 @@ public final class CosmeticRenderer {
 				}
 				poseStack.pushPose();
 				model.moveTo(anchor, poseStack);
+				piece.unshift(anchor, poseStack);
 				int[] bones = baked.bonesByAnchor.get(anchor);
 				Matrix4f[] matrices = boneMatrices(baked.model().bones(), bones, piece.pose());
 				for (int bone : bones) {

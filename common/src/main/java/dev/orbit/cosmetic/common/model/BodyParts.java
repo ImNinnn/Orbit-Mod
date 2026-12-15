@@ -7,17 +7,31 @@ import java.util.List;
  * anchor groups as other cosmetics ({@code HEAD}, {@code BODY}, the arms and the legs, with the vanilla pivots);
  * every group with geometry replaces that vanilla part, so a file with all six replaces the whole player.
  *
- * <p>A replaced part must stay close to the vanilla part's size: everything it draws must fit in the vanilla part's
- * box made 50% bigger around its centre. It must also draw something, so a body part cannot make a player
- * invisible. Every client checks this itself, so a part that breaks a rule simply keeps the vanilla part.
+ * <p>Groups inside an anchor group are drawn with that part (extra arms, tails...), and an anchor group's origin may
+ * be moved away from the vanilla joint: the part then turns around it (see {@link #shift}). A body part may also
+ * scale how the player looks ({@link #MIN_SCALE} to {@link #MAX_SCALE}).
+ *
+ * <p>Two rules keep body parts fair: everything a part draws must fit in one box around the player ({@link #BOX},
+ * twice as wide and deep, half again as tall), and a replaced part must still draw something where the vanilla part
+ * is (its box made 50% bigger), so a body part cannot make a player invisible. Every client checks this itself, so a
+ * part that breaks a rule simply keeps the vanilla part.
  *
  * <p>Masks are bits of {@link Anchor#ordinal()}.
  */
 public final class BodyParts {
 	/** The six parts a body part can replace, in menu order. */
 	public static final List<Anchor> PARTS = List.of(Anchor.HEAD, Anchor.BODY, Anchor.RIGHT_ARM, Anchor.LEFT_ARM, Anchor.RIGHT_LEG, Anchor.LEFT_LEG);
-	/** How much bigger than the vanilla part a replacement may be, on every axis. */
+	/** How much bigger than the vanilla part the box a replacement must draw something in is, on every axis. */
 	public static final float MAX_GROWTH = 1.5F;
+	/**
+	 * Everything a body part draws must fit in this box (Blockbench pixels, from x, y, z, then to x, y, z): twice the
+	 * player's width with the arms, as deep as it is wide (room for a tail or wings), half again the player's height
+	 * around its middle.
+	 */
+	public static final float[] BOX = {-16, -8, -16, 16, 40, 16};
+	/** How much a body part may scale the player's look. */
+	public static final float MIN_SCALE = 0.25F;
+	public static final float MAX_SCALE = 2.0F;
 
 	/** Whether a part is fine to replace, and if not, why. */
 	public enum Check {
@@ -25,7 +39,9 @@ public final class BodyParts {
 		OK,
 		/** The file has nothing for this part. */
 		MISSING,
-		/** Bigger than {@link #MAX_GROWTH} times the vanilla part. */
+		/** Draws nothing where the vanilla part is (its box made {@link #MAX_GROWTH} times bigger). */
+		AWAY,
+		/** Draws something outside {@link #BOX}. */
 		TOO_BIG
 	}
 
@@ -65,22 +81,65 @@ public final class BodyParts {
 
 	/** Checks every part of a model; indexed by {@link Anchor#ordinal()} ({@link Anchor#ROOT} is always MISSING). */
 	public static Check[] check(CosmeticModel model) {
-		float[][] extents = extents(model);
+		float[][] extents = new float[Anchor.values().length][];
+		boolean[] near = new boolean[Anchor.values().length];
+		quads(model, (anchor, quad) -> {
+			int slot = anchor.ordinal();
+			if (extents[slot] == null) {
+				extents[slot] = quad.clone();
+			} else {
+				for (int axis = 0; axis < 3; axis++) {
+					extents[slot][axis] = Math.min(extents[slot][axis], quad[axis]);
+					extents[slot][axis + 3] = Math.max(extents[slot][axis + 3], quad[axis + 3]);
+				}
+			}
+			float[] box = VANILLA[slot];
+			if (box != null && !near[slot]) {
+				boolean overlaps = true;
+				for (int axis = 0; axis < 3; axis++) {
+					float center = (box[axis] + box[axis + 3]) / 2;
+					float half = (box[axis + 3] - box[axis]) / 2 * MAX_GROWTH + 0.001F;
+					overlaps &= quad[axis + 3] >= center - half && quad[axis] <= center + half;
+				}
+				near[slot] = overlaps;
+			}
+		});
 		Check[] result = new Check[Anchor.values().length];
 		for (Anchor anchor : Anchor.values()) {
 			float[] extent = extents[anchor.ordinal()];
-			float[] box = VANILLA[anchor.ordinal()];
-			if (box == null || extent == null) {
+			if (VANILLA[anchor.ordinal()] == null || extent == null) {
 				result[anchor.ordinal()] = Check.MISSING;
 				continue;
 			}
 			boolean fits = true;
 			for (int axis = 0; axis < 3; axis++) {
-				float center = (box[axis] + box[axis + 3]) / 2;
-				float half = (box[axis + 3] - box[axis]) / 2 * MAX_GROWTH + 0.001F;
-				fits &= extent[axis] >= center - half && extent[axis + 3] <= center + half;
+				fits &= extent[axis] >= BOX[axis] - 0.001F && extent[axis + 3] <= BOX[axis + 3] + 0.001F;
 			}
-			result[anchor.ordinal()] = fits ? Check.OK : Check.TOO_BIG;
+			result[anchor.ordinal()] = !fits ? Check.TOO_BIG : near[anchor.ordinal()] ? Check.OK : Check.AWAY;
+		}
+		return result;
+	}
+
+	/** A body part's scale of the player's look, kept within {@link #MIN_SCALE} and {@link #MAX_SCALE}. */
+	public static float clampScale(float scale) {
+		return Float.isFinite(scale) ? Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale)) : 1;
+	}
+
+	/**
+	 * How far each anchor group's origin is from the vanilla joint (model pixels, as bone pivots are; indexed by
+	 * {@link Anchor#ordinal()}, null where it is on the joint or there is no anchor group): the player's part is
+	 * moved there, so it turns around the new origin.
+	 */
+	public static float[][] shift(CosmeticModel model) {
+		float[][] result = new float[Anchor.values().length][];
+		for (Bone bone : model.bones()) {
+			Anchor anchor = bone.anchor();
+			if (bone.parent() >= 0 || anchor == Anchor.ROOT || result[anchor.ordinal()] != null) {
+				continue;
+			}
+			if (Math.abs(bone.pivotX()) + Math.abs(bone.pivotY()) + Math.abs(bone.pivotZ()) > 0.001F) {
+				result[anchor.ordinal()] = new float[] {bone.pivotX(), bone.pivotY(), bone.pivotZ()};
+			}
 		}
 		return result;
 	}
@@ -97,16 +156,17 @@ public final class BodyParts {
 		return mask;
 	}
 
-	/**
-	 * The box around each anchor's geometry in Blockbench pixels (from x, y, z, then to x, y, z), rest rotations
-	 * included; null for anchors without geometry.
-	 */
-	static float[][] extents(CosmeticModel model) {
+	/** Gets each quad's box in Blockbench pixels (from x, y, z, then to x, y, z), rest rotations included. */
+	private interface QuadVisitor {
+		void quad(Anchor anchor, float[] box);
+	}
+
+	private static void quads(CosmeticModel model, QuadVisitor visitor) {
 		List<Bone> bones = model.bones();
 		// Each bone's transform to Blockbench space: a 3x3 rotation (row-major) and an offset.
 		double[][] rotations = new double[bones.size()][];
 		double[][] offsets = new double[bones.size()][];
-		float[][] extents = new float[Anchor.values().length][];
+		float[] box = new float[6];
 		for (Bone bone : bones) {
 			double[] parentRotation;
 			double[] parentOffset;
@@ -123,27 +183,20 @@ public final class BodyParts {
 			double[] rotation = multiply(parentRotation, rotationZyx(bone.rotZ(), bone.rotY(), bone.rotX()));
 			rotations[bone.index()] = rotation;
 			offsets[bone.index()] = pivot;
-			if (bone.quads().isEmpty()) {
-				continue;
-			}
-			int slot = bone.anchor().ordinal();
 			for (Quad quad : bone.quads()) {
 				float[] positions = quad.positions();
+				box[0] = box[1] = box[2] = Float.MAX_VALUE;
+				box[3] = box[4] = box[5] = -Float.MAX_VALUE;
 				for (int i = 0; i + 2 < positions.length; i += 3) {
 					double[] p = transform(rotation, pivot, positions[i], positions[i + 1], positions[i + 2]);
-					float[] extent = extents[slot];
-					if (extent == null) {
-						extent = new float[] {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
-						extents[slot] = extent;
-					}
 					for (int axis = 0; axis < 3; axis++) {
-						extent[axis] = Math.min(extent[axis], (float) p[axis]);
-						extent[axis + 3] = Math.max(extent[axis + 3], (float) p[axis]);
+						box[axis] = Math.min(box[axis], (float) p[axis]);
+						box[axis + 3] = Math.max(box[axis + 3], (float) p[axis]);
 					}
 				}
+				visitor.quad(bone.anchor(), box);
 			}
 		}
-		return extents;
 	}
 
 	private static double[] transform(double[] rotation, double[] offset, double x, double y, double z) {

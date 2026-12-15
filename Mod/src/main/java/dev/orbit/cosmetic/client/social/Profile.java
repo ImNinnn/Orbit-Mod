@@ -129,7 +129,7 @@ public final class Profile {
 			int style = item.has("style") ? item.get("style").getAsInt() : 0;
 			boolean bodyPart = item.has("body_part") && item.get("body_part").getAsBoolean();
 			var textures = dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures());
-			worn.add(bodyPart ? new EquippedCosmetic(asset, "", List.of(), List.of(), style, List.of(), baked.bodyParts(), textures)
+			worn.add(bodyPart ? new EquippedCosmetic(asset, "", defaults(baked), List.of(), style, List.of(), baked.bodyParts(), textures)
 				: new EquippedCosmetic(asset, "", defaults(baked), List.of(), style, List.of(), 0, textures));
 		}
 		return worn;

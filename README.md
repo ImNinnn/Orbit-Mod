@@ -695,11 +695,18 @@ player in their groups `HEAD`, `BODY`, `RIGHT_ARM`, `LEFT_ARM`, `RIGHT_LEG` and 
 `PLAYER` texture, so it looks exactly like you until you change it. Every group with something in it replaces that
 part; the group origins are the player's joints, so a part moves like the real one.
 
-* Each part may be up to 50% bigger than the player's own part (on every axis, around its centre), and cannot be
-  empty. A part that breaks these rules is not used: the player's own part shows instead. Every Orbit player
-  checks this themselves, so a body part can never make a player invisible or huge.
-* **Settings** → **Parts** turns each part of the file on or off (the last one stays on); **Particles** adds
-  particles. Body parts have no animations or physics: they move with the player.
+* Groups inside a part's group go with that part: extra arms or legs, a tail, wings (map them onto `PLAYER` to
+  give them the wearer's skin).
+* A group's origin is the joint the part turns around: move it to make the part turn somewhere else (an arm from
+  higher up). Held items and armor follow the part.
+* Everything must fit in one box around the player: twice as wide and as deep (16 pixels each way from the middle),
+  and half again as tall (from 8 pixels below the feet to 40 above). Each replaced part must also draw something
+  where the player's own part is (its box made 50% bigger). A part that breaks these rules is not used: the
+  player's own part shows instead. Every Orbit player checks this themselves, so a body part can never make a
+  player invisible or huge.
+* **Settings** → **Parts** turns each part of the file on or off (the last one stays on) and sets the **player
+  size** (0.25× to 2×; only the look: the hitbox and the camera stay as they are). Body parts have **Animations**,
+  **Velocity**, **Particles** and **Armor** like other cosmetics, so a Figura avatar becomes one body part.
 * When two equipped body parts replace the same part, the one equipped last shows it.
 
 ### Animations

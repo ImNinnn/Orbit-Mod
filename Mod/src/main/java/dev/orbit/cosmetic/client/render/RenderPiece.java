@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.orbit.cosmetic.common.anim.ParticleSettings;
 import dev.orbit.cosmetic.common.anim.PoseBuffer;
 import dev.orbit.cosmetic.common.armor.ArmorDress;
@@ -52,6 +53,41 @@ public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<
 	/** Selected in a menu: slightly reddened. */
 	public RenderPiece selected() {
 		return new RenderPiece(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, 0xFFFFC4C4, anchors, replaces, skin, frames, armor);
+	}
+
+	/**
+	 * How far body parts move the player's parts from their joints (see BakedCosmetic#anchorShift): three model
+	 * pixels per Anchor ordinal, or null when none does.
+	 */
+	public static float @Nullable [] partShifts(List<RenderPiece> pieces) {
+		float[] result = null;
+		for (RenderPiece piece : pieces) {
+			int parts = piece.hiddenParts();
+			if (parts == 0) {
+				continue;
+			}
+			for (Anchor anchor : Anchor.values()) {
+				float[] shift = (parts & 1 << anchor.ordinal()) != 0 ? piece.baked().anchorShift(anchor) : null;
+				if (shift != null) {
+					if (result == null) {
+						result = new float[Anchor.values().length * 3];
+					}
+					System.arraycopy(shift, 0, result, anchor.ordinal() * 3, 3);
+				}
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * Undoes a body part's move of the player's part (see {@link #partShifts}) right after moving onto it: the
+	 * part's geometry stays where it was made, and turns around its own origin.
+	 */
+	public void unshift(Anchor anchor, PoseStack poseStack) {
+		float[] shift = (hiddenParts() & 1 << anchor.ordinal()) != 0 ? baked.anchorShift(anchor) : null;
+		if (shift != null) {
+			poseStack.translate(-shift[0] / 16, -shift[1] / 16, -shift[2] / 16);
+		}
 	}
 
 	/** A body part replacing these parts of the player (bits of {@link Anchor#ordinal()}). */

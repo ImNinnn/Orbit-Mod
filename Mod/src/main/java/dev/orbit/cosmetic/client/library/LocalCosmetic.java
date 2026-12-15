@@ -189,7 +189,7 @@ public final class LocalCosmetic {
 	}
 
 	public boolean hasAnimations() {
-		return model != null && !isBodyPart() && model.hasAnimations();
+		return model != null && model.hasAnimations();
 	}
 
 	/** Stable identity of a part: its Blockbench uuid, or its name for files without uuids. */
@@ -231,6 +231,14 @@ public final class LocalCosmetic {
 	}
 
 	/** Its armor parts (see ArmorPart), from the settings file. */
+	/** A body part's scale of the player's look ({@code "body": {"scale": ...}} in the settings file), 1 by default. */
+	public float bodyScale() {
+		if (!(settingsRoot.get("body") instanceof com.google.gson.JsonObject body) || !(body.get("scale") instanceof com.google.gson.JsonPrimitive value) || !value.isNumber()) {
+			return 1;
+		}
+		return dev.orbit.cosmetic.common.model.BodyParts.clampScale(value.getAsFloat());
+	}
+
 	public List<dev.orbit.cosmetic.common.armor.ArmorPart> armorParts() {
 		return model == null ? List.of() : CosmeticSettingsFile.armorParts(model, settingsRoot);
 	}
@@ -238,8 +246,8 @@ public final class LocalCosmetic {
 	/** What this cosmetic looks like in the equipped list published to Orbit Cloud. */
 	public EquippedCosmetic toEquipped() {
 		if (isBodyPart()) {
-			// Body parts have no animations or physics: they move with the player.
-			return new EquippedCosmetic(asset, displayName(), List.of(), List.of(), style, particles(), replacedParts(), textureAnimations(), armorParts());
+			return new EquippedCosmetic(asset, displayName(), animationSettings(), physicsLinks(), style, particles(), replacedParts(), textureAnimations(), armorParts(),
+				bodyScale());
 		}
 		return new EquippedCosmetic(asset, displayName(), animationSettings(), physicsLinks(), style, particles(), 0, textureAnimations(), armorParts());
 	}

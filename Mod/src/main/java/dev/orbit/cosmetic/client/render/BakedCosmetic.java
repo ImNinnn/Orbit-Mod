@@ -47,6 +47,8 @@ public final class BakedCosmetic {
 	final boolean hasPivots;
 	/** The groups that swing like Minecraft's cape (named Cape, see FiguraPivot). */
 	private final int[] capeBones;
+	/** As a body part: how far each anchor group is from the vanilla joint (see BodyParts#shift). */
+	private final float[][] anchorShifts;
 	/** Textures drawn with the wearer's skin instead (see TextureData#isSkinSlot), by texture index. */
 	private boolean[] skinSlots = new boolean[0];
 	/** The parts it can replace as a body part (see BodyParts#valid); computed when first needed. */
@@ -119,6 +121,7 @@ public final class BakedCosmetic {
 			}
 		}
 		hasPivots = any;
+		anchorShifts = dev.orbit.cosmetic.common.model.BodyParts.shift(model);
 		capeBones = capes.stream().mapToInt(Integer::intValue).toArray();
 	}
 
@@ -167,6 +170,14 @@ public final class BakedCosmetic {
 
 	public CosmeticModel model() {
 		return model;
+	}
+
+	/**
+	 * As a body part, how far this anchor group's origin is from the vanilla joint (model pixels), or null: the
+	 * replaced part of the player is moved there (see PlayerFrame#partShifts).
+	 */
+	public float @org.jspecify.annotations.Nullable [] anchorShift(Anchor anchor) {
+		return anchorShifts[anchor.ordinal()];
 	}
 
 	/** The groups that swing like Minecraft's cape (named Cape, see FiguraPivot); empty without any. */

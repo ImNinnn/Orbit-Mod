@@ -119,15 +119,17 @@
 					</tbody>
 				</table>
 			</div>
-			<p>Up to 8 parts per cosmetic. A good start for a cape: rotation X, <em>Forward</em>, strength 8, minimum 0°, maximum 40°, resistance 0.6.</p>
+			<p>Up to 16 parts per cosmetic. A good start for a cape: rotation X, <em>Forward</em>, strength 8, minimum 0°, maximum 40°, resistance 0.6.</p>
 			<p>A player on the left wears the cosmetic: set its speed forward, sideways and up under it to see the parts react, while the background moves to show how fast it goes. Drag the player to turn it.</p>
 
 			<h2 id="body-parts">Body parts</h2>
 			<p>Body parts replace parts of the player instead of adding to them: a pirate arm instead of yours, a robot head, or a whole new body. They work in the world, in menus, in first person (a replaced arm is your hand), during emotes and with model mods such as Entity Model Features and Fresh Animations.</p>
 			<p>In the menu's <strong>Body Parts</strong> section, click <strong>+</strong> for a template: the six parts of the player in the groups <code>HEAD</code>, <code>BODY</code>, <code>RIGHT_ARM</code>, <code>LEFT_ARM</code>, <code>RIGHT_LEG</code> and <code>LEFT_LEG</code>, mapped onto an empty <code>PLAYER</code> texture, so it looks exactly like you until you change it. Every group with something in it replaces that part, and moves like it.</p>
 			<ul>
-				<li>Each part can be up to 50% bigger than the player's own part and cannot be empty; a part that breaks these rules is not used, and the player's own part shows.</li>
-				<li><strong>Settings</strong> → <strong>Parts</strong> turns each part on or off; <strong>Particles</strong> adds particles. Body parts have no animations: they move with the player.</li>
+				<li>Groups inside a part's group go with it: extra arms or legs, a tail, wings.</li>
+				<li>A group's origin is the joint the part turns around: move it to make the part turn somewhere else. Held items and armor follow.</li>
+				<li>Everything must fit in a box twice as wide and deep as the player and half again as tall, and each part must draw something where the player's own part is; a part that breaks these rules is not used, and the player's own part shows.</li>
+				<li><strong>Settings</strong> → <strong>Parts</strong> turns each part on or off and sets the player's size (0.25× to 2×, only the look). Body parts have animations, movement, particles and armor parts like other cosmetics, so a Figura avatar becomes one body part.</li>
 			</ul>
 			<p>Any cosmetic can show the wearer's skin: a texture named <code>player</code> or <code>skin</code> (any case) is drawn with the skin of whoever wears it, even when something is painted on it (a Figura model's <code>Skin.png</code> works as it is). Map faces onto it like a skin, for example for an extra arm with the wearer's own arm.</p>
 

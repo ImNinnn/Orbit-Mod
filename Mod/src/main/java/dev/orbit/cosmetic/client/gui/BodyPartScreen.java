@@ -24,8 +24,8 @@ import java.util.Locale;
 
 /**
  * The Parts tab of a body part's settings: which of its parts replace the player's (each part in the file can be
- * turned off; the last one stays on), next to a player wearing it. Parts that are too big, or not in the file,
- * cannot be used: the player's own part shows there.
+ * turned off; the last one stays on) and how big the player looks, next to a player wearing it. Parts that break
+ * the rules (BodyParts#check), or are not in the file, cannot be used: the player's own part shows there.
  */
 public final class BodyPartScreen extends OrbitScreen {
 	private static final int ROW_HEIGHT = 24;
@@ -56,7 +56,7 @@ public final class BodyPartScreen extends OrbitScreen {
 
 	@Override
 	protected void init() {
-		SettingsTabs.buttons(width, SettingsTabs.ANIMATIONS, parent, cosmetic).forEach(this::addRenderableWidget);
+		SettingsTabs.buttons(width, SettingsTabs.PARTS, parent, cosmetic).forEach(this::addRenderableWidget);
 		BodyParts.Check[] checks = cosmetic.model() == null ? null : BodyParts.check(cosmetic.model());
 		int rowWidth = rowWidth();
 		int left = left();
@@ -80,6 +80,12 @@ public final class BodyPartScreen extends OrbitScreen {
 			}
 			y += ROW_HEIGHT;
 		}
+		// How big the player looks with it (only the look: not the hitbox or the camera).
+		ValueSlider size = addRenderableWidget(new ValueSlider(left, y + 2, rowWidth, BodyParts.MIN_SCALE, BodyParts.MAX_SCALE, 0.05, cosmetic.bodyScale(),
+			value -> Component.translatable("orbit_cosmetic.body_part.scale", String.format(Locale.ROOT, "%.2f", value)),
+			value -> OrbitClient.get().library().setBodyScale(cosmetic, (float) value)));
+		size.active = !cosmetic.isFeatured();
+		size.setTooltip(Tooltip.create(Component.translatable(cosmetic.isFeatured() ? "orbit_cosmetic.particles.featured" : "orbit_cosmetic.body_part.scale.tooltip")));
 		addRenderableWidget(new FlatButton(width / 2 - 75, height - 28, 150, 20, CommonComponents.GUI_DONE, null, FlatButton.Style.SECONDARY, b -> onClose()));
 	}
 
@@ -138,10 +144,10 @@ public final class BodyPartScreen extends OrbitScreen {
 				state = checks == null ? "missing" : checks[part.ordinal()].name().toLowerCase(Locale.ROOT);
 			}
 			graphics.text(font, Theme.clip(font, Component.translatable("orbit_cosmetic.body_part.state." + state), rowWidth - 120), left, y + 11,
-				state.equals("too_big") ? Theme.YELLOW : Theme.MUTED, false);
+				state.equals("too_big") || state.equals("away") ? Theme.YELLOW : Theme.MUTED, false);
 			y += ROW_HEIGHT;
 		}
-		y += 4;
+		y += 28;
 		for (FormattedCharSequence line : font.split(Component.translatable("orbit_cosmetic.body_part.help").withStyle(ChatFormatting.GRAY), rowWidth)) {
 			if (y + 9 > height - 32) {
 				break;

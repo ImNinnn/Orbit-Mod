@@ -1014,9 +1014,9 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			if (asset != null && item.isEmote()) {
 				emotes.add(item);
 			} else if (baked != null && item.isBodyPart()) {
-				// Body parts have no animations; a file with no usable part replaces nothing.
+				// A file with no usable part replaces nothing.
 				if (baked.bodyParts() != 0) {
-					worn.add(new EquippedCosmetic(asset, item.name(), List.of(), List.of(), catalogStyle(item), catalogParticles(item, baked), baked.bodyParts(),
+					worn.add(new EquippedCosmetic(asset, item.name(), defaults(baked), List.of(), catalogStyle(item), catalogParticles(item, baked), baked.bodyParts(),
 						dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures())));
 				}
 			} else if (baked != null) {

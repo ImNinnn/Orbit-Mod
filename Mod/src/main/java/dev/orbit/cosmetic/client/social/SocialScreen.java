@@ -1298,7 +1298,7 @@ public final class SocialScreen extends OrbitScreen {
 				}
 			} else if (baked != null) {
 				model.setWorn(List.of(kind.equals("bodypart")
-					? new EquippedCosmetic(asset, name, List.of(), List.of(), 0, List.of(), baked.bodyParts(), dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures()))
+					? new EquippedCosmetic(asset, name, defaults(baked), List.of(), 0, List.of(), baked.bodyParts(), dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures()))
 					: new EquippedCosmetic(asset, name, defaults(baked), List.of(), 0, particles, 0, dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures()))));
 			}
 			float yaw = (float) (orbit().menuTime() * 8 % 360);

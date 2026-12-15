@@ -50,6 +50,7 @@ public final class Pivots {
 						bones = CosmeticRenderer.boneMatrices(baked.model().bones(), entry.getValue(), piece.pose());
 						PoseStack stack = new PoseStack();
 						body.moveTo(anchor, stack);
+						piece.unshift(anchor, stack);
 						part = new Matrix4f(stack.last().pose());
 					}
 					if (result == null) {

@@ -357,14 +357,13 @@ public final class CosmeticLibrary {
 		BodyParts.Check[] checks = BodyParts.check(model);
 		for (Anchor part : BodyParts.PARTS) {
 			if (checks[part.ordinal()] == BodyParts.Check.TOO_BIG) {
-				all.add(Issue.warning("part_too_big", part.name() + " is more than 50% bigger than the player's own part, so the player's own part shows instead"));
+				all.add(Issue.warning("part_too_big", part.name() + " reaches outside the box around the player (twice as wide and deep, half again as tall), so the player's own part shows instead"));
+			} else if (checks[part.ordinal()] == BodyParts.Check.AWAY) {
+				all.add(Issue.warning("part_away", part.name() + " draws nothing where the player's own part is, so the player's own part shows instead"));
 			}
 		}
 		if (BodyParts.valid(model) == 0) {
-			all.add(Issue.error("no_parts", "Nothing replaces a part of the player: put geometry (at most 50% bigger than the part) in HEAD, BODY, an arm or a leg group"));
-		}
-		if (model.hasAnimations()) {
-			all.add(Issue.warning("animations_ignored", "Body parts have no animations: they move with the player"));
+			all.add(Issue.error("no_parts", "Nothing replaces a part of the player: put geometry where the player's head, body, an arm or a leg is, in its HEAD, BODY, arm or leg group"));
 		}
 		return List.copyOf(all);
 	}
@@ -608,6 +607,22 @@ public final class CosmeticLibrary {
 			return;
 		}
 		entry.settingsRoot = CosmeticSettingsFile.withArmor(entry.settingsRoot, entry.model, bone, slot, hide);
+		writeSettings(entry);
+		changed();
+	}
+
+	/** Sets a body part's scale of the player's look (1 removes it from the settings file). */
+	public void setBodyScale(LocalCosmetic entry, float scale) {
+		float value = BodyParts.clampScale(scale);
+		com.google.gson.JsonObject root = entry.settingsRoot.deepCopy();
+		if (Math.abs(value - 1) < 0.005F) {
+			root.remove("body");
+		} else {
+			com.google.gson.JsonObject body = new com.google.gson.JsonObject();
+			body.addProperty("scale", Math.round(value * 100) / 100F);
+			root.add("body", body);
+		}
+		entry.settingsRoot = root;
 		writeSettings(entry);
 		changed();
 	}

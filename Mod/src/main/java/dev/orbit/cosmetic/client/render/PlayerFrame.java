@@ -29,6 +29,13 @@ public final class PlayerFrame {
 	 * elytra layer skips the elytra.
 	 */
 	public int hiddenEquipment;
+	/** How much bigger the player looks (a body part's scale, see EquippedCosmetic#scale). */
+	public float scale = 1;
+	/**
+	 * How far the player's parts are moved from their joints (model pixels, three per Anchor ordinal), for body
+	 * parts whose anchor groups are elsewhere; null when none is.
+	 */
+	public float @Nullable [] partShifts;
 	/** Where the worn Figura pivots are (see Pivots), set once the model is posed; null without any. */
 	public @Nullable Pivots pivots;
 	/** The pose the renderer started the player with (where they stand, before turning them); set when drawing. */
