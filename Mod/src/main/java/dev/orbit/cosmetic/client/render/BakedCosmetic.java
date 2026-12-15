@@ -120,24 +120,11 @@ public final class BakedCosmetic {
 		return baked;
 	}
 
-	/**
-	 * Which textures the wearer's skin replaces: named and sized for it (TextureData#isSkinSlot) and empty, so a
-	 * file can never carry a skin of its own this way. Checked before the images are uploaded.
-	 */
+	/** Which textures the wearer's skin replaces: those named for it (TextureData#isSkinSlot). */
 	static boolean[] skinSlots(CosmeticModel model, OrbitImage[] images) {
 		boolean[] slots = new boolean[images.length];
 		for (int i = 0; i < images.length && i < model.textures().size(); i++) {
-			OrbitImage image = images[i];
-			if (image == null || !model.textures().get(i).isSkinSlot() || image.width() != 64 || image.height() != 64) {
-				continue;
-			}
-			boolean empty = true;
-			for (int y = 0; y < 64 && empty; y++) {
-				for (int x = 0; x < 64 && empty; x++) {
-					empty = image.pixel(x, y) >>> 24 == 0;
-				}
-			}
-			slots[i] = empty;
+			slots[i] = images[i] != null && model.textures().get(i).isSkinSlot();
 		}
 		return slots;
 	}

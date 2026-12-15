@@ -248,11 +248,11 @@ public final class TemplateGenerator {
 			                   direction, around its centre). A part that is bigger, or empty, is not used:
 			                   the player's own part shows instead.
 
-			PLAYER texture     The template is mapped onto an empty 64x64 texture named PLAYER (SKIN works
+			PLAYER texture     The template is mapped onto a 64x64 texture named PLAYER (skin, any case, works
 			                   too), which Orbit replaces with the skin of whoever wears it: unchanged, the
 			                   template looks exactly like the player. Paint other textures of your own for
 			                   new looks (a pirate arm, a robot leg), or keep faces on PLAYER to show the
-			                   skin. Keep PLAYER empty: anything painted on it makes it a normal texture.
+			                   skin. Whatever is painted on PLAYER only shows when the skin is not known.
 
 			Settings           In game, the body part's settings choose which of its parts are used, and
 			                   any group can make particles. Body parts have no animations: they move with
@@ -324,8 +324,8 @@ public final class TemplateGenerator {
 
 			Textures           Paint your cosmetic on cosmetic_texture.png or add your own textures.
 			                   Transparent pixels are supported. Save with textures embedded.
-			                   A texture named PLAYER or SKIN, 64x64 and left empty, is drawn with the
-			                   wearer's skin (map faces onto it like a skin).
+			                   A texture named player or skin (any case) is drawn with the wearer's
+			                   skin (map faces onto it like a skin), whatever is painted on it.
 
 			Animations         Animations named like Figura's EZAnims states play by themselves:
 			                   idle, walk, walkback, sprint, jumpup, jumpdown, walkjumpup, walkjumpdown,

@@ -677,9 +677,10 @@ already in your User Catalog, so just edit it (and rename the folder and file to
 
 Geometry outside the anchor groups follows only the player's position and body rotation.
 
-A texture named `PLAYER` or `SKIN` (any case, with or without `.png`), 64x64 and left completely empty, is drawn
-with the skin of whoever wears it: map faces onto it like a skin to show the player's own skin on your model. It
-must stay empty (a painted one is a normal texture), so files never carry a skin of their own this way.
+A texture named `player` or `skin` (any case, with or without `.png`) is drawn with the skin of whoever wears it, on
+every kind of cosmetic: map faces onto it like a skin to show the player's own skin on your model (an extra arm with
+the wearer's arm). Whatever the file has painted on it (a Figura model's `Skin.png` often holds its maker's skin) only
+shows while the wearer's skin is not known.
 The **+** button in the Orbit menu writes a Blockbench template to start from.
 
 ### Body parts

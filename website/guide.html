@@ -127,7 +127,7 @@
 				<li>Each part can be up to 50% bigger than the player's own part and cannot be empty; a part that breaks these rules is not used, and the player's own part shows.</li>
 				<li><strong>Settings</strong> → <strong>Parts</strong> turns each part on or off; <strong>Particles</strong> adds particles. Body parts have no animations: they move with the player.</li>
 			</ul>
-			<p>Any cosmetic can show the wearer's skin: a texture named <code>PLAYER</code> or <code>SKIN</code>, 64×64 and left empty, is drawn with the skin of whoever wears it. Map faces onto it like a skin.</p>
+			<p>Any cosmetic can show the wearer's skin: a texture named <code>player</code> or <code>skin</code> (any case) is drawn with the skin of whoever wears it, even when something is painted on it (a Figura model's <code>Skin.png</code> works as it is). Map faces onto it like a skin, for example for an extra arm with the wearer's own arm.</p>
 
 			<h2 id="particles">Particles</h2>
 			<p>Any group can emit particles. In game, open the cosmetic's <strong>Particles</strong> tab (for an emote, its <strong>Settings</strong>), click <strong>Add emitter</strong> and choose a group, up to 8. Particles appear where the group is, so animating the group moves where they appear. An empty group makes a good emitter.</p>

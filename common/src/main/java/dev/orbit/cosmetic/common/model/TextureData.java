@@ -21,15 +21,16 @@ public record TextureData(String name, byte[] png, int width, int height, boolea
 	}
 
 	/**
-	 * Named and sized for the wearer's skin: {@code PLAYER} or {@code SKIN} (any case, with or without
-	 * {@code .png}), 64x64. Such a texture is drawn with the skin of whoever wears it, provided it is empty
-	 * (fully transparent), which the game checks once the image is decoded.
+	 * Named for the wearer's skin: {@code player} or {@code skin} (any case, with or without {@code .png}). Such a
+	 * texture is drawn with the skin of whoever wears it, whatever it holds itself (a Figura model's {@code Skin.png}
+	 * often holds its maker's skin), so any cosmetic can borrow the wearer's arm or face. Its UVs are laid out like a
+	 * skin; the file's own pixels only show while the wearer's skin is not known.
 	 */
 	public boolean isSkinSlot() {
 		String base = name == null ? "" : name.trim();
 		if (base.toLowerCase(java.util.Locale.ROOT).endsWith(".png")) {
 			base = base.substring(0, base.length() - 4);
 		}
-		return (base.equalsIgnoreCase("PLAYER") || base.equalsIgnoreCase("SKIN")) && width == 64 && height == 64;
+		return base.equalsIgnoreCase("PLAYER") || base.equalsIgnoreCase("SKIN");
 	}
 }
