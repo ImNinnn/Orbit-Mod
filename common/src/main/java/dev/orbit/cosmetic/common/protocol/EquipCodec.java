@@ -19,12 +19,12 @@ import java.util.List;
 /**
  * Binary encoding of a player's worn cosmetics, as published to Orbit Cloud (base64 in the presence's
  * {@code equip} field): {@code [0x02][count: u8][cosmetic...]}, big-endian; each cosmetic ends with its style
- * (u8), the vanilla parts it replaces when it is a body part (u8, bits of the anchor ordinals, 0 otherwise), its
+ * (u8), the player's own parts it hides (u8, bits of the anchor ordinals, 0 for none), its
  * particle emitters (see {@link ParticleCodec}) and its animated textures ({@code [count: u8]} then texture (u8),
  * frame width and height (u16 each) and ticks per frame (u8) for each), then extension blocks
  * ({@code [tag: u8][length: u16][bytes]}, closed by tag 0). A reader skips the blocks it does not know, so later
  * versions add data without a new format. Blocks: 1, armor parts ({@code [count: u8]} then group (u16), slot (u8)
- * and flags (u8: 1 hides Minecraft's own piece) for each; see {@link ArmorPart}); 2, a body part's scale of the
+ * and flags (u8: 1 hides Minecraft's own piece) for each; see {@link ArmorPart}); 2, the cosmetic's scale of the
  * player's look ({@code [hundredths: u16]}, only when not 1); 3, the movement parts that bend away from blocks
  * ({@code [count: u8]} then group (u16) and the most they bend, in degrees (u8), for each; see
  * {@link PhysicsLink#avoidBlocks}).
@@ -197,7 +197,7 @@ public final class EquipCodec {
 			}
 			int replaces = in.readUnsignedByte();
 			if ((replaces & ~dev.orbit.cosmetic.common.model.BodyParts.all()) != 0) {
-				throw new ProtocolException("Unknown body parts");
+				throw new ProtocolException("Unknown hidden parts");
 			}
 			List<ParticleSettings> particles = ParticleCodec.read(in);
 			int textures = in.readUnsignedByte();

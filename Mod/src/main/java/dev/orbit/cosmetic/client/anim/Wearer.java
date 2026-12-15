@@ -99,13 +99,13 @@ public final class Wearer {
 		List<PhysicsLink> physicsLinks;
 		int style;
 		List<ParticleSettings> particles;
-		/** For a body part, the parts it replaces (see EquippedCosmetic#replaces); 0 for other cosmetics. */
+		/** The player's parts it hides (see EquippedCosmetic#replaces); 0 for none. */
 		int replaces;
 		/** Its animated textures (see EquippedCosmetic#textures). */
 		List<dev.orbit.cosmetic.common.anim.TextureAnimation> textures = List.of();
 		/** Its armor parts (see EquippedCosmetic#armor). */
 		List<ArmorPart> armor = List.of();
-		/** For a body part, how much bigger the player looks (see EquippedCosmetic#scale). */
+		/** How much bigger the player looks with it (see EquippedCosmetic#scale). */
 		float scale = 1;
 		AnimationPlayer player;
 		final PhysicsState physics = new PhysicsState();
@@ -164,7 +164,7 @@ public final class Wearer {
 		return worn;
 	}
 
-	/** How much bigger the player looks, from the last body part drawn by {@link #pieces} that scales them (1 without). */
+	/** How much bigger the player looks, from the last cosmetic drawn by {@link #pieces} that scales them (1 without). */
 	private float bodyScale = 1;
 
 	public float bodyScale() {
@@ -256,7 +256,6 @@ public final class Wearer {
 			}
 			if (w.boundTo != baked) {
 				long seed = RandomSchedule.seed(id, w.asset.hex(), 0);
-				// Body parts have no animations: they move with the player.
 				w.player = baked.model().hasAnimations() ? new AnimationPlayer(baked.model().animations(), w.settings.toArray(new AnimationSettings[0]), seed) : null;
 				w.pose = new PoseBuffer(baked.model().bones().size());
 				w.boundTo = baked;
@@ -395,7 +394,6 @@ public final class Wearer {
 			}
 			if (w.boundTo != baked) {
 				long seed = RandomSchedule.seed(id, w.asset.hex(), 0);
-				// Body parts have no animations: they move with the player.
 				w.player = baked.model().hasAnimations() ? new AnimationPlayer(baked.model().animations(), w.settings.toArray(new AnimationSettings[0]), seed) : null;
 				w.pose = new PoseBuffer(baked.model().bones().size());
 				w.boundTo = baked;
@@ -485,23 +483,12 @@ public final class Wearer {
 					.withSkin(skin));
 			}
 		}
-		// Body parts: when two replace the same part, the one put on last shows it. A part that breaks the rules
-		// (empty, or too big) is never drawn, so the player's own part shows there.
-		int[] bodyParts = new int[worn.size()];
-		int claimed = 0;
+		// The player's size: the last cosmetic put on that changes it.
 		float scale = 1;
-		for (int i = worn.size() - 1; i >= 0; i--) {
-			Worn w = worn.get(i);
-			BakedCosmetic baked = w.replaces == 0 ? null : lookup.apply(w.asset);
-			if (baked != null) {
-				bodyParts[i] = w.replaces & baked.bodyParts() & ~claimed;
-				claimed |= bodyParts[i];
-			}
-		}
 		for (int index = 0; index < worn.size(); index++) {
 			Worn w = worn.get(index);
 			BakedCosmetic baked = lookup.apply(w.asset);
-			if (baked == null || w.replaces != 0 && bodyParts[index] == 0) {
+			if (baked == null) {
 				continue;
 			}
 			faces += baked.model().quadCount();
@@ -532,8 +519,10 @@ public final class Wearer {
 				.withFrames(w.textures.isEmpty() ? null : dev.orbit.cosmetic.common.anim.TextureAnimation.transforms(baked.model().textures(), w.textures, time))
 				.withArmor(equipment == null ? null : ArmorDress.of(baked.model(), w.armor, equipment))
 				.withAvoid(pose == null || w.avoid.isEmpty() ? null : w.avoid);
-			pieces.add(w.replaces != 0 ? piece.replacing(bodyParts[index]) : piece);
-			if (w.replaces != 0 && w.scale != 1) {
+			// The player's parts it hides: only those it draws something in place of (every client checks that).
+			int hides = w.replaces & baked.hideableParts();
+			pieces.add(hides != 0 ? piece.hiding(hides) : piece);
+			if (w.scale != 1) {
 				scale = w.scale;
 			}
 		}

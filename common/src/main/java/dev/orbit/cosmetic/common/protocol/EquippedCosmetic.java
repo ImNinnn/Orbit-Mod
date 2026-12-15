@@ -17,16 +17,15 @@ import java.util.List;
  * @param physics movement-driven parts (see {@link PhysicsLink})
  * @param style the alternate texture, from 0 (see {@link dev.orbit.cosmetic.common.model.TextureStyles})
  * @param particles its particle emitters (see {@link ParticleSettings})
- * @param replaces for a body part, the vanilla parts it replaces (see {@link dev.orbit.cosmetic.common.model.BodyParts});
- *                 0 for other cosmetics
+ * @param replaces the player's own parts it hides (see {@link dev.orbit.cosmetic.common.model.BodyParts}); 0 for none
  * @param textures its animated textures (see {@link TextureAnimation})
  * @param armor its armor parts (see {@link ArmorPart})
- * @param scale for a body part, how much bigger the player looks (see BodyParts#clampScale); 1 for other cosmetics
+ * @param scale how much bigger the player looks with it (see BodyParts#clampScale); 1 to leave the player's size
  */
 public record EquippedCosmetic(AssetId asset, String name, List<AnimationSettings> animations, List<PhysicsLink> physics, int style, List<ParticleSettings> particles,
 	int replaces, List<TextureAnimation> textures, List<ArmorPart> armor, float scale) {
 	public EquippedCosmetic {
-		scale = replaces == 0 ? 1 : dev.orbit.cosmetic.common.model.BodyParts.clampScale(scale);
+		scale = dev.orbit.cosmetic.common.model.BodyParts.clampScale(scale);
 		armor = armor == null ? List.of() : List.copyOf(armor);
 		animations = List.copyOf(animations);
 		physics = physics == null ? List.of() : List.copyOf(physics);
@@ -86,8 +85,4 @@ public record EquippedCosmetic(AssetId asset, String name, List<AnimationSetting
 		return new EquippedCosmetic(asset, name, animations, physics, style, particles, replaces, textures, armor, value);
 	}
 
-	/** True for a body part (it replaces vanilla parts). */
-	public boolean isBodyPart() {
-		return replaces != 0;
-	}
 }

@@ -38,11 +38,6 @@ public final class OrbitPaths {
 		return root.resolve("Emotes");
 	}
 
-	/** Body parts: cosmetics that replace parts of the player. Same layout as {@link #cosmetics()}. */
-	public Path bodyParts() {
-		return root.resolve("Body Parts");
-	}
-
 	public Path skins() {
 		return root.resolve("Skins");
 	}
@@ -70,11 +65,6 @@ public final class OrbitPaths {
 	/** Featured cosmetics the player claimed. They are not edited; "Make editable" moves one into {@link #cosmetics()}. */
 	public Path featuredCosmetics() {
 		return root.resolve(".featured").resolve("Cosmetics");
-	}
-
-	/** Featured body parts the player claimed. */
-	public Path featuredBodyParts() {
-		return root.resolve(".featured").resolve("Body Parts");
 	}
 
 	/** Featured emotes the player claimed. */

@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * Where the Figura pivots of what a player wears are this frame (see FiguraPivot): each pivot group's full
- * transform (body part, animation, physics), from where the player model is drawn from. Worked out once the model is
+ * transform (hidden part, animation, physics), from where the player model is drawn from. Worked out once the model is
  * posed (PlayerModelMixin) and read by the layers that draw held items, the spyglass, armor and the elytra.
  */
 public final class Pivots {

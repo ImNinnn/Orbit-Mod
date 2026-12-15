@@ -1273,7 +1273,7 @@ public final class SocialScreen extends OrbitScreen {
 		spot.drawFocus(graphics);
 	}
 
-	/** A shared cosmetic, emote or body part: shown on a player (downloaded from Orbit Cloud), with Add to wardrobe. */
+	/** A shared cosmetic or emote: shown on a player (downloaded from Orbit Cloud), with Add to wardrobe. */
 	private void drawCosmetic(OrbitGraphics graphics, Social.Entry entry, JsonObject cosmetic, boolean mine, int x, int cy, int w, int areaTop, int areaBottom,
 		float partialTick) {
 		int cw = Math.min(bubbleWidth(w), 240);
@@ -1297,9 +1297,10 @@ public final class SocialScreen extends OrbitScreen {
 					model.loopEmote(asset, particles);
 				}
 			} else if (baked != null) {
-				model.setWorn(List.of(kind.equals("bodypart")
-					? new EquippedCosmetic(asset, name, defaults(baked), List.of(), 0, List.of(), baked.bodyParts(), dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures()))
-					: new EquippedCosmetic(asset, name, defaults(baked), List.of(), 0, particles, 0, dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures()))));
+				// Hiding the player's parts its settings hide.
+				int hide = text(cosmetic, "settings") == null ? 0 : CosmeticSettingsFile.hiddenPartsIn(cosmetic.get("settings").getAsString().getBytes(StandardCharsets.UTF_8));
+				model.setWorn(List.of(new EquippedCosmetic(asset, name, defaults(baked), List.of(), 0, particles, hide & baked.hideableParts(),
+					dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures()))));
 			}
 			float yaw = (float) (orbit().menuTime() * 8 % 360);
 			chatPreviews.add(model.entryIn(cx + 6 - x, cy + 6 - areaTop, 52, 52, yaw, 0, partialTick, true));

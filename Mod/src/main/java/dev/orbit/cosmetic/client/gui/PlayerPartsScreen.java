@@ -23,11 +23,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The Parts tab of a body part's settings: which of its parts replace the player's (each part in the file can be
- * turned off; the last one stays on) and how big the player looks, next to a player wearing it. Parts that break
- * the rules (BodyParts#check), or are not in the file, cannot be used: the player's own part shows there.
+ * The Player tab of a cosmetic's settings: which of the player's own parts it hides (drawing its own in their place)
+ * and how big the player looks, next to a player wearing it. A part the cosmetic draws nothing for (BodyParts#check)
+ * cannot be hidden: the player's own part shows there.
  */
-public final class BodyPartScreen extends OrbitScreen {
+public final class PlayerPartsScreen extends OrbitScreen {
 	private static final int ROW_HEIGHT = 24;
 	private static final int TOP = SettingsTabs.HEIGHT + 44;
 
@@ -36,8 +36,8 @@ public final class BodyPartScreen extends OrbitScreen {
 	private float previewYaw = 25;
 	private boolean dragging;
 
-	public BodyPartScreen(Screen parent, LocalCosmetic cosmetic) {
-		super(Component.translatable("orbit_cosmetic.body_part.title", cosmetic.displayName()), parent);
+	public PlayerPartsScreen(Screen parent, LocalCosmetic cosmetic) {
+		super(Component.translatable("orbit_cosmetic.player_parts.title", cosmetic.displayName()), parent);
 		this.cosmetic = cosmetic;
 	}
 
@@ -56,25 +56,23 @@ public final class BodyPartScreen extends OrbitScreen {
 
 	@Override
 	protected void init() {
-		SettingsTabs.buttons(width, SettingsTabs.PARTS, parent, cosmetic).forEach(this::addRenderableWidget);
+		SettingsTabs.buttons(width, SettingsTabs.PLAYER, parent, cosmetic).forEach(this::addRenderableWidget);
 		BodyParts.Check[] checks = cosmetic.model() == null ? null : BodyParts.check(cosmetic.model());
 		int rowWidth = rowWidth();
 		int left = left();
 		int y = TOP;
 		for (Anchor part : BodyParts.PARTS) {
-			boolean valid = (cosmetic.validParts() & BodyParts.bit(part)) != 0;
-			boolean on = (cosmetic.replacedParts() & BodyParts.bit(part)) != 0;
-			boolean last = on && Integer.bitCount(cosmetic.replacedParts()) == 1;
-			FlatButton toggle = addRenderableWidget(FlatCycle.onOff(left + rowWidth - 110, y, 110, 20, Component.translatable("orbit_cosmetic.body_part.replace"), on,
-				Component.translatable("orbit_cosmetic.body_part.replace.tooltip"), value -> {
-					OrbitClient.get().library().setPartEnabled(cosmetic, part, value);
+			boolean on = (cosmetic.hiddenSetting() & BodyParts.bit(part)) != 0;
+			boolean valid = (cosmetic.hideableParts() & BodyParts.bit(part)) != 0;
+			FlatButton toggle = addRenderableWidget(FlatCycle.onOff(left + rowWidth - 110, y, 110, 20, Component.translatable("orbit_cosmetic.player_parts.hide"), on,
+				Component.translatable("orbit_cosmetic.player_parts.hide.tooltip"), value -> {
+					OrbitClient.get().library().setHidden(cosmetic, part, value);
 					rebuildWidgets();
 				}));
-			toggle.active = valid && !cosmetic.isFeatured() && !last;
+			// Turning it off stays possible even when it cannot be hidden (the setting is then useless).
+			toggle.active = !cosmetic.isFeatured() && (valid || on);
 			if (!valid && checks != null) {
-				toggle.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.body_part.check." + checks[part.ordinal()].name().toLowerCase(Locale.ROOT))));
-			} else if (last) {
-				toggle.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.body_part.last")));
+				toggle.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.player_parts.check." + checks[part.ordinal()].name().toLowerCase(Locale.ROOT))));
 			} else if (cosmetic.isFeatured()) {
 				toggle.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.particles.featured")));
 			}
@@ -82,10 +80,10 @@ public final class BodyPartScreen extends OrbitScreen {
 		}
 		// How big the player looks with it (only the look: not the hitbox or the camera).
 		ValueSlider size = addRenderableWidget(new ValueSlider(left, y + 2, rowWidth, BodyParts.MIN_SCALE, BodyParts.MAX_SCALE, 0.05, cosmetic.bodyScale(),
-			value -> Component.translatable("orbit_cosmetic.body_part.scale", String.format(Locale.ROOT, "%.2f", value)),
+			value -> Component.translatable("orbit_cosmetic.player_parts.scale", String.format(Locale.ROOT, "%.2f", value)),
 			value -> OrbitClient.get().library().setBodyScale(cosmetic, (float) value)));
 		size.active = !cosmetic.isFeatured();
-		size.setTooltip(Tooltip.create(Component.translatable(cosmetic.isFeatured() ? "orbit_cosmetic.particles.featured" : "orbit_cosmetic.body_part.scale.tooltip")));
+		size.setTooltip(Tooltip.create(Component.translatable(cosmetic.isFeatured() ? "orbit_cosmetic.particles.featured" : "orbit_cosmetic.player_parts.scale.tooltip")));
 		addRenderableWidget(new FlatButton(width / 2 - 75, height - 28, 150, 20, CommonComponents.GUI_DONE, null, FlatButton.Style.SECONDARY, b -> onClose()));
 	}
 
@@ -129,26 +127,22 @@ public final class BodyPartScreen extends OrbitScreen {
 		int left = left();
 		int center = left + rowWidth / 2;
 		graphics.centeredText(font, Theme.clip(font, title, rowWidth), center, SettingsTabs.HEIGHT + 8, Theme.TEXT);
-		graphics.centeredText(font, Theme.clip(font, Component.translatable("orbit_cosmetic.body_part.subtitle").withStyle(ChatFormatting.GRAY), rowWidth),
+		graphics.centeredText(font, Theme.clip(font, Component.translatable("orbit_cosmetic.player_parts.subtitle").withStyle(ChatFormatting.GRAY), rowWidth),
 			center, SettingsTabs.HEIGHT + 22, Theme.TEXT);
 		BodyParts.Check[] checks = cosmetic.model() == null ? null : BodyParts.check(cosmetic.model());
 		int y = TOP;
 		for (Anchor part : BodyParts.PARTS) {
 			graphics.text(font, Component.translatable("orbit_cosmetic.body_part.part." + part.name().toLowerCase(Locale.ROOT)), left, y + 1, Theme.TEXT, false);
-			String state;
-			if ((cosmetic.replacedParts() & BodyParts.bit(part)) != 0) {
-				state = "replaced";
-			} else if ((cosmetic.validParts() & BodyParts.bit(part)) != 0) {
-				state = "off";
-			} else {
-				state = checks == null ? "missing" : checks[part.ordinal()].name().toLowerCase(Locale.ROOT);
-			}
-			graphics.text(font, Theme.clip(font, Component.translatable("orbit_cosmetic.body_part.state." + state), rowWidth - 120), left, y + 11,
-				state.equals("too_big") || state.equals("away") ? Theme.YELLOW : Theme.MUTED, false);
+			boolean on = (cosmetic.hiddenSetting() & BodyParts.bit(part)) != 0;
+			boolean valid = (cosmetic.hideableParts() & BodyParts.bit(part)) != 0;
+			String state = on && valid ? "hidden" : valid ? "shown" : checks == null ? "missing" : checks[part.ordinal()].name().toLowerCase(Locale.ROOT);
+			// Yellow: hidden in the settings, but it cannot be (the player's own part shows).
+			graphics.text(font, Theme.clip(font, Component.translatable("orbit_cosmetic.player_parts.state." + state), rowWidth - 120), left, y + 11,
+				on && !valid ? Theme.YELLOW : Theme.MUTED, false);
 			y += ROW_HEIGHT;
 		}
 		y += 28;
-		for (FormattedCharSequence line : font.split(Component.translatable("orbit_cosmetic.body_part.help").withStyle(ChatFormatting.GRAY), rowWidth)) {
+		for (FormattedCharSequence line : font.split(Component.translatable("orbit_cosmetic.player_parts.help").withStyle(ChatFormatting.GRAY), rowWidth)) {
 			if (y + 9 > height - 32) {
 				break;
 			}

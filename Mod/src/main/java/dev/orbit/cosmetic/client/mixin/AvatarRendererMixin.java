@@ -132,13 +132,13 @@ public abstract class AvatarRendererMixin {
 	*///?}
 
 	//? if >=1.21.9 {
-	/** A first-person arm a body part replaces: only the body part is drawn (with the arm's cosmetics). */
+	/** A first-person arm a cosmetic hides: only the arm's cosmetics are drawn. */
 	@Inject(method = "renderHand", at = @At("HEAD"), cancellable = true)
 	private void orbit$replaceArm(PoseStack poseStack, SubmitNodeCollector collector, int light, Identifier skin, ModelPart arm, boolean sleeve, CallbackInfo ci) {
 		PlayerModel model = ((AvatarRenderer<?>) (Object) this).getModel();
 		Anchor anchor = orbit$anchor(model, arm);
 		if (OrbitClient.get().replacesFirstPersonArm(anchor)) {
-			// The game resets the arm's pose before drawing it; the body part follows the same pose.
+			// The game resets the arm's pose before drawing it; the cosmetics follow the same pose.
 			arm.resetPose();
 			model.leftArm.zRot = -0.1F;
 			model.rightArm.zRot = 0.1F;
@@ -154,13 +154,13 @@ public abstract class AvatarRendererMixin {
 		OrbitClient.get().renderFirstPersonArm(PlayerBody.of(model), poseStack, OrbitCanvas.of(collector), light, orbit$anchor(model, arm));
 	}
 	//?} else if >=1.21.2 {
-	/*/^* A first-person arm a body part replaces: only the body part is drawn (with the arm's cosmetics). ^/
+	/*/^* A first-person arm a cosmetic hides: only the arm's cosmetics are drawn. ^/
 	@Inject(method = "renderHand", at = @At("HEAD"), cancellable = true)
 	private void orbit$replaceArm(PoseStack poseStack, MultiBufferSource collector, int light, Identifier skin, ModelPart arm, boolean sleeve, CallbackInfo ci) {
 		PlayerModel model = ((AvatarRenderer<?>) (Object) this).getModel();
 		Anchor anchor = orbit$anchor(model, arm);
 		if (OrbitClient.get().replacesFirstPersonArm(anchor)) {
-			// The game resets the arm's pose before drawing it; the body part follows the same pose.
+			// The game resets the arm's pose before drawing it; the cosmetics follow the same pose.
 			arm.resetPose();
 			model.leftArm.zRot = -0.1F;
 			model.rightArm.zRot = 0.1F;
@@ -176,7 +176,7 @@ public abstract class AvatarRendererMixin {
 		OrbitClient.get().renderFirstPersonArm(PlayerBody.of(model), poseStack, OrbitCanvas.of(collector), light, orbit$anchor(model, arm));
 	}
 	*///?} else {
-	/*/^* A first-person arm a body part replaces: only the body part is drawn (with the arm's cosmetics). ^/
+	/*/^* A first-person arm a cosmetic hides: only the arm's cosmetics are drawn. ^/
 	@Inject(method = "renderHand(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V",
 		at = @At("HEAD"), cancellable = true)
 	private void orbit$replaceArm(PoseStack poseStack, MultiBufferSource collector, int light, AbstractClientPlayer player, ModelPart arm, ModelPart sleeve, CallbackInfo ci) {

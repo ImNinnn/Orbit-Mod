@@ -237,8 +237,7 @@ public final class OrbitClient {
 		skins.capes().reload();
 		skins.capes().addListener(backend::markDirty);
 		// Files added, removed or changed outside the game show up without a restart.
-		new FolderWatcher(List.of(paths.cosmetics(), paths.emotes(), paths.featuredCosmetics(), paths.featuredEmotes(), paths.skins(), paths.capes(), paths.bodyParts(),
-			paths.featuredBodyParts()), () -> {
+		new FolderWatcher(List.of(paths.cosmetics(), paths.emotes(), paths.featuredCosmetics(), paths.featuredEmotes(), paths.skins(), paths.capes()), () -> {
 			library.reload();
 			emotes.reload();
 			skins.library().reload();
@@ -672,7 +671,7 @@ public final class OrbitClient {
 			.map(piece -> piece.withSkin(skin)).toList();
 	}
 
-	/** Whether a body part replaces this first-person arm ({@link Anchor#RIGHT_ARM} or LEFT_ARM; then only the body part is drawn). */
+	/** Whether a cosmetic hides this first-person arm ({@link Anchor#RIGHT_ARM} or LEFT_ARM; then only the cosmetics are drawn). */
 	public boolean replacesFirstPersonArm(Anchor arm) {
 		return firstPersonPieces(arm).stream().anyMatch(piece -> (piece.hiddenParts() & 1 << arm.ordinal()) != 0);
 	}

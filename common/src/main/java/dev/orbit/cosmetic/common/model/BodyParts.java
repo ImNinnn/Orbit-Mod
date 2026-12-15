@@ -3,46 +3,35 @@ package dev.orbit.cosmetic.common.model;
 import java.util.List;
 
 /**
- * Body parts: cosmetics that replace parts of the player instead of adding to them. A body part file uses the same
- * anchor groups as other cosmetics ({@code HEAD}, {@code BODY}, the arms and the legs, with the vanilla pivots);
- * every group with geometry replaces that vanilla part, so a file with all six replaces the whole player.
+ * The player's own parts as cosmetics see them: any cosmetic can hide some of them (the head, the body, the arms,
+ * the legs) and draw its own in their place. A cosmetic's anchor groups ({@code HEAD}, {@code BODY}, the arms and the
+ * legs) follow the vanilla pivots; when it hides a part, that anchor group's origin may be moved away from the joint,
+ * and the player's part then turns around it (see {@link #shift}). Any cosmetic may also scale how the player looks
+ * ({@link #MIN_SCALE} to {@link #MAX_SCALE}).
  *
- * <p>Groups inside an anchor group are drawn with that part (extra arms, tails...), and an anchor group's origin may
- * be moved away from the vanilla joint: the part then turns around it (see {@link #shift}). A body part may also
- * scale how the player looks ({@link #MIN_SCALE} to {@link #MAX_SCALE}).
- *
- * <p>Two rules keep body parts fair: everything a part draws must fit in one box around the player ({@link #BOX},
- * twice as wide and deep, half again as tall), and a replaced part must still draw something where the vanilla part
- * is (its box made 50% bigger), so a body part cannot make a player invisible. Every client checks this itself, so a
- * part that breaks a rule simply keeps the vanilla part.
+ * <p>One rule keeps hiding fair: a cosmetic can only hide a part when it draws something where that part is (its box
+ * made 50% bigger), so a cosmetic cannot make a player invisible. Every client checks this itself, so a part that
+ * breaks the rule simply stays visible.
  *
  * <p>Masks are bits of {@link Anchor#ordinal()}.
  */
 public final class BodyParts {
-	/** The six parts a body part can replace, in menu order. */
+	/** The six parts a cosmetic can hide, in menu order. */
 	public static final List<Anchor> PARTS = List.of(Anchor.HEAD, Anchor.BODY, Anchor.RIGHT_ARM, Anchor.LEFT_ARM, Anchor.RIGHT_LEG, Anchor.LEFT_LEG);
-	/** How much bigger than the vanilla part the box a replacement must draw something in is, on every axis. */
+	/** How much bigger than the vanilla part the box a cosmetic must draw something in to hide it is, on every axis. */
 	public static final float MAX_GROWTH = 1.5F;
-	/**
-	 * Everything a body part draws must fit in this box (Blockbench pixels, from x, y, z, then to x, y, z): twice the
-	 * player's width with the arms, as deep as it is wide (room for a tail or wings), half again the player's height
-	 * around its middle.
-	 */
-	public static final float[] BOX = {-16, -8, -16, 16, 40, 16};
-	/** How much a body part may scale the player's look. */
+	/** How much a cosmetic may scale the player's look. */
 	public static final float MIN_SCALE = 0.25F;
 	public static final float MAX_SCALE = 2.0F;
 
-	/** Whether a part is fine to replace, and if not, why. */
+	/** Whether a part can be hidden, and if not, why. */
 	public enum Check {
-		/** Draws something and fits. */
+		/** The cosmetic draws something where the part is. */
 		OK,
 		/** The file has nothing for this part. */
 		MISSING,
 		/** Draws nothing where the vanilla part is (its box made {@link #MAX_GROWTH} times bigger). */
-		AWAY,
-		/** Draws something outside {@link #BOX}. */
-		TOO_BIG
+		AWAY
 	}
 
 	/** The vanilla parts' boxes in Blockbench pixels (Y up, feet at 0, facing north): from x, y, z, then to x, y, z. */
@@ -81,18 +70,11 @@ public final class BodyParts {
 
 	/** Checks every part of a model; indexed by {@link Anchor#ordinal()} ({@link Anchor#ROOT} is always MISSING). */
 	public static Check[] check(CosmeticModel model) {
-		float[][] extents = new float[Anchor.values().length][];
+		boolean[] present = new boolean[Anchor.values().length];
 		boolean[] near = new boolean[Anchor.values().length];
 		quads(model, (anchor, quad) -> {
 			int slot = anchor.ordinal();
-			if (extents[slot] == null) {
-				extents[slot] = quad.clone();
-			} else {
-				for (int axis = 0; axis < 3; axis++) {
-					extents[slot][axis] = Math.min(extents[slot][axis], quad[axis]);
-					extents[slot][axis + 3] = Math.max(extents[slot][axis + 3], quad[axis + 3]);
-				}
-			}
+			present[slot] = true;
 			float[] box = VANILLA[slot];
 			if (box != null && !near[slot]) {
 				boolean overlaps = true;
@@ -106,21 +88,16 @@ public final class BodyParts {
 		});
 		Check[] result = new Check[Anchor.values().length];
 		for (Anchor anchor : Anchor.values()) {
-			float[] extent = extents[anchor.ordinal()];
-			if (VANILLA[anchor.ordinal()] == null || extent == null) {
+			if (VANILLA[anchor.ordinal()] == null || !present[anchor.ordinal()]) {
 				result[anchor.ordinal()] = Check.MISSING;
-				continue;
+			} else {
+				result[anchor.ordinal()] = near[anchor.ordinal()] ? Check.OK : Check.AWAY;
 			}
-			boolean fits = true;
-			for (int axis = 0; axis < 3; axis++) {
-				fits &= extent[axis] >= BOX[axis] - 0.001F && extent[axis + 3] <= BOX[axis + 3] + 0.001F;
-			}
-			result[anchor.ordinal()] = !fits ? Check.TOO_BIG : near[anchor.ordinal()] ? Check.OK : Check.AWAY;
 		}
 		return result;
 	}
 
-	/** A body part's scale of the player's look, kept within {@link #MIN_SCALE} and {@link #MAX_SCALE}. */
+	/** A cosmetic's scale of the player's look, kept within {@link #MIN_SCALE} and {@link #MAX_SCALE}. */
 	public static float clampScale(float scale) {
 		return Float.isFinite(scale) ? Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale)) : 1;
 	}
@@ -144,7 +121,7 @@ public final class BodyParts {
 		return result;
 	}
 
-	/** The parts that can be replaced: present and within the size limit. */
+	/** The parts a cosmetic can hide: it draws something where they are. */
 	public static int valid(CosmeticModel model) {
 		Check[] checks = check(model);
 		int mask = 0;

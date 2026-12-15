@@ -75,9 +75,9 @@ public final class LocalCosmetic {
 	int style;
 	/** Tile colours from the settings file, or null. */
 	int[] gradient;
-	/** For a body part: the parts its file can replace (see {@link BodyParts#valid}), and those turned off in game. */
-	int validParts;
-	int disabledParts;
+	/** The player's parts it can hide (see {@link BodyParts#valid}), and those its settings hide. */
+	int hideableParts;
+	int hiddenParts;
 
 	LocalCosmetic(Path path, String key) {
 		this.path = path;
@@ -88,19 +88,22 @@ public final class LocalCosmetic {
 		return path;
 	}
 
-	/** A body part (Orbit/Body Parts): replaces parts of the player instead of adding to them. */
-	public boolean isBodyPart() {
-		return key.startsWith(CosmeticLibrary.BODY) || key.startsWith(CosmeticLibrary.FEATURED_BODY);
+	/**
+	 * The player's own parts it can hide: those it draws something where they are (bits of {@link Anchor#ordinal()},
+	 * see {@link BodyParts}).
+	 */
+	public int hideableParts() {
+		return hideableParts;
 	}
 
-	/** For a body part: the parts it can replace (bits of {@link Anchor#ordinal()}, see {@link BodyParts}). */
-	public int validParts() {
-		return validParts;
+	/** The parts its settings hide ({@code "player": {"hide": {...}}}), whether or not they can be. */
+	public int hiddenSetting() {
+		return hiddenParts;
 	}
 
-	/** For a body part: the parts it replaces when worn (those it can replace, minus those turned off). */
+	/** The player's parts it hides when worn: those its settings hide that it can hide. */
 	public int replacedParts() {
-		return validParts & ~disabledParts;
+		return hideableParts & hiddenParts;
 	}
 
 	/** Claimed from the featured catalog: kept as Orbit Cloud has it, and not edited. */
@@ -164,7 +167,7 @@ public final class LocalCosmetic {
 	}
 
 	public boolean isUsable() {
-		return status == Status.READY && duplicateOf == null && (!isBodyPart() || replacedParts() != 0);
+		return status == Status.READY && duplicateOf == null;
 	}
 
 	public String duplicateOf() {
@@ -174,7 +177,7 @@ public final class LocalCosmetic {
 	/** The sections of the Orbit menu this cosmetic appears in, from the body parts its geometry follows. */
 	public Set<Category> categories() {
 		Set<Category> categories = EnumSet.noneOf(Category.class);
-		if (model == null || isBodyPart()) {
+		if (model == null) {
 			return categories;
 		}
 		for (Anchor anchor : model.anchorsUsed()) {
@@ -237,9 +240,9 @@ public final class LocalCosmetic {
 	}
 
 	/** Its armor parts (see ArmorPart), from the settings file. */
-	/** A body part's scale of the player's look ({@code "body": {"scale": ...}} in the settings file), 1 by default. */
+	/** How big it makes the player look ({@code "player": {"scale": ...}} in the settings file), 1 by default. */
 	public float bodyScale() {
-		if (!(settingsRoot.get("body") instanceof com.google.gson.JsonObject body) || !(body.get("scale") instanceof com.google.gson.JsonPrimitive value) || !value.isNumber()) {
+		if (!(settingsRoot.get("player") instanceof com.google.gson.JsonObject body) || !(body.get("scale") instanceof com.google.gson.JsonPrimitive value) || !value.isNumber()) {
 			return 1;
 		}
 		return dev.orbit.cosmetic.common.model.BodyParts.clampScale(value.getAsFloat());
@@ -251,11 +254,8 @@ public final class LocalCosmetic {
 
 	/** What this cosmetic looks like in the equipped list published to Orbit Cloud. */
 	public EquippedCosmetic toEquipped() {
-		if (isBodyPart()) {
-			return new EquippedCosmetic(asset, displayName(), animationSettings(), physicsLinks(), style, particles(), replacedParts(), textureAnimations(), armorParts(),
-				bodyScale());
-		}
-		return new EquippedCosmetic(asset, displayName(), animationSettings(), physicsLinks(), style, particles(), 0, textureAnimations(), armorParts());
+		return new EquippedCosmetic(asset, displayName(), animationSettings(), physicsLinks(), style, particles(), replacedParts(), textureAnimations(), armorParts(),
+			bodyScale());
 	}
 
 	/**

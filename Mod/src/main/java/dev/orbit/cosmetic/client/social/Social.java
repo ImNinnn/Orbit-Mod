@@ -888,7 +888,6 @@ public final class Social {
 		body.addProperty("outfit_name", account.outfit);
 		body.addProperty("cosmetics", counts.cosmetics());
 		body.addProperty("emotes", counts.emotes());
-		body.addProperty("body_parts", counts.bodyParts());
 		body.addProperty("color", account.statsColor);
 		body.addProperty("description", account.description);
 		body.addProperty("pronouns", account.pronouns);
@@ -1044,13 +1043,12 @@ public final class Social {
 	}
 
 	/** What is in this player's folders. */
-	public record StatsCounts(int screenshots, int cosmetics, int emotes, int bodyParts) {
+	public record StatsCounts(int screenshots, int cosmetics, int emotes) {
 	}
 
 	public static StatsCounts counts() {
 		OrbitClient orbit = OrbitClient.get();
-		int bodyParts = (int) orbit.library().entries().stream().filter(entry -> entry.isBodyPart()).count();
-		return new StatsCounts(orbit.screenshots().pictures().size(), orbit.library().entries().size() - bodyParts, orbit.emotes().emotes().size(), bodyParts);
+		return new StatsCounts(orbit.screenshots().pictures().size(), orbit.library().entries().size(), orbit.emotes().emotes().size());
 	}
 
 	/** A friend's statistics page (or one's own) from Orbit Cloud. */

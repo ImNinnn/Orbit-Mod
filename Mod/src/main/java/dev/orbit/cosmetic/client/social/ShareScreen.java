@@ -33,7 +33,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * Sends something to friends: a screenshot, a cosmetic (emote, body part) or an invite to a hosted world, with an
+ * Sends something to friends: a screenshot, a cosmetic (or emote) or an invite to a hosted world, with an
  * optional message. Tick the friends to send it to.
  */
 public final class ShareScreen extends OrbitScreen {

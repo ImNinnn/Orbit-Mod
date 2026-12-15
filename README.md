@@ -105,7 +105,7 @@ Until you do, Orbit does not connect to Orbit Cloud (it asks again on the next s
 
 **Statistics** shows your page: your pronouns and description, the outfit you chose (on your player, at the
 right; set them with **Edit**, with the page's colour), friends, time played (in worlds and on servers, counted by Orbit), your
-screenshots, cosmetics, emotes and body parts, and since when you use Orbit Cloud, on a background in the colour
+screenshots, cosmetics and emotes, and since when you use Orbit Cloud, on a background in the colour
 you pick. Your friends can see it (click a friend's name in the Friends tab, the button in a conversation, or
 Statistics in a server's Players menu) unless you turn off **Share statistics** in the settings, which hides it from them. Your page, time
 played and screenshots taken are kept by Orbit Cloud for your account, so they are the same on every computer.
@@ -350,7 +350,7 @@ you received or sent, and the players you blocked. **Add friend** sends a reques
 Minecraft friends** sends a request to everyone on your Minecraft friend list who uses Orbit (Minecraft 26.2 and
 later). When two players ask each other, they are friends right away.
 
-**Messages** are your conversations: text, screenshots (the picture button), cosmetics, emotes and body parts
+**Messages** are your conversations: text, screenshots (the picture button), cosmetics and emotes
 (the send button of a selected item in the Orbit menu, with an **Add** button for your friend, which puts a copy
 in their wardrobe with its settings) and world invites. Server addresses in a message (`play.example.net`,
 `host:25565`, e4mc links) become a card with the server's icon, description, player count and a **Join**
@@ -651,11 +651,7 @@ and **Update** puts the catalog's version back in place, still equipped.
 │   └── big_wave/
 │       ├── big_wave.bbmodel
 │       └── big_wave.json       its settings: Standard or Mobile, particles
-├── Body Parts/
-│   └── pirate_arm/
-│       ├── pirate_arm.bbmodel
-│       └── pirate_arm.json     which parts it replaces, particles
-├── .featured/                   items claimed from the Featured Catalog (Cosmetics/, Emotes/, Body Parts/), kept unchanged
+├── .featured/                   items claimed from the Featured Catalog (Cosmetics/, Emotes/), kept unchanged
 └── orbit-state.json             what you equipped, your outfits and emote wheels
 ```
 
@@ -690,35 +686,36 @@ texture as it is used.
 
 The **+** button in the Orbit menu writes a Blockbench template to start from.
 
-### Body parts
+### Hiding the player's parts
 
-Body parts replace parts of the player instead of adding to them: a pirate arm instead of your arm, a robot head,
-or a whole new body. They live in `Orbit/Body Parts/` and in the menu's **Body Parts** section, and work in the
-world, in menus, in first person (a replaced arm is your hand), during emotes, and with model mods such as Entity
-Model Features and Fresh Animations.
+Any cosmetic can hide parts of the player and draw its own in their place: a pirate arm instead of your arm, a robot
+head, or a whole new body. It works in the world, in menus, in first person (a hidden arm is drawn by the cosmetic as
+your hand), during emotes, and with model mods such as Entity Model Features and Fresh Animations.
 
-Click **+** in the Body Parts section for a template (`Orbit/Body Parts/new_body_part/`): the six parts of the
-player in their groups `HEAD`, `BODY`, `RIGHT_ARM`, `LEFT_ARM`, `RIGHT_LEG` and `LEFT_LEG`, mapped onto an empty
-`PLAYER` texture, so it looks exactly like you until you change it. Every group with something in it replaces that
-part; the group origins are the player's joints, so a part moves like the real one.
+The cosmetic's **Settings** → **Player** tab has a **Hide** switch for each of the six parts and the **player size**
+(0.25× to 2×; only the look: the hitbox and the camera stay as they are). They are saved in its settings file:
 
-* Groups inside a part's group go with that part: extra arms or legs, a tail, wings (map them onto `PLAYER` to
-  give them the wearer's skin).
-* A group's origin is the joint the part turns around: move it to make the part turn somewhere else (an arm from
-  higher up). Held items and armor follow the part.
-* Everything must fit in one box around the player: twice as wide and as deep (16 pixels each way from the middle),
-  and half again as tall (from 8 pixels below the feet to 40 above). Each replaced part must also draw something
-  where the player's own part is (its box made 50% bigger). A part that breaks these rules is not used: the
-  player's own part shows instead. Every Orbit player checks this themselves, so a body part can never make a
-  player invisible or huge.
-* **Settings** → **Parts** turns each part of the file on or off (the last one stays on) and sets the **player
-  size** (0.25× to 2×; only the look: the hitbox and the camera stay as they are). Body parts have **Animations**,
-  **Velocity**, **Particles** and **Armor** like other cosmetics, so a Figura avatar becomes one body part.
-* When two equipped body parts replace the same part, the one equipped last shows it.
+```json
+"player": { "hide": { "RIGHT_ARM": true }, "scale": 1.5 }
+```
+
+* A part can only be hidden when the cosmetic draws something where the player's own part is (its group, with
+  something in it near the part). Otherwise the player's own part shows. Every Orbit player checks this themselves,
+  so a cosmetic can never make a player invisible.
+* When a part is hidden, its group's origin is the joint the part turns around: move it to make the part turn
+  somewhere else (an arm from higher up). Held items and armor follow the part.
+* Groups inside a part's group go with that part: extra arms or legs, a tail, wings (map them onto a `PLAYER`
+  texture to give them the wearer's skin).
+* The player-shaped button next to **+** in the menu makes a **player model** template
+  (`Orbit/Cosmetics/new_player_model/`): the six parts of the player in their groups, mapped onto an empty `PLAYER`
+  texture so it looks exactly like you until you change it, hiding all six parts. A Figura avatar becomes one
+  cosmetic this way.
+* Several cosmetics can hide parts at once; the player's size is the one of the last cosmetic equipped that changes
+  it.
 
 ### Animations
 
-Select a cosmetic and click **Settings**: it has three tabs, **Animations**, **Velocity** and **Particles**. Animations
+Select a cosmetic and click **Settings**: its tabs are **Animations**, **Velocity**, **Particles**, **Armor** and **Player**. Animations
 are named after the states of Figura's EZAnims script, so Figura models work as they are:
 
 * **States:** `idle`, `walk`, `walkback`, `sprint`, `jumpup`, `jumpdown`, `walkjumpup`, `walkjumpdown`, `sprintjumpup`,

@@ -42,7 +42,7 @@ public final class Profile {
 		return name.isEmpty() ? null : OrbitClient.get().state().outfits().stream().filter(outfit -> outfit.name.equals(name)).findFirst().orElse(null);
 	}
 
-	/** The cosmetics (and body parts) of the profile's outfit that are still in the library. */
+	/** The cosmetics of the profile's outfit that are still in the library. */
 	public static List<LocalCosmetic> outfitEntries() {
 		OrbitState.Outfit outfit = outfit();
 		List<LocalCosmetic> entries = new ArrayList<>();
@@ -66,7 +66,7 @@ public final class Profile {
 		return worn;
 	}
 
-	/** What the profile shares of the outfit: each file's SHA-256, alternate texture, and whether it is a body part. */
+	/** What the profile shares of the outfit: each file's SHA-256, alternate texture, and the player's parts it hides. */
 	public static JsonArray outfitJson() {
 		OrbitState.Outfit outfit = outfit();
 		JsonArray items = new JsonArray();
@@ -74,7 +74,9 @@ public final class Profile {
 			JsonObject item = new JsonObject();
 			item.addProperty("sha256", entry.asset().hex());
 			item.addProperty("style", outfit.styles.getOrDefault(entry.key(), entry.style()));
-			item.addProperty("body_part", entry.isBodyPart());
+			if (entry.replacedParts() != 0) {
+				item.addProperty("hide", entry.replacedParts());
+			}
 			items.add(item);
 		}
 		return items;
@@ -127,10 +129,9 @@ public final class Profile {
 				continue;
 			}
 			int style = item.has("style") ? item.get("style").getAsInt() : 0;
-			boolean bodyPart = item.has("body_part") && item.get("body_part").getAsBoolean();
+			int hide = item.get("hide") instanceof com.google.gson.JsonPrimitive value && value.isNumber() ? value.getAsInt() : 0;
 			var textures = dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures());
-			worn.add(bodyPart ? new EquippedCosmetic(asset, "", defaults(baked), List.of(), style, List.of(), baked.bodyParts(), textures)
-				: new EquippedCosmetic(asset, "", defaults(baked), List.of(), style, List.of(), 0, textures));
+			worn.add(new EquippedCosmetic(asset, "", defaults(baked), List.of(), style, List.of(), hide & baked.hideableParts(), textures));
 		}
 		return worn;
 	}

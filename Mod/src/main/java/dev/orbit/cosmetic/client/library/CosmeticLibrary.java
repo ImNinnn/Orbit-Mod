@@ -139,17 +139,11 @@ public final class CosmeticLibrary {
 
 	/** Key prefix of claimed featured cosmetics, which live in {@link OrbitPaths#featuredCosmetics()}. */
 	public static final String FEATURED = "featured:";
-	/** Key prefix of body parts ({@link OrbitPaths#bodyParts()}); claimed featured ones start with {@link #FEATURED_BODY}. */
-	public static final String BODY = "body:";
-	public static final String FEATURED_BODY = FEATURED + BODY;
 
 	private List<Path> findFiles() {
 		moveLooseFiles(paths.cosmetics());
-		moveLooseFiles(paths.bodyParts());
 		List<Path> files = new ArrayList<>(scan(paths.cosmetics()));
 		files.addAll(scan(paths.featuredCosmetics()));
-		files.addAll(scan(paths.bodyParts()));
-		files.addAll(scan(paths.featuredBodyParts()));
 		return files;
 	}
 
@@ -170,17 +164,8 @@ public final class CosmeticLibrary {
 		}
 	}
 
-	/**
-	 * The key of a file: its path in Orbit/Cosmetics, or {@link #FEATURED} and its path in the featured folder; body
-	 * parts the same with {@link #BODY} or {@link #FEATURED_BODY}.
-	 */
+	/** The key of a file: its path in Orbit/Cosmetics, or {@link #FEATURED} and its path in the featured folder. */
 	private String keyOf(Path file) {
-		if (file.startsWith(paths.featuredBodyParts())) {
-			return FEATURED_BODY + paths.featuredBodyParts().relativize(file).toString().replace('\\', '/');
-		}
-		if (file.startsWith(paths.bodyParts())) {
-			return BODY + paths.bodyParts().relativize(file).toString().replace('\\', '/');
-		}
 		if (file.startsWith(paths.featuredCosmetics())) {
 			return FEATURED + paths.featuredCosmetics().relativize(file).toString().replace('\\', '/');
 		}
@@ -340,10 +325,7 @@ public final class CosmeticLibrary {
 		if (result != null && result.ok()) {
 			entry.status = LocalCosmetic.Status.READY;
 			entry.model = result.model();
-			if (entry.isBodyPart()) {
-				entry.validParts = BodyParts.valid(entry.model);
-				entry.issues = bodyPartIssues(entry.issues, entry.model);
-			}
+			entry.hideableParts = BodyParts.valid(entry.model);
 			entry.bytes = bytes;
 			entry.asset = AssetId.of(bytes);
 			applySettings(entry, settings);
@@ -369,19 +351,20 @@ public final class CosmeticLibrary {
 		changed();
 	}
 
-	/** A body part's own problems: parts that are too big (the player's own part shows), or no usable part at all. */
-	private static List<Issue> bodyPartIssues(List<Issue> issues, CosmeticModel model) {
+	/** Parts the settings hide that the cosmetic cannot hide (it draws nothing there): the player's own part shows. */
+	private static List<Issue> hidingIssues(List<Issue> issues, LocalCosmetic entry) {
 		List<Issue> all = new ArrayList<>(issues);
-		BodyParts.Check[] checks = BodyParts.check(model);
+		all.removeIf(issue -> issue.code().equals("part_away") || issue.code().equals("part_missing"));
+		BodyParts.Check[] checks = BodyParts.check(entry.model);
 		for (Anchor part : BodyParts.PARTS) {
-			if (checks[part.ordinal()] == BodyParts.Check.TOO_BIG) {
-				all.add(Issue.warning("part_too_big", part.name() + " reaches outside the box around the player (twice as wide and deep, half again as tall), so the player's own part shows instead"));
-			} else if (checks[part.ordinal()] == BodyParts.Check.AWAY) {
-				all.add(Issue.warning("part_away", part.name() + " draws nothing where the player's own part is, so the player's own part shows instead"));
+			if ((entry.hiddenParts & BodyParts.bit(part)) == 0) {
+				continue;
 			}
-		}
-		if (BodyParts.valid(model) == 0) {
-			all.add(Issue.error("no_parts", "Nothing replaces a part of the player: put geometry where the player's head, body, an arm or a leg is, in its HEAD, BODY, arm or leg group"));
+			if (checks[part.ordinal()] == BodyParts.Check.AWAY) {
+				all.add(Issue.warning("part_away", "It hides " + part.name() + " but draws nothing where it is, so the player's own " + part.name() + " shows"));
+			} else if (checks[part.ordinal()] == BodyParts.Check.MISSING) {
+				all.add(Issue.warning("part_missing", "It hides " + part.name() + " but has nothing in its " + part.name() + " group, so the player's own " + part.name() + " shows"));
+			}
 		}
 		return List.copyOf(all);
 	}
@@ -398,14 +381,17 @@ public final class CosmeticLibrary {
 		entry.savedSettings = Map.copyOf(data.animations());
 		entry.savedPhysics = new LinkedHashMap<>(data.physics());
 		entry.savedParticles = new LinkedHashMap<>(data.particles());
-		entry.disabledParts = 0;
-		if (entry.isBodyPart() && data.root().get("parts") instanceof JsonObject parts) {
+		entry.hiddenParts = 0;
+		if (data.root().get("player") instanceof JsonObject player && player.get("hide") instanceof JsonObject hide) {
 			for (Anchor part : BodyParts.PARTS) {
-				JsonElement value = parts.get(part.name());
-				if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean() && !value.getAsBoolean()) {
-					entry.disabledParts |= BodyParts.bit(part);
+				JsonElement value = hide.get(part.name());
+				if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean() && value.getAsBoolean()) {
+					entry.hiddenParts |= BodyParts.bit(part);
 				}
 			}
+		}
+		if (entry.model != null) {
+			entry.issues = hidingIssues(entry.issues, entry);
 		}
 	}
 
@@ -437,16 +423,6 @@ public final class CosmeticLibrary {
 	private boolean writeSettings(LocalCosmetic entry) {
 		if (entry.model == null || entry.settingsForeign || entry.isFeatured()) {
 			return false;
-		}
-		if (entry.isBodyPart()) {
-			// Which parts it replaces: every part in the file, unless turned off here.
-			JsonObject parts = new JsonObject();
-			for (Anchor part : BodyParts.PARTS) {
-				if ((entry.validParts & BodyParts.bit(part)) != 0) {
-					parts.addProperty(part.name(), (entry.disabledParts & BodyParts.bit(part)) == 0);
-				}
-			}
-			entry.settingsRoot.add("parts", parts);
 		}
 		long modified = CosmeticSettingsFile.write(entry.path, entry.settingsRoot, entry.model, entry.animationSettings(), entry.savedPhysics, entry.savedParticles);
 		if (modified < 0) {
@@ -650,17 +626,17 @@ public final class CosmeticLibrary {
 		changed();
 	}
 
-	/** Sets a body part's scale of the player's look (1 removes it from the settings file). */
+	/** Sets a cosmetic's scale of the player's look (1 removes it from the settings file). */
 	public void setBodyScale(LocalCosmetic entry, float scale) {
 		float value = BodyParts.clampScale(scale);
-		com.google.gson.JsonObject root = entry.settingsRoot.deepCopy();
+		JsonObject root = entry.settingsRoot.deepCopy();
+		JsonObject player = root.get("player") instanceof JsonObject object ? object : new JsonObject();
 		if (Math.abs(value - 1) < 0.005F) {
-			root.remove("body");
+			player.remove("scale");
 		} else {
-			com.google.gson.JsonObject body = new com.google.gson.JsonObject();
-			body.addProperty("scale", Math.round(value * 100) / 100F);
-			root.add("body", body);
+			player.addProperty("scale", Math.round(value * 100) / 100F);
 		}
+		putPlayer(root, player);
 		entry.settingsRoot = root;
 		writeSettings(entry);
 		changed();
@@ -742,8 +718,7 @@ public final class CosmeticLibrary {
 				Files.deleteIfExists(CosmeticSettingsFile.pathFor(entry.path));
 			}
 			Path folder = entry.path.getParent();
-			if (!folder.equals(paths.cosmetics()) && !folder.equals(paths.featuredCosmetics()) && !folder.equals(paths.bodyParts())
-				&& !folder.equals(paths.featuredBodyParts())) {
+			if (!folder.equals(paths.cosmetics()) && !folder.equals(paths.featuredCosmetics())) {
 				try (Stream<Path> rest = Files.list(folder)) {
 					if (rest.findAny().isEmpty()) {
 						Files.delete(folder);
@@ -825,16 +800,11 @@ public final class CosmeticLibrary {
 	 * @return the existing entry if this cosmetic is already in the library (it is equipped), otherwise null
 	 */
 	public LocalCosmetic installFeatured(String name, byte[] bytes, byte[] settings, JsonElement gradient, int style) throws IOException {
-		return installFeatured(name, bytes, settings, gradient, style, false);
+		return installFeatured(name, bytes, settings, gradient, style, true);
 	}
 
-	/** Like {@link #installFeatured(String, byte[], byte[], JsonElement, int)}; {@code bodyPart} for a body part. */
-	public LocalCosmetic installFeatured(String name, byte[] bytes, byte[] settings, JsonElement gradient, int style, boolean bodyPart) throws IOException {
-		return installFeatured(name, bytes, settings, gradient, style, bodyPart, true);
-	}
-
-	/** Like the others; {@code equip} false only adds it to the wardrobe (restored from Orbit Cloud). */
-	public LocalCosmetic installFeatured(String name, byte[] bytes, byte[] settings, JsonElement gradient, int style, boolean bodyPart, boolean equip) throws IOException {
+	/** Like the other; {@code equip} false only adds it to the wardrobe (restored from Orbit Cloud). */
+	public LocalCosmetic installFeatured(String name, byte[] bytes, byte[] settings, JsonElement gradient, int style, boolean equip) throws IOException {
 		AssetId id = AssetId.of(bytes);
 		LocalCosmetic existing = findFeatured(id);
 		if (existing != null) {
@@ -844,7 +814,7 @@ public final class CosmeticLibrary {
 			return existing;
 		}
 		String base = folderName(name);
-		Path folder = uniqueFolder(bodyPart ? paths.featuredBodyParts() : paths.featuredCosmetics(), base);
+		Path folder = uniqueFolder(paths.featuredCosmetics(), base);
 		Files.createDirectories(folder);
 		Path target = folder.resolve(folder.getFileName() + ".bbmodel");
 		byte[] settingsFile = settings != null && CosmeticSettingsFile.isSettingsJson(settings) ? settings : null;
@@ -903,7 +873,7 @@ public final class CosmeticLibrary {
 			return;
 		}
 		Path source = entry.path.getParent();
-		Path target = uniqueFolder(entry.isBodyPart() ? paths.bodyParts() : paths.cosmetics(), source.getFileName().toString());
+		Path target = uniqueFolder(paths.cosmetics(), source.getFileName().toString());
 		Files.createDirectories(target);
 		try (Stream<Path> files = Files.list(source)) {
 			for (Path file : files.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)).toList()) {
@@ -965,25 +935,56 @@ public final class CosmeticLibrary {
 		return target;
 	}
 
-	/** Like {@link #createTemplate()}, for a body part: Orbit/Body Parts/new_body_part/, with its guide. */
-	public Path createBodyPartTemplate() throws IOException {
-		Path folder = uniqueFolder(paths.bodyParts(), "new_body_part");
+	/**
+	 * Like {@link #createTemplate()}, for a player model (the whole player as geometry on the wearer's skin, hiding
+	 * the player's own parts): Orbit/Cosmetics/new_player_model/, with its guide and settings.
+	 */
+	public Path createPlayerModelTemplate() throws IOException {
+		Path folder = uniqueFolder(paths.cosmetics(), "new_player_model");
 		Files.createDirectories(folder);
 		Path target = folder.resolve(folder.getFileName() + ".bbmodel");
-		Files.writeString(folder.resolve("HOW_TO.txt"), TemplateGenerator.bodyPartGuide(), StandardCharsets.UTF_8);
-		Files.write(target, TemplateGenerator.generateBodyPart(folder.getFileName().toString()));
+		Files.writeString(folder.resolve("HOW_TO.txt"), TemplateGenerator.playerModelGuide(), StandardCharsets.UTF_8);
+		Files.writeString(CosmeticSettingsFile.pathFor(target), TemplateGenerator.playerModelSettings(target.getFileName().toString()), StandardCharsets.UTF_8);
+		Files.write(target, TemplateGenerator.generatePlayerModel(folder.getFileName().toString()));
 		return target;
 	}
 
-	/** Turns one part of a body part on or off (the last part in use stays on). */
-	public void setPartEnabled(LocalCosmetic entry, Anchor part, boolean enabled) {
-		int disabled = enabled ? entry.disabledParts & ~BodyParts.bit(part) : entry.disabledParts | BodyParts.bit(part);
-		if ((entry.validParts & ~disabled) == 0 || disabled == entry.disabledParts) {
+	/** Whether a cosmetic hides one of the player's own parts ({@code "player": {"hide": {...}}}). */
+	public void setHidden(LocalCosmetic entry, Anchor part, boolean hidden) {
+		int value = hidden ? entry.hiddenParts | BodyParts.bit(part) : entry.hiddenParts & ~BodyParts.bit(part);
+		if (value == entry.hiddenParts || entry.isFeatured()) {
 			return;
 		}
-		entry.disabledParts = disabled;
+		entry.hiddenParts = value;
+		JsonObject root = entry.settingsRoot.deepCopy();
+		JsonObject player = root.get("player") instanceof JsonObject object ? object : new JsonObject();
+		JsonObject hide = new JsonObject();
+		for (Anchor anchor : BodyParts.PARTS) {
+			if ((value & BodyParts.bit(anchor)) != 0) {
+				hide.addProperty(anchor.name(), true);
+			}
+		}
+		if (hide.size() == 0) {
+			player.remove("hide");
+		} else {
+			player.add("hide", hide);
+		}
+		putPlayer(root, player);
+		entry.settingsRoot = root;
+		if (entry.model != null) {
+			entry.issues = hidingIssues(entry.issues, entry);
+		}
 		writeSettings(entry);
 		changed();
+	}
+
+	/** Puts the {@code "player"} settings back, or removes them when empty. */
+	private static void putPlayer(JsonObject root, JsonObject player) {
+		if (player.size() == 0) {
+			root.remove("player");
+		} else {
+			root.add("player", player);
+		}
 	}
 
 	static String stripExtension(String fileName) {

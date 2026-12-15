@@ -18,7 +18,7 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 /**
- * Where Orbit's 3D geometry goes (cosmetics, body parts, particles), in the world, on first-person arms and in
+ * Where Orbit's 3D geometry goes (cosmetics, particles), in the world, on first-person arms and in
  * menu previews. Each Minecraft version draws it its own way: 1.21.9 and later submit geometry that is drawn later
  * in the frame, older versions write it into a buffer at once, and the render types and vertex calls differ too.
  * Orbit only says what to draw with which texture and how it is lit; this class is the part each version provides.

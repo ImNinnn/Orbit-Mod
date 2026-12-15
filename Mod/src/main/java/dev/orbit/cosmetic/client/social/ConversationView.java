@@ -165,7 +165,7 @@ public final class ConversationView {
 	}
 
 	/**
-	 * A message as bubbles: its text, then a grey "*sent a screenshot*" (or cosmetic, emote, body part, invite) in
+	 * A message as bubbles: its text, then a grey "*sent a screenshot*" (or cosmetic, emote, invite) in
 	 * place of what only the Social screen shows.
 	 */
 	private static List<Part> parts(Social.Entry entry) {
@@ -189,7 +189,7 @@ public final class ConversationView {
 		}
 		if (content.get("cosmetic") instanceof JsonObject cosmetic) {
 			String kind = cosmetic.has("kind") ? cosmetic.get("kind").getAsString() : "cosmetic";
-			parts.add(new Part(Component.translatable("orbit_cosmetic.social.sent." + (kind.equals("emote") ? "emote" : kind.equals("bodypart") ? "body_part" : "cosmetic")), true));
+			parts.add(new Part(Component.translatable("orbit_cosmetic.social.sent." + (kind.equals("emote") ? "emote" : "cosmetic")), true));
 		}
 		if (content.has("invite")) {
 			parts.add(new Part(Component.translatable("orbit_cosmetic.social.sent.invite"), true));

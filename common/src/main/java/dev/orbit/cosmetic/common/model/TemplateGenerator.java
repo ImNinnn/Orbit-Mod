@@ -189,11 +189,12 @@ public final class TemplateGenerator {
 
 	/** Human-readable guide written next to generated emote templates. */
 	/**
-	 * The starting point for body parts: the six parts of the player as real geometry, mapped like a skin onto an
-	 * empty 64x64 texture named {@code PLAYER}, which Orbit replaces with the wearer's skin. Unchanged, it looks
-	 * exactly like the player; reshape and repaint any part to replace it.
+	 * The starting point for a player model (a cosmetic that hides the player's parts and draws its own): the six
+	 * parts of the player as real geometry, mapped like a skin onto an empty 64x64 texture named {@code PLAYER},
+	 * which Orbit replaces with the wearer's skin. Unchanged, it looks exactly like the player; reshape and repaint
+	 * any part. Its settings (see {@link #playerModelSettings}) hide the player's own parts.
 	 */
-	public static byte[] generateBodyPart(String modelName) {
+	public static byte[] generatePlayerModel(String modelName) {
 		JsonObject root = new JsonObject();
 		JsonObject meta = new JsonObject();
 		meta.addProperty("format_version", "4.10");
@@ -229,38 +230,50 @@ public final class TemplateGenerator {
 		return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
 	}
 
-	public static String bodyPartGuide() {
+	/** The settings file of a new player model: it hides all six of the player's parts. */
+	public static String playerModelSettings(String modelFile) {
+		JsonObject root = new JsonObject();
+		root.addProperty("orbitCosmetic", 1);
+		root.addProperty("model", modelFile);
+		JsonObject player = new JsonObject();
+		JsonObject hide = new JsonObject();
+		for (Anchor anchor : BodyParts.PARTS) {
+			hide.addProperty(anchor.name(), true);
+		}
+		player.add("hide", hide);
+		root.add("player", player);
+		return GSON.toJson(root);
+	}
+
+	public static String playerModelGuide() {
 		return """
-			Orbit body part template
-			========================
+			Orbit player model template
+			===========================
 
 			Open the .bbmodel file in Blockbench (https://www.blockbench.net).
 
-			A body part replaces parts of the player: the head, the body, an arm, a leg, or all of them.
+			This cosmetic hides the player's own parts and draws its own in their place: a new head, a
+			pirate arm, a robot, or a whole new player. Any cosmetic can do this (its Player tab in game).
 
-			HEAD, BODY,        One group per part, with its piece of the player inside. Every group that
-			RIGHT_ARM,         has something in it replaces that part of the player; delete a group's
-			LEFT_ARM,          contents to keep the player's own part there. Names are exact. The group
-			RIGHT_LEG,         origins are the player's joints: the part turns around its origin, so move
-			LEFT_LEG           it to make the part turn somewhere else. Groups inside a part (an extra arm,
-			                   a tail) go with it.
+			HEAD, BODY,        One group per part, with its piece of the player inside. Names are exact.
+			RIGHT_ARM,         The group origins are the player's joints: the part turns around its origin,
+			LEFT_ARM,          so move it to make the part turn somewhere else. Groups inside a part (an
+			RIGHT_LEG,         extra arm, a tail) go with it.
+			LEFT_LEG
 
-			Size               Everything must fit in a box twice as wide and deep as the player and half
-			                   again as tall, and each part must draw something where the player's own part
-			                   is. A part that breaks these rules is not used: the player's own part shows.
+			Hiding             In game, the cosmetic's Player tab chooses which of the player's parts it
+			                   hides (this template starts with all six) and how big the player looks (0.25x
+			                   to 2x). A part can only be hidden when the cosmetic draws something where it
+			                   is: otherwise the player's own part shows.
 
 			PLAYER texture     The template is mapped onto a 64x64 texture named PLAYER (skin, any case, works
 			                   too), which Orbit replaces with the skin of whoever wears it: unchanged, the
 			                   template looks exactly like the player. Paint other textures of your own for
-			                   new looks (a pirate arm, a robot leg), or keep faces on PLAYER to show the
-			                   skin. Whatever is painted on PLAYER only shows when the skin is not known.
+			                   new looks, or keep faces on PLAYER to show the skin. Whatever is painted on
+			                   PLAYER only shows when the skin is not known.
 
-			Settings           In game, the body part's settings choose which of its parts are used and how
-			                   big the player looks (0.25x to 2x). Body parts have animations, movement,
-			                   particles and armor parts like other cosmetics.
-
-			This file is already in its own folder in Orbit/Body Parts and shows up in the Orbit menu
-			(Body Parts). The folder name is its name: rename the folder (and the file) to rename it.
+			This file is already in its own folder in Orbit/Cosmetics and shows up in the Orbit menu.
+			The folder name is its name: rename the folder (and the file) to rename it.
 			""";
 	}
 

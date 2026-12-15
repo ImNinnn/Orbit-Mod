@@ -90,7 +90,6 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		ARMS("shirt"),
 		LEGS("shirt"),
 		BODY("shirt"),
-		BODY_PARTS("player"),
 		SKINS("skin"),
 		OUTFITS("outfit"),
 		EMOTES("emote");
@@ -120,7 +119,6 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		ALL,
 		COSMETICS,
 		EMOTES,
-		BODY_PARTS,
 		BUNDLES;
 
 		Component label() {
@@ -274,6 +272,8 @@ public final class OrbitMenuScreen extends OrbitScreen {
 	private final Map<String, Long> retryAt = new HashMap<>();
 	/** Featured items' particles for previews, by SHA-256 (see {@link #catalogParticles}). */
 	private static final Map<String, List<ParticleSettings>> catalogParticles = new HashMap<>();
+	/** The player's parts each catalog cosmetic's settings hide (read with its particles). */
+	private static final Map<String, Integer> catalogHidden = new HashMap<>();
 	private final List<net.minecraft.client.gui.components.AbstractWidget> actions = new ArrayList<>();
 	private Catalog catalog;
 	private @Nullable String catalogError;
@@ -428,10 +428,16 @@ public final class OrbitMenuScreen extends OrbitScreen {
 				b -> newOutfit()));
 			headerRight -= 20;
 		} else {
-			String kind = section == Section.EMOTES ? "emote" : section == Section.BODY_PARTS ? "body_part" : "cosmetic";
+			String kind = section == Section.EMOTES ? "emote" : "cosmetic";
 			addRenderableWidget(FlatButton.icon(headerRight - 16, panelY + 3, 16, "plus",
 				Component.translatable("orbit_cosmetic.menu.template." + kind), FlatButton.Style.SECONDARY, b -> createTemplate(kind)));
 			headerRight -= 20;
+			if (section != Section.EMOTES) {
+				// A cosmetic that is the whole player on the wearer's skin, hiding the player's own parts.
+				addRenderableWidget(FlatButton.icon(headerRight - 16, panelY + 3, 16, "player",
+					Component.translatable("orbit_cosmetic.menu.template.player_model"), FlatButton.Style.SECONDARY, b -> createTemplate("player_model")));
+				headerRight -= 20;
+			}
 		}
 		int titleWidth = font.width(section.label()) + 8;
 		int searchWidth = Clamp.clamp(headerRight - (midX + PAD + titleWidth), 40, 120);
@@ -491,12 +497,12 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		});
 	}
 
-	/** @param kind "emote", "body_part" or "cosmetic" */
+	/** @param kind "emote", "player_model" or "cosmetic" */
 	private void createTemplate(String kind) {
 		try {
 			Path template = switch (kind) {
 				case "emote" -> orbit().emotes().createTemplate();
-				case "body_part" -> orbit().library().createBodyPartTemplate();
+				case "player_model" -> orbit().library().createPlayerModelTemplate();
 				default -> orbit().library().createTemplate();
 			};
 			Compat.openPath(template.getParent());
@@ -514,18 +520,12 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		switch (section) {
 			case FEATURED -> {
 				for (CatalogItem item : catalog.items()) {
-					if (filter == Filter.ALL || filter == Filter.COSMETICS && item.kind() == CatalogItem.Kind.COSMETIC || filter == Filter.EMOTES && item.isEmote()
-						|| filter == Filter.BODY_PARTS && item.isBodyPart()) {
+					if (filter == Filter.ALL || filter == Filter.COSMETICS && item.kind() == CatalogItem.Kind.COSMETIC || filter == Filter.EMOTES && item.isEmote()) {
 						result.add(new CatalogEntry(item));
 					}
 				}
 			}
 			case EMOTES -> orbit().emotes().emotes().forEach(emote -> result.add(new MyEmote(emote)));
-			case BODY_PARTS -> {
-				List<LocalCosmetic> parts = new ArrayList<>(orbit().library().entries().stream().filter(LocalCosmetic::isBodyPart).toList());
-				parts.sort(CosmeticLibrary.byName());
-				parts.forEach(entry -> result.add(new MyCosmetic(entry)));
-			}
 			case SKINS -> orbit().skins().library().skins().forEach(skin -> result.add(new SkinEntry(skin)));
 			case OUTFITS -> {
 				List<OrbitState.Outfit> outfits = orbit().state().outfits();
@@ -560,7 +560,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 	}
 
 	private List<Item> bundles() {
-		if (section != Section.FEATURED || filter == Filter.COSMETICS || filter == Filter.EMOTES || filter == Filter.BODY_PARTS) {
+		if (section != Section.FEATURED || filter == Filter.COSMETICS || filter == Filter.EMOTES) {
 			return List.of();
 		}
 		List<Item> result = new ArrayList<>();
@@ -1013,14 +1013,11 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			BakedCosmetic baked = asset == null ? null : ensure(item, asset);
 			if (asset != null && item.isEmote()) {
 				emotes.add(item);
-			} else if (baked != null && item.isBodyPart()) {
-				// A file with no usable part replaces nothing.
-				if (baked.bodyParts() != 0) {
-					worn.add(new EquippedCosmetic(asset, item.name(), defaults(baked), List.of(), catalogStyle(item), catalogParticles(item, baked), baked.bodyParts(),
-						dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures())));
-				}
 			} else if (baked != null) {
-				worn.add(new EquippedCosmetic(asset, item.name(), defaults(baked), List.of(), catalogStyle(item), catalogParticles(item, baked), 0,
+				// The settings (fetched with the particles) say which of the player's parts it hides.
+				List<ParticleSettings> particles = catalogParticles(item, baked);
+				worn.add(new EquippedCosmetic(asset, item.name(), defaults(baked), List.of(), catalogStyle(item), particles,
+					catalogHidden.getOrDefault(item.sha256(), 0) & baked.hideableParts(),
 					dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures())));
 			}
 		}
@@ -1044,6 +1041,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			orbit().backend().downloadSettings(item, settings -> {
 				requested.remove("settings:" + sha);
 				catalogParticles.put(sha, settings == null ? List.of() : CosmeticSettingsFile.particlesIn(settings, baked.model()));
+				catalogHidden.put(sha, settings == null ? 0 : CosmeticSettingsFile.hiddenPartsIn(settings));
 			}, error -> {
 				requested.remove("settings:" + sha);
 				retryAt.put("settings:" + sha, System.currentTimeMillis() + 10_000);
@@ -1149,7 +1147,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			}
 			y -= 22;
 			FlatButton animations = action(new FlatButton(x, y, w - 3 * (18 + 4), 18, Component.translatable("orbit_cosmetic.menu.animations"), "edit", FlatButton.Style.SECONDARY,
-				b -> Compat.setScreen(entry.isBodyPart() ? new BodyPartScreen(this, entry) : new AnimationSettingsScreen(this, entry))));
+				b -> Compat.setScreen(new AnimationSettingsScreen(this, entry))));
 			animations.active = entry.isUsable() && entry.model() != null;
 			FlatButton send = action(FlatButton.icon(x + w - 18 * 3 - 8, y, 18, "send", Component.translatable("orbit_cosmetic.social.share.button"), FlatButton.Style.SECONDARY,
 				b -> ShareScreen.cosmetic(this, entry)));
@@ -1485,7 +1483,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 						String key = orbit().emotes().installFeatured(item.name(), bytes, settings, item.gradient());
 						addToWheelLater(key);
 					} else {
-						orbit().library().installFeatured(item.name(), bytes, settings, item.gradient(), catalogStyle(item), item.isBodyPart());
+						orbit().library().installFeatured(item.name(), bytes, settings, item.gradient(), catalogStyle(item));
 					}
 					Notifications.success(Component.translatable(shop("orbit_cosmetic.menu.claim.done"), item.name()), Component.translatable(shop(item.isEmote()
 						? "orbit_cosmetic.menu.claim.done.emote" : "orbit_cosmetic.menu.claim.done.cosmetic")));

@@ -276,7 +276,8 @@ public final class BackendClient {
 				continue;
 			}
 			String kindName = text(item, "kind");
-			CatalogItem.Kind kind = "emote".equals(kindName) ? CatalogItem.Kind.EMOTE : "bodypart".equals(kindName) ? CatalogItem.Kind.BODY_PART : CatalogItem.Kind.COSMETIC;
+			// Any other kind (the catalog's older "bodypart" too) is a cosmetic.
+			CatalogItem.Kind kind = "emote".equals(kindName) ? CatalogItem.Kind.EMOTE : CatalogItem.Kind.COSMETIC;
 			result.add(new CatalogItem(id, kind, limited(name, 64), sha, number(item, "size_bytes"), limited(text(item, "author"), 64),
 				limited(text(item, "description"), 300), number(item, "animation_count"), text(item, "settings_url") != null, bool(item, "featured_plus"),
 				TileColors.of(item.get("gradient")) != null ? item.get("gradient").deepCopy() : null));

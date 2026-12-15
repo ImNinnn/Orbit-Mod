@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Applies a playing emote after the game (or a model mod) posed the player, hides the parts body parts replace and
+ * Applies a playing emote after the game (or a model mod) posed the player, hides the parts cosmetics hide and
  * moves the joints they move.
  * The game poses the model again for every player it draws, so this is right for each of them; model mods such as
  * EMF pose the same model, so their parts are hidden too.
@@ -85,7 +85,7 @@ public abstract class PlayerModelMixin {
 	@Unique
 	private float @Nullable [] orbit$shifted;
 
-	/** Moves the player's parts to where body parts put their joints, so they turn there. */
+	/** Moves the player's hidden parts to where cosmetics put their joints, so they turn there. */
 	@Unique
 	private void orbit$shift(PlayerBody model, float @Nullable [] shifts) {
 		orbit$unshift();

@@ -29,7 +29,7 @@ public final class PlayerFrame {
 	 * elytra layer skips the elytra.
 	 */
 	public int hiddenEquipment;
-	/** How much bigger the player looks (a body part's scale, see EquippedCosmetic#scale). */
+	/** How much bigger the player looks (a cosmetic's scale, see EquippedCosmetic#scale). */
 	public float scale = 1;
 	/**
 	 * How far the player's parts are moved from their joints (model pixels, three per Anchor ordinal), for body
@@ -41,7 +41,7 @@ public final class PlayerFrame {
 	/** The pose the renderer started the player with (where they stand, before turning them); set when drawing. */
 	public @Nullable Matrix4f base;
 
-	/** The vanilla parts body parts replace (bits of Anchor#ordinal()), which the player model hides. */
+	/** The player's parts cosmetics hide (bits of Anchor#ordinal()), which the player model hides. */
 	public int hiddenParts() {
 		int parts = 0;
 		for (RenderPiece piece : pieces) {

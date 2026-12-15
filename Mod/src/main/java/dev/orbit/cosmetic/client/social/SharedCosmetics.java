@@ -17,19 +17,19 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Cosmetics, emotes and body parts shared in messages: what is sent ({@link #describe}), and Add to wardrobe, which
+ * Cosmetics and emotes shared in messages: what is sent ({@link #describe}), and Add to wardrobe, which
  * downloads the file from Orbit Cloud (checked against its SHA-256) into the player's own folders with its settings.
  */
 public final class SharedCosmetics {
 	private SharedCosmetics() {
 	}
 
-	/** What a message carries for a cosmetic (or body part); null when it cannot be shared (not loaded). */
+	/** What a message carries for a cosmetic; null when it cannot be shared (not loaded). */
 	public static @Nullable JsonObject describe(LocalCosmetic cosmetic) {
 		if (cosmetic.asset() == null || cosmetic.bytes() == null) {
 			return null;
 		}
-		return describe(cosmetic.isBodyPart() ? "bodypart" : "cosmetic", cosmetic.displayName(), cosmetic.asset(), cosmetic.settingsPath());
+		return describe("cosmetic", cosmetic.displayName(), cosmetic.asset(), cosmetic.settingsPath());
 	}
 
 	public static @Nullable JsonObject describe(EmoteLibrary.LocalEmote emote) {
@@ -55,7 +55,7 @@ public final class SharedCosmetics {
 		return json;
 	}
 
-	/** Downloads a shared item into Orbit/Cosmetics, Orbit/Emotes or Orbit/Body Parts. */
+	/** Downloads a shared item into Orbit/Cosmetics or Orbit/Emotes. */
 	public static void addToWardrobe(JsonObject shared) {
 		String sha = shared.get("sha256").getAsString();
 		AssetId asset = AssetId.tryParse(sha);
@@ -75,7 +75,7 @@ public final class SharedCosmetics {
 			OrbitPaths paths = orbit.paths();
 			Path root = switch (kind) {
 				case "emote" -> paths.emotes();
-				case "bodypart" -> paths.bodyParts();
+				// Anything else (older Orbit versions' "bodypart" too) is a cosmetic.
 				default -> paths.cosmetics();
 			};
 			try {
@@ -88,7 +88,7 @@ public final class SharedCosmetics {
 				Files.write(model, bytes);
 				orbit.library().reload();
 				orbit.emotes().reload();
-				Notifications.success(Component.translatable("orbit_cosmetic.social.add.done", name), Component.translatable("orbit_cosmetic.social.kind." + kind));
+				Notifications.success(Component.translatable("orbit_cosmetic.social.add.done", name), Component.translatable("orbit_cosmetic.social.kind." + (kind.equals("emote") ? "emote" : "cosmetic")));
 			} catch (IOException e) {
 				Notifications.error(Component.translatable("orbit_cosmetic.social.failed"), Component.literal(e.getMessage()));
 			}

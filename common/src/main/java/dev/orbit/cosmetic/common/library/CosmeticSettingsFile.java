@@ -264,6 +264,32 @@ public final class CosmeticSettingsFile {
 	 * The particle emitters in a settings file (a featured item's, for previews), for this model; empty when the
 	 * file has none or cannot be read.
 	 */
+	/**
+	 * The player's own parts a settings file's JSON hides ({@code "player": {"hide": {"HEAD": true, ...}}}; bits of
+	 * the anchor ordinals), whether or not the model can hide them.
+	 */
+	public static int hiddenParts(JsonObject root) {
+		int mask = 0;
+		if (root != null && root.get("player") instanceof JsonObject player && player.get("hide") instanceof JsonObject hide) {
+			for (dev.orbit.cosmetic.common.model.Anchor part : dev.orbit.cosmetic.common.model.BodyParts.PARTS) {
+				JsonElement value = hide.get(part.name());
+				if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean() && value.getAsBoolean()) {
+					mask |= dev.orbit.cosmetic.common.model.BodyParts.bit(part);
+				}
+			}
+		}
+		return mask;
+	}
+
+	/** Like {@link #hiddenParts(JsonObject)}, from a settings file's bytes (0 when they do not read). */
+	public static int hiddenPartsIn(byte[] settings) {
+		try {
+			return hiddenParts(parse(new String(settings, java.nio.charset.StandardCharsets.UTF_8)));
+		} catch (RuntimeException e) {
+			return 0;
+		}
+	}
+
 	public static List<ParticleSettings> particlesIn(byte[] settings, CosmeticModel model) {
 		try {
 			JsonObject root = parse(new String(settings, java.nio.charset.StandardCharsets.UTF_8));

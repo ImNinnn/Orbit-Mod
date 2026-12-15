@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.function.BiFunction;
 
 /**
- * The tabs of a cosmetic's settings: Animations, Velocity (movement physics), Particles and Armor; a body part has
- * Parts (which parts it replaces, and the player's size) before them.
+ * The tabs of a cosmetic's settings: Animations, Velocity (movement physics), Particles, Armor and Player (which of
+ * the player's parts it hides, and the player's size), then Edit file.
  */
 final class SettingsTabs {
 	/** Space the tabs take at the top of the screen. */
@@ -22,10 +22,8 @@ final class SettingsTabs {
 	static final int VELOCITY = 1;
 	static final int PARTICLES = 2;
 	static final int ARMOR = 3;
-	/** A body part's Parts tab. */
-	static final int PARTS = 4;
-	private static final String[] KEYS = {"animations", "velocity", "particles", "armor"};
-	private static final String[] BODY_PART_KEYS = {"parts", "animations", "velocity", "particles", "armor"};
+	static final int PLAYER = 4;
+	private static final String[] KEYS = {"animations", "velocity", "particles", "armor", "player"};
 
 	private SettingsTabs() {
 	}
@@ -35,14 +33,10 @@ final class SettingsTabs {
 	 * where Done and Escape lead.
 	 */
 	static List<FlatButton> buttons(int screenWidth, int selected, Screen parent, LocalCosmetic cosmetic) {
-		boolean bodyPart = cosmetic.isBodyPart();
-		String[] keys = bodyPart ? BODY_PART_KEYS : KEYS;
-		List<BiFunction<Screen, LocalCosmetic, Screen>> screens = new ArrayList<>(List.of(AnimationSettingsScreen::new, PhysicsScreen::new,
-			(p, c) -> new ParticlesScreen(p, ParticleTarget.of(c), c, null), ArmorScreen::new));
-		if (bodyPart) {
-			screens.add(0, BodyPartScreen::new);
-		}
-		int open = !bodyPart ? selected : selected == PARTS ? 0 : selected + 1;
+		String[] keys = KEYS;
+		List<BiFunction<Screen, LocalCosmetic, Screen>> screens = List.of(AnimationSettingsScreen::new, PhysicsScreen::new,
+			(p, c) -> new ParticlesScreen(p, ParticleTarget.of(c), c, null), ArmorScreen::new, PlayerPartsScreen::new);
+		int open = selected;
 		int width = Math.min(86, (screenWidth - 20 - 136 - 4 * (keys.length - 1)) / keys.length);
 		int left = (screenWidth - (width * keys.length + 4 * (keys.length - 1))) / 2;
 		List<FlatButton> buttons = new ArrayList<>();

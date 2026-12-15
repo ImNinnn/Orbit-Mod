@@ -50,12 +50,12 @@ public final class BakedCosmetic {
 	final boolean hasPivots;
 	/** The groups that swing like Minecraft's cape (named Cape, see FiguraPivot). */
 	private final int[] capeBones;
-	/** As a body part: how far each anchor group is from the vanilla joint (see BodyParts#shift). */
+	/** Where it hides a part: how far each anchor group is from the vanilla joint (see BodyParts#shift). */
 	private final float[][] anchorShifts;
 	/** Textures drawn with the wearer's skin instead (see TextureData#isSkinSlot), by texture index. */
 	private boolean[] skinSlots = new boolean[0];
-	/** The parts it can replace as a body part (see BodyParts#valid); computed when first needed. */
-	private int bodyParts = -1;
+	/** The player's parts it can hide (see BodyParts#valid); computed when first needed. */
+	private int hideableParts = -1;
 	private boolean released;
 
 	private BakedCosmetic(AssetId id, CosmeticModel model, Identifier[] textureIds, boolean[] translucent, TextureStyles styles, int[] styleColors) {
@@ -159,12 +159,12 @@ public final class BakedCosmetic {
 		return texture >= 0 && texture < skinSlots.length && skinSlots[texture];
 	}
 
-	/** The parts this model can replace as a body part (bits of {@link Anchor#ordinal()}). */
-	public int bodyParts() {
-		if (bodyParts < 0) {
-			bodyParts = dev.orbit.cosmetic.common.model.BodyParts.valid(model);
+	/** The player's own parts this model can hide: it draws something where they are (bits of {@link Anchor#ordinal()}). */
+	public int hideableParts() {
+		if (hideableParts < 0) {
+			hideableParts = dev.orbit.cosmetic.common.model.BodyParts.valid(model);
 		}
-		return bodyParts;
+		return hideableParts;
 	}
 
 	public AssetId id() {
@@ -176,7 +176,7 @@ public final class BakedCosmetic {
 	}
 
 	/**
-	 * As a body part, how far this anchor group's origin is from the vanilla joint (model pixels), or null: the
+	 * Where it hides that part, how far this anchor group's origin is from the vanilla joint (model pixels), or null: the
 	 * replaced part of the player is moved there (see PlayerFrame#partShifts).
 	 */
 	public float @org.jspecify.annotations.Nullable [] anchorShift(Anchor anchor) {

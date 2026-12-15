@@ -67,13 +67,11 @@ public final class OrbitState {
 		public String sha256;
 		public String name;
 		public int style;
-		public boolean bodyPart;
 
-		public MissingItem(String sha256, String name, int style, boolean bodyPart) {
+		public MissingItem(String sha256, String name, int style) {
 			this.sha256 = sha256;
 			this.name = name;
 			this.style = style;
-			this.bodyPart = bodyPart;
 		}
 	}
 

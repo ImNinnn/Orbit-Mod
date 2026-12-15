@@ -22,7 +22,7 @@ import java.util.WeakHashMap;
 
 /**
  * The body of a player model being drawn: where each body part ({@link Anchor}) is, its pose, whether it shows, and
- * its boxes. Cosmetics hang from it, emotes pose it, body parts hide its parts. Player models are built differently
+ * its boxes. Cosmetics hang from it, emotes pose it, cosmetics hide its parts. Player models are built differently
  * over the Minecraft versions (the root part, the poses, the generic types), so each version provides this class.
  * <p>
  * Part transforms are nine numbers: position x, y, z (model pixels), rotation x, y, z (radians, applied Z then Y then

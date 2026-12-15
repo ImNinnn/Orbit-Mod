@@ -209,8 +209,6 @@ public final class StatsScreen extends OrbitScreen {
 			ty += TILE_H + 4;
 			tile(graphics, x + 8, ty, tileW, "shirt", Component.translatable("orbit_cosmetic.account.cosmetics"), Long.toString(own ? counts.cosmetics() : number(stats, "cosmetics")));
 			tile(graphics, x + 12 + tileW, ty, tileW, "emote", Component.translatable("orbit_cosmetic.account.emotes"), Long.toString(own ? counts.emotes() : number(stats, "emotes")));
-			tile(graphics, x + 16 + tileW * 2, ty, tileW, "player", Component.translatable("orbit_cosmetic.account.body_parts"),
-				Long.toString(own ? counts.bodyParts() : number(stats, "body_parts")));
 		} else {
 			Component loading = problem != null ? Component.literal(problem) : Component.translatable("orbit_cosmetic.account.loading");
 			graphics.text(font, loading.copy().withStyle(ChatFormatting.GRAY), x + 8, ty + 4, Theme.TEXT, false);

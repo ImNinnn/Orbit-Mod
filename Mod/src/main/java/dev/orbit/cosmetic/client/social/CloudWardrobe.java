@@ -159,7 +159,7 @@ public final class CloudWardrobe {
 			if (kind.equals("emote")) {
 				orbit.emotes().installFeatured(name, bytes, settings, gradient);
 			} else {
-				orbit.library().installFeatured(name, bytes, settings, gradient, 0, kind.equals("bodypart"), false);
+				orbit.library().installFeatured(name, bytes, settings, gradient, 0, false);
 			}
 			restored++;
 		} catch (IOException e) {
@@ -193,7 +193,7 @@ public final class CloudWardrobe {
 			for (JsonElement element : items) {
 				JsonObject item = element.getAsJsonObject();
 				OrbitState.MissingItem wanted = new OrbitState.MissingItem(item.get("sha256").getAsString(), item.get("name").getAsString(),
-					item.has("style") ? item.get("style").getAsInt() : 0, item.has("body_part") && item.get("body_part").getAsBoolean());
+					item.has("style") ? item.get("style").getAsInt() : 0);
 				LocalCosmetic local = local(wanted.sha256);
 				if (local != null) {
 					outfit.equipped.add(local.key());
@@ -229,7 +229,7 @@ public final class CloudWardrobe {
 		working++;
 		orbit.backend().socialDownloadModel(item.sha256, bytes -> {
 			try {
-				Path root = item.bodyPart ? orbit.paths().bodyParts() : orbit.paths().cosmetics();
+				Path root = orbit.paths().cosmetics();
 				Path folder = CosmeticLibrary.uniqueFolder(root, CosmeticLibrary.folderName(item.name));
 				Files.createDirectories(folder);
 				Files.write(folder.resolve(folder.getFileName() + ".bbmodel"), bytes);
@@ -313,7 +313,7 @@ public final class CloudWardrobe {
 		JsonArray claimed = new JsonArray();
 		for (LocalCosmetic entry : orbit.library().entries()) {
 			if (entry.isFeatured() && entry.asset() != null) {
-				claimed.add(claimedJson(entry.asset().hex(), entry.isBodyPart() ? "bodypart" : "cosmetic", entry.displayName()));
+				claimed.add(claimedJson(entry.asset().hex(), "cosmetic", entry.displayName()));
 			}
 		}
 		for (EmoteLibrary.EmoteFile file : orbit.emotes().files()) {
@@ -328,12 +328,12 @@ public final class CloudWardrobe {
 			JsonArray items = new JsonArray();
 			for (LocalCosmetic entry : orbit.library().entries()) {
 				if (outfit.equipped.contains(entry.key()) && entry.asset() != null) {
-					items.add(itemJson(entry.asset().hex(), entry.displayName(), outfit.styles.getOrDefault(entry.key(), entry.style()), entry.isBodyPart()));
+					items.add(itemJson(entry.asset().hex(), entry.displayName(), outfit.styles.getOrDefault(entry.key(), entry.style())));
 				}
 			}
 			if (outfit.missing != null) {
 				// Kept for the computers that have them.
-				outfit.missing.forEach(item -> items.add(itemJson(item.sha256, item.name, item.style, item.bodyPart)));
+				outfit.missing.forEach(item -> items.add(itemJson(item.sha256, item.name, item.style)));
 			}
 			json.add("items", items);
 			json.addProperty("skin", outfit.skin);
@@ -354,12 +354,11 @@ public final class CloudWardrobe {
 		return json;
 	}
 
-	private static JsonObject itemJson(String sha, String name, int style, boolean bodyPart) {
+	private static JsonObject itemJson(String sha, String name, int style) {
 		JsonObject json = new JsonObject();
 		json.addProperty("sha256", sha);
 		json.addProperty("name", name.length() > 64 ? name.substring(0, 64) : name);
 		json.addProperty("style", Clamp.clamp(style, 0, 15));
-		json.addProperty("body_part", bodyPart);
 		return json;
 	}
 
