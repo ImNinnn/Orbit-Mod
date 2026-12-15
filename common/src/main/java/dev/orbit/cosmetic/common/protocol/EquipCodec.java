@@ -29,7 +29,9 @@ import java.util.List;
  * ({@code [count: u8]} then group (u16) and the most they bend, in degrees (u8), for each; see
  * {@link PhysicsLink#avoidBlocks}); 4, the movement parts that move the groups inside them too ({@code [count: u8]} then
  * group (u16), how (u8: 1 shared out, 2 each as much) and the delay down the chain in ticks (u8) for each; see
- * {@link PhysicsLink#inside}).
+ * {@link PhysicsLink#inside}); 5, the ragdoll movement parts ({@code [count: u8]} then group (u16), stiffness and
+ * damping (u8 each, hundredths) and gravity (u8, hundredths, up to 2) for each; see {@link PhysicsLink.Ragdoll}).
+ * Ragdolls are a block of their own so that versions without them read the part as a stiff one.
  *
  * <p>Orbit Cloud stores it as sent and only reads the asset IDs, so every client decodes and validates what other
  * players publish with {@link #decode}.
@@ -57,6 +59,7 @@ public final class EquipCodec {
 	private static final int SCALE = 2;
 	private static final int AVOID_BLOCKS = 3;
 	private static final int INSIDE = 4;
+	private static final int RAGDOLL = 5;
 
 	private EquipCodec() {
 	}
@@ -129,7 +132,8 @@ public final class EquipCodec {
 					out.writeByte(link.avoidBlocks());
 				}
 			}
-			List<PhysicsLink> inside = cosmetic.physics().subList(0, links).stream().filter(link -> link.inside() != PhysicsLink.Inside.OFF).toList();
+			List<PhysicsLink> inside = cosmetic.physics().subList(0, links).stream()
+				.filter(link -> link.inside() == PhysicsLink.Inside.SPLIT || link.inside() == PhysicsLink.Inside.EACH).toList();
 			if (!inside.isEmpty()) {
 				out.writeByte(INSIDE);
 				out.writeShort(1 + inside.size() * 4);
@@ -138,6 +142,18 @@ public final class EquipCodec {
 					out.writeShort(link.bone());
 					out.writeByte(link.inside().ordinal());
 					out.writeByte(link.followDelay());
+				}
+			}
+			List<PhysicsLink> ragdolls = cosmetic.physics().subList(0, links).stream().filter(link -> link.inside() == PhysicsLink.Inside.RAGDOLL).toList();
+			if (!ragdolls.isEmpty()) {
+				out.writeByte(RAGDOLL);
+				out.writeShort(1 + ragdolls.size() * 5);
+				out.writeByte(ragdolls.size());
+				for (PhysicsLink link : ragdolls) {
+					out.writeShort(link.bone());
+					out.writeByte(Math.round(link.ragdoll().stiffness() * 100));
+					out.writeByte(Math.round(link.ragdoll().damping() * 100));
+					out.writeByte(Math.round(link.ragdoll().gravity() * 100));
 				}
 			}
 			int scale = Math.round(cosmetic.scale() * 100);
@@ -251,6 +267,8 @@ public final class EquipCodec {
 					physics = readAvoidBlocks(in, length, physics);
 				} else if (tag == INSIDE) {
 					physics = readInside(in, length, physics);
+				} else if (tag == RAGDOLL) {
+					physics = readRagdolls(in, length, physics);
 				} else {
 					// Skipped, as from a newer version.
 					in.readFixed(length);
@@ -292,12 +310,36 @@ public final class EquipCodec {
 			int bone = in.readUnsignedShort();
 			int mode = in.readUnsignedByte();
 			int delay = in.readUnsignedByte();
-			if (mode < 1 || mode >= PhysicsLink.Inside.values().length || delay > PhysicsLink.MAX_FOLLOW_DELAY) {
+			if (mode < 1 || mode > PhysicsLink.Inside.EACH.ordinal() || delay > PhysicsLink.MAX_FOLLOW_DELAY) {
 				throw new ProtocolException("Bad inside part");
 			}
 			for (int l = 0; l < result.size(); l++) {
 				if (result.get(l).bone() == bone) {
 					result.set(l, result.get(l).withInside(PhysicsLink.Inside.values()[mode], delay));
+				}
+			}
+		}
+		return result;
+	}
+
+	/** The movement parts with the ones in a ragdoll block made ragdolls. */
+	private static List<PhysicsLink> readRagdolls(ByteReader in, int length, List<PhysicsLink> physics) throws ProtocolException {
+		int count = in.readUnsignedByte();
+		if (count > MAX_PHYSICS_LINKS || length != 1 + count * 5) {
+			throw new ProtocolException("Bad ragdoll parts");
+		}
+		List<PhysicsLink> result = new ArrayList<>(physics);
+		for (int i = 0; i < count; i++) {
+			int bone = in.readUnsignedShort();
+			int stiffness = in.readUnsignedByte();
+			int damping = in.readUnsignedByte();
+			int gravity = in.readUnsignedByte();
+			if (stiffness > 100 || damping > 100 || gravity > PhysicsLink.Ragdoll.MAX_GRAVITY * 100) {
+				throw new ProtocolException("Bad ragdoll part");
+			}
+			for (int l = 0; l < result.size(); l++) {
+				if (result.get(l).bone() == bone) {
+					result.set(l, result.get(l).withRagdoll(new PhysicsLink.Ragdoll(stiffness / 100F, gravity / 100F, damping / 100F)));
 				}
 			}
 		}

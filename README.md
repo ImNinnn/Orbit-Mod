@@ -779,6 +779,14 @@ settings (a chain curls further the more segments it has). Avoid blocks then app
 movement runs down the chain like a wave. A group inside with movement settings of its own keeps them. Saved as
 `"inside": {"<group key>": {"part", "mode": "split" or "each", "delay": ticks}}`.
 
+**Ragdoll**, the fourth Chain choice, makes the part and the groups inside it hang from each other like a rope: they
+fall, swing when the wearer moves, spring back toward their (animated) pose and slide around blocks at once, frame by
+frame instead of bending step by step. No skeleton is needed: the groups are the bones, each turning at its pivot to
+point at the next group's pivot (the last one along its own cubes). **Spring** (0 loose, 1 holds its shape),
+**Gravity** (0 to 2) and **Damping** set how it behaves; the part's own axes still move it. Simulated for players
+within 32 blocks, not in menus. Saved as `{"part", "mode": "ragdoll", "stiffness", "gravity", "damping"}` in
+`"inside"`.
+
 ### Particles
 
 Any group of a cosmetic or emote can emit particles: in the cosmetic's **Particles** tab (an emote's **Settings**),

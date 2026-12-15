@@ -49,6 +49,7 @@ import java.util.Map;
  *   "physics": { "<group uuid>": { "part": "brim", "rotation_x": { "source": "FORWARD", "strength": 8, "min": 0, "max": 40, "resistance": 0.6 } } },
  *   "avoid_blocks": { "<group uuid>": { "part": "tail", "max": 45 } },
  *   "inside": { "<group uuid>": { "part": "tail", "mode": "split", "delay": 2 } },
+ *             (or { "part": "rope", "mode": "ragdoll", "stiffness": 0.3, "gravity": 1, "damping": 0.3 })
  *   "particles": { "<group uuid>": { "part": "particle1", "enabled": true, "texture": "particle", "glow": false, "speedY": 0.5, ... } },
  *   "armor": { "<group uuid>": { "part": "chestplate", "slot": "chest", "hide": false } },
  *   "gradient": ["#3B82F6"]
@@ -385,15 +386,37 @@ public final class CosmeticSettingsFile {
 		return out;
 	}
 
-	/** How a movement part's movement goes to the groups inside it: see {@link PhysicsLink#inside} and {@link PhysicsLink#followDelay}. */
-	public record InsideSetting(PhysicsLink.Inside mode, int delay) {
-		public static final InsideSetting OFF = new InsideSetting(PhysicsLink.Inside.OFF, 0);
+	/**
+	 * How a movement part's movement goes to the groups inside it: see {@link PhysicsLink#inside},
+	 * {@link PhysicsLink#followDelay} and {@link PhysicsLink#ragdoll}.
+	 */
+	public record InsideSetting(PhysicsLink.Inside mode, int delay, PhysicsLink.Ragdoll ragdoll) {
+		public static final InsideSetting OFF = new InsideSetting(PhysicsLink.Inside.OFF, 0, PhysicsLink.Ragdoll.DEFAULT);
+
+		public InsideSetting {
+			if (ragdoll == null) {
+				ragdoll = PhysicsLink.Ragdoll.DEFAULT;
+			}
+		}
+
+		public InsideSetting withMode(PhysicsLink.Inside value) {
+			return new InsideSetting(value, delay, ragdoll);
+		}
+
+		public InsideSetting withDelay(int value) {
+			return new InsideSetting(mode, value, ragdoll);
+		}
+
+		public InsideSetting withRagdoll(PhysicsLink.Ragdoll value) {
+			return new InsideSetting(mode, delay, value);
+		}
 	}
 
 	/**
 	 * Which movement parts move the groups inside them too
-	 * ({@code "inside": {"<group key>": {"part", "mode": "split" or "each", "delay": ticks}}}), by group index; parts
-	 * that move alone are left out.
+	 * ({@code "inside": {"<group key>": {"part", "mode": "split" or "each", "delay": ticks}}}, or for a ragdoll
+	 * {@code {"part", "mode": "ragdoll", "stiffness", "gravity", "damping"}}), by group index; parts that move alone are
+	 * left out.
 	 */
 	public static Map<Integer, InsideSetting> inside(CosmeticModel model, JsonObject root) {
 		JsonObject inside = object(root, "inside");
@@ -409,11 +432,15 @@ public final class CosmeticSettingsFile {
 			PhysicsLink.Inside mode = switch (json.get("mode").getAsString().toLowerCase(java.util.Locale.ROOT)) {
 				case "split" -> PhysicsLink.Inside.SPLIT;
 				case "each" -> PhysicsLink.Inside.EACH;
+				case "ragdoll" -> PhysicsLink.Inside.RAGDOLL;
 				default -> PhysicsLink.Inside.OFF;
 			};
 			if (mode != PhysicsLink.Inside.OFF) {
 				int delay = Math.max(0, Math.min(PhysicsLink.MAX_FOLLOW_DELAY, Math.round(number(json, "delay", 0))));
-				result.put(bone.index(), new InsideSetting(mode, delay));
+				PhysicsLink.Ragdoll defaults = PhysicsLink.Ragdoll.DEFAULT;
+				PhysicsLink.Ragdoll ragdoll = new PhysicsLink.Ragdoll(number(json, "stiffness", defaults.stiffness()), number(json, "gravity", defaults.gravity()),
+					number(json, "damping", defaults.damping()));
+				result.put(bone.index(), new InsideSetting(mode, delay, ragdoll));
 			}
 		}
 		return result;
@@ -437,10 +464,20 @@ public final class CosmeticSettingsFile {
 			JsonObject json = new JsonObject();
 			json.addProperty("part", b.name());
 			json.addProperty("mode", setting.mode().name().toLowerCase(java.util.Locale.ROOT));
-			json.addProperty("delay", Math.max(0, Math.min(PhysicsLink.MAX_FOLLOW_DELAY, setting.delay())));
+			if (setting.mode() == PhysicsLink.Inside.RAGDOLL) {
+				json.addProperty("stiffness", round2(setting.ragdoll().stiffness()));
+				json.addProperty("gravity", round2(setting.ragdoll().gravity()));
+				json.addProperty("damping", round2(setting.ragdoll().damping()));
+			} else {
+				json.addProperty("delay", Math.max(0, Math.min(PhysicsLink.MAX_FOLLOW_DELAY, setting.delay())));
+			}
 			inside.add(boneKey(b), json);
 		}
 		return out;
+	}
+
+	private static float round2(float value) {
+		return Math.round(value * 100) / 100F;
 	}
 
 	/** Settings for a group that just became an emitter. */

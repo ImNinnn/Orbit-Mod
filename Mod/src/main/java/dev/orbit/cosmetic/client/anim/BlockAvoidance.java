@@ -37,6 +37,8 @@ public final class BlockAvoidance {
 	private float[] bendZ = new float[0];
 	private long lastNanos;
 	private List<PhysicsLink> links = List.of();
+	/** The ragdoll parts, simulated here too: they meet blocks the same way, every frame. */
+	private final RagdollChains ragdolls = new RagdollChains();
 
 	/** The movement parts to look after (those with PhysicsLink#avoidBlocks), keeping the bends of parts still there. */
 	public void setLinks(List<PhysicsLink> value) {
@@ -44,7 +46,8 @@ public final class BlockAvoidance {
 			return;
 		}
 		links = List.copyOf(value);
-		List<PhysicsLink> avoiding = links.stream().filter(link -> link.avoidBlocks() > 0).sorted((a, b) -> Integer.compare(a.bone(), b.bone())).toList();
+		ragdolls.setLinks(links);
+		List<PhysicsLink> avoiding = links.stream().filter(link -> link.avoidBlocks() > 0 && link.inside() != PhysicsLink.Inside.RAGDOLL).sorted((a, b) -> Integer.compare(a.bone(), b.bone())).toList();
 		int[] newBones = new int[avoiding.size()];
 		float[] newLimits = new float[avoiding.size()];
 		float[] newSpeeds = new float[avoiding.size()];
@@ -72,7 +75,7 @@ public final class BlockAvoidance {
 	}
 
 	public boolean isEmpty() {
-		return bones.length == 0;
+		return bones.length == 0 && ragdolls.isEmpty();
 	}
 
 	/** Adds the current bends to a pose (after animations and physics). */
@@ -82,12 +85,14 @@ public final class BlockAvoidance {
 				pose.add(bones[i], PoseBuffer.ROTATION, bendX[i], 0, bendZ[i]);
 			}
 		}
+		ragdolls.apply(pose);
 	}
 
 	/** Lets go of every bend (the wearer is out of reach, or not in a world). */
 	public void relax() {
 		java.util.Arrays.fill(bendX, 0);
 		java.util.Arrays.fill(bendZ, 0);
+		ragdolls.relax();
 		lastNanos = 0;
 	}
 
@@ -116,6 +121,7 @@ public final class BlockAvoidance {
 		if (seconds <= 0) {
 			return;
 		}
+		ragdolls.update(allBones, pose, placement, level, x, y, z, seconds);
 		// Whether each part bent away from a block this frame (its parent waits for it).
 		boolean[] bending = new boolean[bones.length];
 		for (int i = bones.length - 1; i >= 0; i--) {

@@ -118,18 +118,47 @@ public final class PhysicsPartScreen extends OrbitScreen {
 			mode -> Component.translatable("orbit_cosmetic.physics.inside." + mode.name().toLowerCase(Locale.ROOT)),
 			mode -> Component.translatable("orbit_cosmetic.physics.inside." + mode.name().toLowerCase(Locale.ROOT) + ".tooltip"),
 			mode -> {
-				OrbitClient.get().library().setInside(cosmetic, bone,
-					new dev.orbit.cosmetic.common.library.CosmeticSettingsFile.InsideSetting(mode, cosmetic.insideFor(bone).delay()));
+				OrbitClient.get().library().setInside(cosmetic, bone, cosmetic.insideFor(bone).withMode(mode));
 				rebuildWidgets();
 			}));
+		if (inside.mode() == PhysicsLink.Inside.RAGDOLL) {
+			// A ragdoll meets blocks itself: the bend limit does not apply.
+			avoid.active = false;
+			ragdollSliders(inside.ragdoll(), insideY, column);
+			addFooter();
+			return;
+		}
 		ValueSlider delay = addRenderableWidget(new ValueSlider(left() + labelWidth() + (column + 4) * 2, insideY, column * 2 + 4, 0, PhysicsLink.MAX_FOLLOW_DELAY, 1,
 			inside.delay(),
 			value -> value < 0.5 ? Component.translatable("orbit_cosmetic.physics.inside.delay.off")
 				: Component.translatable("orbit_cosmetic.physics.inside.delay", String.format(Locale.ROOT, "%.2f", value / 20)),
-			value -> OrbitClient.get().library().setInside(cosmetic, bone,
-				new dev.orbit.cosmetic.common.library.CosmeticSettingsFile.InsideSetting(cosmetic.insideFor(bone).mode(), (int) Math.round(value)))));
+			value -> OrbitClient.get().library().setInside(cosmetic, bone, cosmetic.insideFor(bone).withDelay((int) Math.round(value)))));
 		delay.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.physics.inside.delay.tooltip")));
 		delay.active = inside.mode() != PhysicsLink.Inside.OFF;
+		addFooter();
+	}
+
+	/** A ragdoll's Spring, Gravity and Damping, one column each after the Chain choice. */
+	private void ragdollSliders(PhysicsLink.Ragdoll ragdoll, int y, int column) {
+		int x = left() + labelWidth() + (column + 4) * 2;
+		String[] names = {"spring", "gravity", "damping"};
+		double[] values = {ragdoll.stiffness(), ragdoll.gravity(), ragdoll.damping()};
+		for (int i = 0; i < names.length; i++) {
+			int which = i;
+			String key = "orbit_cosmetic.physics.ragdoll." + names[i];
+			ValueSlider slider = addRenderableWidget(new ValueSlider(x + (column + 4) * i, y, column, 0, i == 1 ? PhysicsLink.Ragdoll.MAX_GRAVITY : 1, 0.05,
+				values[i], value -> Component.translatable(key, String.format(Locale.ROOT, "%.2f", value)), value -> {
+					PhysicsLink.Ragdoll now = cosmetic.insideFor(bone).ragdoll();
+					float v = (float) value;
+					PhysicsLink.Ragdoll changed = which == 0 ? new PhysicsLink.Ragdoll(v, now.gravity(), now.damping())
+						: which == 1 ? new PhysicsLink.Ragdoll(now.stiffness(), v, now.damping()) : new PhysicsLink.Ragdoll(now.stiffness(), now.gravity(), v);
+					OrbitClient.get().library().setInside(cosmetic, bone, cosmetic.insideFor(bone).withRagdoll(changed));
+				}));
+			slider.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(key + ".tooltip")));
+		}
+	}
+
+	private void addFooter() {
 		int footerY = height - 28;
 		addRenderableWidget(new FlatButton(width / 2 - 154, footerY, 100, 20, Component.translatable("orbit_cosmetic.physics.remove_part"), null, FlatButton.Style.SECONDARY, b -> {
 			OrbitClient.get().library().removePhysics(cosmetic, bone);

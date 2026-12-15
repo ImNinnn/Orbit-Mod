@@ -217,7 +217,7 @@ public final class LocalCosmetic {
 				String key = bone.uuid() != null ? bone.uuid() : "name:" + bone.name();
 				if (key.equals(entry.getKey())) {
 					CosmeticSettingsFile.InsideSetting setting = inside.getOrDefault(bone.index(), CosmeticSettingsFile.InsideSetting.OFF);
-					links.add(new PhysicsLink(bone.index(), entry.getValue(), avoid.getOrDefault(bone.index(), 0), setting.mode(), setting.delay(), 0));
+					links.add(new PhysicsLink(bone.index(), entry.getValue(), avoid.getOrDefault(bone.index(), 0), setting.mode(), setting.delay(), 0, setting.ragdoll()));
 					break;
 				}
 			}

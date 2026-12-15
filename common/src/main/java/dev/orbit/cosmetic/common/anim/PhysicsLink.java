@@ -20,8 +20,9 @@ import java.util.Set;
  *                    the movement runs down the chain like a wave (0: all at once); see {@link #MAX_FOLLOW_DELAY}
  * @param lag how many ticks behind the wearer's movement this part reacts: set by {@link #expand} on the groups a
  *            part's movement is passed to, 0 in what is saved and sent
+ * @param ragdoll with {@code inside} {@link Inside#RAGDOLL}: how the chain hangs and springs back
  */
-public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Inside inside, int followDelay, int lag) {
+public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Inside inside, int followDelay, int lag, Ragdoll ragdoll) {
 	public static final int AXES = 6;
 	/** The most a part bends away from blocks, in degrees. */
 	public static final int MAX_AVOID_BLOCKS = 90;
@@ -38,7 +39,34 @@ public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Insid
 		/** The part's settings are shared out: each group of a chain of n moves 1/n as much, so the tip ends where a stiff part's would, along a curve. */
 		SPLIT,
 		/** Each group moves as much as the part: a chain curls further the more groups it has. */
-		EACH
+		EACH,
+		/**
+		 * The part and the groups inside it hang from each other like a ragdoll: they fall with gravity, swing with the
+		 * wearer's movement, spring back toward their modelled (and animated) pose and slide around blocks.
+		 */
+		RAGDOLL
+	}
+
+	/**
+	 * How a ragdoll chain behaves.
+	 *
+	 * @param stiffness 0 hangs loose like a rope, 1 springs back to the modelled pose almost at once
+	 * @param gravity how strongly it falls, 1 as things fall in the game, up to {@link #MAX_GRAVITY}
+	 * @param damping 0 swings on and on, 1 settles at once
+	 */
+	public record Ragdoll(float stiffness, float gravity, float damping) {
+		public static final float MAX_GRAVITY = 2;
+		public static final Ragdoll DEFAULT = new Ragdoll(0.3F, 1, 0.3F);
+
+		public Ragdoll {
+			stiffness = clamp01(stiffness, 0.3F);
+			gravity = Float.isFinite(gravity) ? Math.max(0, Math.min(MAX_GRAVITY, gravity)) : 1;
+			damping = clamp01(damping, 0.3F);
+		}
+
+		private static float clamp01(float value, float fallback) {
+			return Float.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback;
+		}
 	}
 
 	public PhysicsLink {
@@ -58,6 +86,9 @@ public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Insid
 		}
 		followDelay = Math.max(0, Math.min(MAX_FOLLOW_DELAY, followDelay));
 		lag = Math.max(0, Math.min(MAX_LAG, lag));
+		if (ragdoll == null) {
+			ragdoll = Ragdoll.DEFAULT;
+		}
 	}
 
 	public PhysicsLink(int bone, List<AxisDrive> axes) {
@@ -65,15 +96,19 @@ public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Insid
 	}
 
 	public PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks) {
-		this(bone, axes, avoidBlocks, Inside.OFF, 0, 0);
+		this(bone, axes, avoidBlocks, Inside.OFF, 0, 0, Ragdoll.DEFAULT);
 	}
 
 	public PhysicsLink withAvoidBlocks(int degrees) {
-		return new PhysicsLink(bone, axes, degrees, inside, followDelay, lag);
+		return new PhysicsLink(bone, axes, degrees, inside, followDelay, lag, ragdoll);
 	}
 
 	public PhysicsLink withInside(Inside value, int delay) {
-		return new PhysicsLink(bone, axes, avoidBlocks, value, delay, lag);
+		return new PhysicsLink(bone, axes, avoidBlocks, value, delay, lag, ragdoll);
+	}
+
+	public PhysicsLink withRagdoll(Ragdoll value) {
+		return new PhysicsLink(bone, axes, avoidBlocks, Inside.RAGDOLL, followDelay, lag, value);
 	}
 
 	public static PhysicsLink empty(int bone) {
@@ -83,7 +118,7 @@ public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Insid
 	public PhysicsLink withAxis(int axis, AxisDrive drive) {
 		AxisDrive[] copy = axes.toArray(new AxisDrive[0]);
 		copy[axis] = drive;
-		return new PhysicsLink(bone, List.of(copy), avoidBlocks, inside, followDelay, lag);
+		return new PhysicsLink(bone, List.of(copy), avoidBlocks, inside, followDelay, lag, ragdoll);
 	}
 
 	/** Whether the part moves at all: with the wearer's movement, or away from blocks. */
@@ -94,10 +129,11 @@ public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Insid
 	/**
 	 * The parts that actually move: a part whose movement goes to the groups inside it ({@link #inside}) becomes one
 	 * part for itself and one for each group inside, those deeper lagging further behind. A group inside that is a
-	 * movement part of its own keeps its own settings, for itself and what is inside it.
+	 * movement part of its own keeps its own settings, for itself and what is inside it. A ragdoll part stays one part
+	 * (its axes move it as a stiff part would; the groups inside are simulated, see {@link #chain}).
 	 */
 	public static List<PhysicsLink> expand(List<PhysicsLink> links, List<Bone> bones) {
-		if (links.stream().allMatch(link -> link.inside == Inside.OFF)) {
+		if (links.stream().allMatch(link -> link.inside == Inside.OFF || link.inside == Inside.RAGDOLL)) {
 			return links;
 		}
 		Set<Integer> own = new HashSet<>();
@@ -106,21 +142,14 @@ public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Insid
 		}
 		List<PhysicsLink> result = new ArrayList<>();
 		for (PhysicsLink link : links) {
-			if (link.inside == Inside.OFF || link.bone < 0 || link.bone >= bones.size()) {
+			if (link.inside == Inside.OFF || link.inside == Inside.RAGDOLL || link.bone < 0 || link.bone >= bones.size()) {
 				result.add(link);
 				continue;
 			}
-			// How deep each group is under the part (bones come after their parents), -1 for groups not in it.
-			int[] depth = new int[bones.size()];
-			Arrays.fill(depth, -1);
-			depth[link.bone] = 0;
+			int[] depth = depths(link.bone, bones, own);
 			int deepest = 0;
-			for (int b = link.bone + 1; b < bones.size(); b++) {
-				int parent = bones.get(b).parent();
-				if (parent >= 0 && depth[parent] >= 0 && !own.contains(b)) {
-					depth[b] = depth[parent] + 1;
-					deepest = Math.max(deepest, depth[b]);
-				}
+			for (int d : depth) {
+				deepest = Math.max(deepest, d);
 			}
 			float share = link.inside == Inside.SPLIT ? 1F / (deepest + 1) : 1;
 			List<AxisDrive> axes = new ArrayList<>(AXES);
@@ -129,10 +158,46 @@ public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Insid
 			}
 			for (int b = link.bone; b < bones.size(); b++) {
 				if (depth[b] >= 0) {
-					result.add(new PhysicsLink(b, axes, link.avoidBlocks, Inside.OFF, 0, depth[b] * link.followDelay));
+					result.add(new PhysicsLink(b, axes, link.avoidBlocks, Inside.OFF, 0, depth[b] * link.followDelay, Ragdoll.DEFAULT));
 				}
 			}
 		}
 		return result;
+	}
+
+	/**
+	 * The groups of a part's chain: the part and every group inside it, parents before what is inside them, leaving
+	 * out the groups that are movement parts of their own (and what is inside those).
+	 */
+	public static List<Integer> chain(int part, List<Bone> bones, List<PhysicsLink> links) {
+		Set<Integer> own = new HashSet<>();
+		for (PhysicsLink link : links) {
+			own.add(link.bone);
+		}
+		List<Integer> result = new ArrayList<>();
+		if (part < 0 || part >= bones.size()) {
+			return result;
+		}
+		int[] depth = depths(part, bones, own);
+		for (int b = part; b < bones.size(); b++) {
+			if (depth[b] >= 0) {
+				result.add(b);
+			}
+		}
+		return result;
+	}
+
+	/** How deep each group is under {@code part} (bones come after their parents); -1 for groups not in its chain. */
+	private static int[] depths(int part, List<Bone> bones, Set<Integer> own) {
+		int[] depth = new int[bones.size()];
+		Arrays.fill(depth, -1);
+		depth[part] = 0;
+		for (int b = part + 1; b < bones.size(); b++) {
+			int parent = bones.get(b).parent();
+			if (parent >= 0 && depth[parent] >= 0 && !own.contains(b)) {
+				depth[b] = depth[parent] + 1;
+			}
+		}
+		return depth;
 	}
 }
