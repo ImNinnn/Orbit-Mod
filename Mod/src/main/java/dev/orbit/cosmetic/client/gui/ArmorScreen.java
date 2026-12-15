@@ -123,11 +123,23 @@ public final class ArmorScreen extends OrbitScreen {
 			}
 			ArmorPart part = parts.get(index);
 			int y = TOP + row * ROW_HEIGHT;
-			addRenderableWidget(FlatCycle.of(left + rowWidth - 254, y, 76, 20, Component.empty(), List.of(ArmorSlot.values()), part.slot(),
+			addRenderableWidget(FlatCycle.of(left + rowWidth - 304, y, 76, 20, Component.empty(), List.of(ArmorSlot.values()), part.slot(),
 				slot -> Component.translatable("orbit_cosmetic.armor.slot." + slot.id()), slot -> Component.translatable("orbit_cosmetic.armor.slot.tooltip"),
 				slot -> OrbitClient.get().library().setArmor(cosmetic, part.bone(), slot, current(part.bone()).hideVanilla())));
-			addRenderableWidget(FlatCycle.onOff(left + rowWidth - 174, y, 110, 20, Component.translatable("orbit_cosmetic.armor.hide"), part.hideVanilla(),
+			addRenderableWidget(FlatCycle.onOff(left + rowWidth - 224, y, 110, 20, Component.translatable("orbit_cosmetic.armor.hide"), part.hideVanilla(),
 				Component.translatable("orbit_cosmetic.armor.hide.tooltip"), v -> OrbitClient.get().library().setArmor(cosmetic, part.bone(), current(part.bone()).slot(), v)));
+			// The same slot and choice on another group.
+			FlatButton copy = addRenderableWidget(new FlatButton(left + rowWidth - 110, y, 46, 20, Component.translatable("orbit_cosmetic.copy"), null, FlatButton.Style.SECONDARY,
+				b -> Compat.setScreen(new PartTreeScreen(this, cosmetic.model(), other -> slotOf(other) != null, other -> {
+					ArmorPart now = current(part.bone());
+					boolean copied = now != null && other != part.bone() && (slotOf(other) != null || cosmetic.armorParts().size() < ArmorPart.MAX_PER_COSMETIC);
+					if (copied) {
+						OrbitClient.get().library().setArmor(cosmetic, other, now.slot(), now.hideVanilla());
+					}
+					CopyTo.report(copied, cosmetic.model(), other);
+					Compat.setScreen(this);
+				}))));
+			copy.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.copy_to.armor")));
 			addRenderableWidget(new FlatButton(left + rowWidth - 60, y, 60, 20, Component.translatable("orbit_cosmetic.physics.remove"), null, FlatButton.Style.SECONDARY, b -> {
 				OrbitClient.get().library().setArmor(cosmetic, part.bone(), null, false);
 				rebuildWidgets();
@@ -234,7 +246,7 @@ public final class ArmorScreen extends OrbitScreen {
 				break;
 			}
 			int y = TOP + row * ROW_HEIGHT;
-			graphics.text(font, Theme.clip(font, Component.literal(PartTreeScreen.path(cosmetic.model(), parts.get(index).bone())), rowWidth - 260), left, y + 6, Theme.TEXT);
+			graphics.text(font, Theme.clip(font, Component.literal(PartTreeScreen.path(cosmetic.model(), parts.get(index).bone())), rowWidth - 310), left, y + 6, Theme.TEXT);
 		}
 	}
 }

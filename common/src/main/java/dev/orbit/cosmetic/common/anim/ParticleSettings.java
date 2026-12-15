@@ -53,7 +53,7 @@ public record ParticleSettings(
 	/** At most this many particles per player at once, all emitters together. */
 	public static final int MAX_PER_PLAYER = 20;
 	/** At most this many emitters per cosmetic or emote. */
-	public static final int MAX_EMITTERS = 8;
+	public static final int MAX_EMITTERS = 16;
 	public static final float MAX_SPIN = 3600;
 	public static final float MAX_SPEED = 20;
 	public static final float MAX_TURN = 1440;

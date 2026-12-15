@@ -9,5 +9,5 @@ package dev.orbit.cosmetic.common.armor;
  */
 public record ArmorPart(int bone, ArmorSlot slot, boolean hideVanilla) {
 	/** Armor parts one cosmetic may have. */
-	public static final int MAX_PER_COSMETIC = 32;
+	public static final int MAX_PER_COSMETIC = 64;
 }

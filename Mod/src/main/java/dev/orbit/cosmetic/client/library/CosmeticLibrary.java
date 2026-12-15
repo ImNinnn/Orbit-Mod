@@ -208,6 +208,22 @@ public final class CosmeticLibrary {
 		}
 	}
 
+	/**
+	 * When a texture file next to a model last changed (0: none), so editing one outside Blockbench reloads the
+	 * cosmetic. Only its folder and the folders in it are looked at, as for its textures.
+	 */
+	private static long newestTexture(Path folder) {
+		long newest = 0;
+		try (Stream<Path> stream = Files.walk(folder, 2)) {
+			for (Path path : stream.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".png")).limit(64).toList()) {
+				newest = Math.max(newest, Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS).toMillis());
+			}
+		} catch (IOException | RuntimeException ignored) {
+			// No textures to watch.
+		}
+		return newest;
+	}
+
 	static boolean isModel(Path path) {
 		return path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".bbmodel");
 	}
@@ -235,7 +251,7 @@ public final class CosmeticLibrary {
 			long modified;
 			long size;
 			try {
-				modified = Files.getLastModifiedTime(file).toMillis();
+				modified = Math.max(Files.getLastModifiedTime(file).toMillis(), newestTexture(file.getParent()));
 				size = Files.size(file);
 			} catch (IOException e) {
 				continue;
@@ -297,10 +313,12 @@ public final class CosmeticLibrary {
 				issues.add(Issue.error("too_large", "The file is " + size / 1024 + " KiB; the limit is " + limits.maxFileBytes() / 1024 + " KiB"));
 			} else {
 				byte[] raw = Files.readAllBytes(file);
-				TextureEmbedder.Result embedded = TextureEmbedder.embed(raw, limits, (relative, absolute, name) -> readTexture(file.getParent(), relative, absolute, name, limits));
+				long saved = Files.getLastModifiedTime(file).toMillis();
+				TextureEmbedder.Result embedded = TextureEmbedder.embed(raw, limits, (relative, absolute, name) -> readTexture(file.getParent(), relative, absolute, name, limits, 0),
+					(relative, absolute, name) -> readTexture(file.getParent(), relative, absolute, name, limits, saved));
 				canonical = embedded.bytes();
 				if (embedded.missing() > 0) {
-					issues.add(Issue.warning("missing_texture", embedded.missing() + " texture file(s) could not be found next to the model. Save the model in Blockbench with textures embedded."));
+					issues.add(Issue.warning("missing_texture", embedded.missing() + " texture file(s) could not be found next to the model. Put the PNG files in the model's folder, or save the model in Blockbench with textures embedded."));
 				}
 				result = BBModelParser.parse(canonical, stripExtension(file.getFileName().toString()), limits);
 				issues.addAll(result.issues());
@@ -433,7 +451,14 @@ public final class CosmeticLibrary {
 	 * Finds a texture referenced by a model. Only PNG files inside the model's own folder (or its subfolders)
 	 * are accepted, so a model can never pull arbitrary files from the disk into an uploaded cosmetic.
 	 */
-	static byte[] readTexture(Path modelDirectory, String relative, String absolute, String name, ModelLimits limits) {
+	/**
+	 * A model's texture file from its folder, found by Blockbench's relative path, then by file name.
+	 *
+	 * @param newerThan only a file changed after this time (milliseconds; 0: any), so a texture edited outside
+	 *                  Blockbench after the model was saved replaces the copy saved in the model, and saving the
+	 *                  model in Blockbench again makes its own copy win
+	 */
+	static byte[] readTexture(Path modelDirectory, String relative, String absolute, String name, ModelLimits limits, long newerThan) {
 		List<String> candidates = new ArrayList<>();
 		if (relative != null) {
 			candidates.add(relative);
@@ -456,6 +481,10 @@ public final class CosmeticLibrary {
 				}
 				if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.size(path) > limits.maxTotalTextureBytes()) {
 					continue;
+				}
+				if (newerThan > 0 && Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS).toMillis() <= newerThan) {
+					// Found, but the model's own copy is as recent: keep that one.
+					return null;
 				}
 				byte[] png = Files.readAllBytes(path);
 				if (PngInfo.read(png) != null) {
@@ -666,6 +695,25 @@ public final class CosmeticLibrary {
 		changed();
 	}
 
+	/**
+	 * Gives another group the same movement settings as {@code from} (its axes and how far it avoids blocks).
+	 *
+	 * @return false when {@code to} cannot have them (the cosmetic already has the most movement parts)
+	 */
+	public boolean copyPhysics(LocalCosmetic entry, int from, int to) {
+		List<AxisDrive> axes = entry.physicsFor(from);
+		if (entry.model == null || axes == null || from == to) {
+			return false;
+		}
+		boolean existed = entry.physicsFor(to) != null;
+		setPhysics(entry, to, axes);
+		if (!existed && entry.physicsFor(to) == null) {
+			return false;
+		}
+		setAvoidBlocks(entry, to, entry.avoidBlocksFor(from));
+		return true;
+	}
+
 	/** How far a movement part bends away from blocks, in degrees (0: it goes through them). */
 	public void setAvoidBlocks(LocalCosmetic entry, int bone, int degrees) {
 		if (entry.model == null || bone < 0 || bone >= entry.model.bones().size()) {
@@ -728,7 +776,9 @@ public final class CosmeticLibrary {
 					continue;
 				}
 				byte[] raw = Files.readAllBytes(source);
-				TextureEmbedder.Result embedded = TextureEmbedder.embed(raw, limits, (relative, absolute, name) -> readTexture(source.getParent(), relative, absolute, name, limits));
+				long saved = Files.getLastModifiedTime(source).toMillis();
+				TextureEmbedder.Result embedded = TextureEmbedder.embed(raw, limits, (relative, absolute, name) -> readTexture(source.getParent(), relative, absolute, name, limits, 0),
+					(relative, absolute, name) -> readTexture(source.getParent(), relative, absolute, name, limits, saved));
 				AssetId id = AssetId.of(embedded.bytes());
 				LocalCosmetic existing = entries.values().stream().filter(e -> id.equals(e.asset)).findFirst().orElse(null);
 				if (existing != null) {

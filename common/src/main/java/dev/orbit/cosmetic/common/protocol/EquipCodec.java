@@ -40,11 +40,11 @@ public final class EquipCodec {
 	public static final int FORMAT = 2;
 	/** Hard cap on cosmetics per player. */
 	public static final int MAX_EQUIPPED = 16;
-	public static final int MAX_ANIMATIONS = 64;
-	public static final int MAX_PHYSICS_LINKS = 16;
+	public static final int MAX_ANIMATIONS = 128;
+	public static final int MAX_PHYSICS_LINKS = 32;
 	public static final int MAX_NAME_CHARS = 64;
 	/** Far above what MAX_EQUIPPED cosmetics with every setting encode to. */
-	public static final int MAX_BYTES = 32000;
+	public static final int MAX_BYTES = 64000;
 
 	private static final int TAG = 0x02;
 	/** Closes a cosmetic's extension blocks. */

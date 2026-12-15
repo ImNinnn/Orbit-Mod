@@ -681,6 +681,13 @@ A texture named `player` or `skin` (any case, with or without `.png`) is drawn w
 every kind of cosmetic: map faces onto it like a skin to show the player's own skin on your model (an extra arm with
 the wearer's arm). Whatever the file has painted on it (a Figura model's `Skin.png` often holds its maker's skin) only
 shows while the wearer's skin is not known.
+
+Textures can stay as PNG files next to the model (or in a folder inside its folder), found by the path Blockbench
+saved or by the texture's name. A PNG changed after the model was last saved is used instead of the copy saved in
+the model, so a texture can be edited in any image editor without opening Blockbench; saving the model in Blockbench
+again makes its own copy count. Orbit reloads the cosmetic as soon as the file changes, and other players get the
+texture as it is used.
+
 The **+** button in the Orbit menu writes a Blockbench template to start from.
 
 ### Body parts
@@ -756,8 +763,10 @@ the cosmetic and the animation, so every player sees them start at the same mome
 when turning). Pick a group, then set any of position X/Y/Z and rotation X/Y/Z: what it moves with
 (*Forward*, *Sideways*, *Vertical*, *Any speed*, *Turning*), the strength, the minimum and maximum and the
 resistance (0 reacts instantly; close to 1 settles smoothly). A minimum of 0 keeps a part from going the other way,
-like a chest lid that opens but never sinks into the chest. Up to 16 parts per cosmetic. A player on the left shows
+like a chest lid that opens but never sinks into the chest. Up to 32 parts per cosmetic. A player on the left shows
 it live: set its speed forward, sideways and up under it, and the background moves to show how fast it goes.
+**Copy to...** gives another group the same settings (pick it, then come back to pick the next); the Particles
+editor and each armor part have the same button.
 
 **Avoid blocks**, under the axes, makes a part bend away from blocks it would go into, up to the angle set: a tail
 lifts off the floor, a cape slides along a wall. The whole part is checked, groups inside it included, so for a chain
@@ -767,7 +776,7 @@ along what they touch. Its resistance slows the bend. Only players within 32 blo
 ### Particles
 
 Any group of a cosmetic or emote can emit particles: in the cosmetic's **Particles** tab (an emote's **Settings**),
-click **Add emitter** and choose a group, up to 8. Particles appear where the group is, so animating the group moves
+click **Add emitter** and choose a group, up to 16. Particles appear where the group is, so animating the group moves
 where they appear, and the group's size sets how many: at its normal size it emits normally, scaled down it emits
 less and less often, and at size 0 it stops. An empty group works well as an emitter. Once they appear, particles
 live in the world on their own, so a moving player leaves a trail. Every Orbit player sees them; each game

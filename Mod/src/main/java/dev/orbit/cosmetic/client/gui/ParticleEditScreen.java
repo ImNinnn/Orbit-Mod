@@ -3,6 +3,7 @@ package dev.orbit.cosmetic.client.gui;
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.settings.input.OrbitClick;
 import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.preview.PreviewBatch;
 import dev.orbit.cosmetic.client.gui.preview.PreviewModel;
 import dev.orbit.settings.ui.FlatButton;
@@ -129,11 +130,27 @@ final class ParticleEditScreen extends OrbitScreen {
 		}
 
 		int footerY = height - 28;
-		addRenderableWidget(new FlatButton(width / 2 - 154, footerY, 150, 20, Component.translatable("orbit_cosmetic.animations.reset"), null, FlatButton.Style.SECONDARY, b -> {
+		addRenderableWidget(new FlatButton(width / 2 - 154, footerY, 100, 20, Component.translatable("orbit_cosmetic.animations.reset"), null, FlatButton.Style.SECONDARY, b -> {
 			target.set(ParticleSettings.defaults(bone, Math.max(-1, current().texture())).withEnabled(current().enabled()));
 			rebuildWidgets();
 		}));
-		addRenderableWidget(new FlatButton(width / 2 + 4, footerY, 150, 20, CommonComponents.GUI_DONE, null, FlatButton.Style.SECONDARY, b -> onClose()));
+		// The same particles from other groups: pick one, come back here to pick the next.
+		FlatButton copy = addRenderableWidget(new FlatButton(width / 2 - 50, footerY, 100, 20, Component.translatable("orbit_cosmetic.copy_to"), null, FlatButton.Style.SECONDARY,
+			b -> Compat.setScreen(new PartTreeScreen(this, target.model(), other -> target.get(other) != null, other -> {
+				ParticleSettings settings = current();
+				if (other != bone && target.get(other) == null) {
+					target.add(other);
+				}
+				boolean copied = other != bone && target.get(other) != null;
+				if (copied) {
+					target.set(settings.withBone(other));
+				}
+				CopyTo.report(copied, target.model(), other);
+				Compat.setScreen(this);
+			}))));
+		copy.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.copy_to.particles")));
+		copy.active = target.editable() && target.model() != null;
+		addRenderableWidget(new FlatButton(width / 2 + 54, footerY, 100, 20, CommonComponents.GUI_DONE, null, FlatButton.Style.SECONDARY, b -> onClose()));
 	}
 
 	/** Texture, on, glow; opacity and life; sizes and rotation; spin; how often they appear. */

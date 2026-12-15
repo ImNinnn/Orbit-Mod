@@ -13,7 +13,7 @@ import java.util.List;
  */
 public final class ParticleCodec {
 	/** Far above what {@link ParticleSettings#MAX_EMITTERS} emitters encode to. */
-	public static final int MAX_BYTES = 2048;
+	public static final int MAX_BYTES = 4096;
 	private static final int TAG = 0x03;
 	private static final int VALUES = ParticleSettings.VALUE_NAMES.length;
 

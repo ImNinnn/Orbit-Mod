@@ -16,7 +16,7 @@ import java.util.List;
 public record TextureAnimation(int texture, int frameWidth, int frameHeight, int frameTicks) {
 	public static final int MAX_TICKS = 200;
 	/** At most this many animated textures per cosmetic (the model's texture limit is lower). */
-	public static final int MAX_PER_COSMETIC = 16;
+	public static final int MAX_PER_COSMETIC = 32;
 
 	public TextureAnimation {
 		frameWidth = Clamp.clamp(frameWidth, 1, 4096);

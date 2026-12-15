@@ -4,6 +4,7 @@ import dev.orbit.settings.input.OrbitClick;
 import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.settings.ui.FlatCycle;
+import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
 import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.OrbitClient;
@@ -111,11 +112,18 @@ public final class PhysicsPartScreen extends OrbitScreen {
 			value -> OrbitClient.get().library().setAvoidBlocks(cosmetic, bone, (int) Math.round(value))));
 		avoid.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.physics.avoid_blocks.tooltip")));
 		int footerY = height - 28;
-		addRenderableWidget(new FlatButton(width / 2 - 154, footerY, 150, 20, Component.translatable("orbit_cosmetic.physics.remove_part"), null, FlatButton.Style.SECONDARY, b -> {
+		addRenderableWidget(new FlatButton(width / 2 - 154, footerY, 100, 20, Component.translatable("orbit_cosmetic.physics.remove_part"), null, FlatButton.Style.SECONDARY, b -> {
 			OrbitClient.get().library().removePhysics(cosmetic, bone);
 			onClose();
 		}));
-		addRenderableWidget(new FlatButton(width / 2 + 4, footerY, 150, 20, CommonComponents.GUI_DONE, null, FlatButton.Style.SECONDARY, b -> onClose()));
+		// The same settings on other groups (a row of tendrils): pick one, come back here to pick the next.
+		addRenderableWidget(new FlatButton(width / 2 - 50, footerY, 100, 20, Component.translatable("orbit_cosmetic.copy_to"), null, FlatButton.Style.SECONDARY,
+			b -> Compat.setScreen(new PartTreeScreen(this, cosmetic.model(), other -> cosmetic.physicsFor(other) != null, other -> {
+				boolean copied = OrbitClient.get().library().copyPhysics(cosmetic, bone, other);
+				CopyTo.report(copied, cosmetic.model(), other);
+				Compat.setScreen(this);
+			})))).setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.copy_to.physics")));
+		addRenderableWidget(new FlatButton(width / 2 + 54, footerY, 100, 20, CommonComponents.GUI_DONE, null, FlatButton.Style.SECONDARY, b -> onClose()));
 	}
 
 	private AxisDrive current(int axis) {

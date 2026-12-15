@@ -36,6 +36,15 @@ public final class TextureEmbedder {
 	}
 
 	public static Result embed(byte[] bytes, ModelLimits limits, Resolver resolver) throws BBModelParser.InvalidModelException {
+		return embed(bytes, limits, resolver, null);
+	}
+
+	/**
+	 * Like {@link #embed(byte[], ModelLimits, Resolver)}, and textures already embedded are replaced by what
+	 * {@code edited} returns for them: a texture file edited outside Blockbench after the model was saved (null:
+	 * keep the embedded one).
+	 */
+	public static Result embed(byte[] bytes, ModelLimits limits, Resolver resolver, Resolver edited) throws BBModelParser.InvalidModelException {
 		ModelLimits clamped = limits.clampToHard();
 		JsonObject root = BBModelParser.readJson(bytes, clamped.maxFileBytes());
 		JsonElement texturesElement = root.get("textures");
@@ -52,6 +61,11 @@ public final class TextureEmbedder {
 			JsonObject texture = element.getAsJsonObject();
 			JsonElement source = texture.get("source");
 			if (source != null && source.isJsonPrimitive() && !source.getAsString().isEmpty()) {
+				byte[] newer = edited == null ? null : edited.read(string(texture, "relative_path"), string(texture, "path"), string(texture, "name"));
+				if (newer != null && newer.length <= clamped.maxTotalTextureBytes() && PngInfo.read(newer) != null) {
+					texture.addProperty("source", DataUrls.encodePng(newer));
+					embedded++;
+				}
 				continue;
 			}
 			byte[] png = resolver.read(string(texture, "relative_path"), string(texture, "path"), string(texture, "name"));

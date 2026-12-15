@@ -63,10 +63,10 @@
 				<li>In game, press <kbd>B</kbd> to open the Orbit menu and click <strong>+</strong> at the top of the User Catalog.</li>
 				<li>Orbit makes a new cosmetic, <code>Orbit/Cosmetics/new_cosmetic/new_cosmetic.bbmodel</code>, and opens its folder; open the file in Blockbench. It is already in your User Catalog.</li>
 				<li>Model inside the body part groups (below). The locked <code>REFERENCE_PLAYER</code> body shows where the player is; it is never drawn in game.</li>
-				<li>Save it with textures embedded. Rename the folder and the file to name it: the folder name is the cosmetic's name (<code>top_hat/top_hat.bbmodel</code> shows as "top hat").</li>
+				<li>Save it (textures embedded, or as PNG files in the same folder). Rename the folder and the file to name it: the folder name is the cosmetic's name (<code>top_hat/top_hat.bbmodel</code> shows as "top hat").</li>
 				<li>Open the Orbit menu again, select your cosmetic and click <strong>Equip</strong>.</li>
 			</ol>
-			<div class="note"><strong>Editing?</strong> Just save in Blockbench: Orbit notices new and changed files right away. You don't need to restart the game.</div>
+			<div class="note"><strong>Editing?</strong> Just save in Blockbench: Orbit notices new and changed files right away. You don't need to restart the game. A texture can also be edited in any image editor: a PNG next to the model that changed after the model was saved is used instead of the copy inside it.</div>
 
 			<h2 id="parts">Body parts</h2>
 			<p>Put geometry inside groups with these exact names (capital letters). Each one follows that part of the player, including when they nod, swing their arms or sneak.</p>
@@ -120,7 +120,8 @@
 				</table>
 			</div>
 			<p><strong>Avoid blocks</strong>, under the axes, makes the part bend away from blocks it would go into, up to the angle set: a tail lifts off the floor, a cape slides along a wall. The whole part is checked, groups inside it included, so for a chain (a tendril made of segments) setting it on the first group is enough.</p>
-			<p>Up to 16 parts per cosmetic. A good start for a cape: rotation X, <em>Forward</em>, strength 8, minimum 0°, maximum 40°, resistance 0.6.</p>
+			<p><strong>Copy to...</strong> gives another group the same settings; the particle editor and each armor part have the same button.</p>
+			<p>Up to 32 parts per cosmetic. A good start for a cape: rotation X, <em>Forward</em>, strength 8, minimum 0°, maximum 40°, resistance 0.6.</p>
 			<p>A player on the left wears the cosmetic: set its speed forward, sideways and up under it to see the parts react, while the background moves to show how fast it goes. Drag the player to turn it.</p>
 
 			<h2 id="body-parts">Body parts</h2>
@@ -135,7 +136,7 @@
 			<p>Any cosmetic can show the wearer's skin: a texture named <code>player</code> or <code>skin</code> (any case) is drawn with the skin of whoever wears it, even when something is painted on it (a Figura model's <code>Skin.png</code> works as it is). Map faces onto it like a skin, for example for an extra arm with the wearer's own arm.</p>
 
 			<h2 id="particles">Particles</h2>
-			<p>Any group can emit particles. In game, open the cosmetic's <strong>Particles</strong> tab (for an emote, its <strong>Settings</strong>), click <strong>Add emitter</strong> and choose a group, up to 8. Particles appear where the group is, so animating the group moves where they appear. An empty group makes a good emitter.</p>
+			<p>Any group can emit particles. In game, open the cosmetic's <strong>Particles</strong> tab (for an emote, its <strong>Settings</strong>), click <strong>Add emitter</strong> and choose a group, up to 16. Particles appear where the group is, so animating the group moves where they appear. An empty group makes a good emitter.</p>
 			<p>The group's size sets how many particles it makes: at its normal size it emits normally, scaled down in an animation it emits less and less often, and at size 0 it stops. That is how you turn particles on and off during an animation.</p>
 			<p>Add a texture for them, such as <code>particle.png</code> (any texture in the file can be used; new emitters pick one with "particle" in its name). With alternate textures, <code>particle_t1</code> becomes <code>particle_t2</code> in the second style. Then click <strong>Edit</strong>. A player on the left wears it (or plays the emote) so you see the particles change as you edit them; the settings are split into <strong>Look</strong> and <strong>Motion</strong>:</p>
 			<div class="table-wrap">
@@ -216,11 +217,11 @@
 				<table>
 					<tbody>
 						<tr><td>File size</td><td>2 MiB (1 MiB to share through Orbit Cloud)</td></tr>
-						<tr><td>Cubes and meshes</td><td>1,024</td></tr>
+						<tr><td>Cubes and meshes</td><td>2,048</td></tr>
 						<tr><td>Faces</td><td>6,144</td></tr>
 						<tr><td>Groups</td><td>256, nested up to 16 deep</td></tr>
-						<tr><td>Textures</td><td>16 (alternate textures included), each up to 512 × 512, 2 MB in all</td></tr>
-						<tr><td>Animations</td><td>32</td></tr>
+						<tr><td>Textures</td><td>32 (alternate textures included), each up to 512 × 512, 2 MB in all</td></tr>
+						<tr><td>Animations</td><td>64</td></tr>
 					</tbody>
 				</table>
 			</div>

@@ -18,13 +18,13 @@ public record ModelLimits(
 	int maxExpressionLength
 ) {
 	/** Absolute ceilings. Nothing is ever accepted above these, whatever the configuration says. */
-	public static final ModelLimits HARD = new ModelLimits(8 * 1024 * 1024, 4096, 1024, 32, 24576, 16, 1024, 6 * 1024 * 1024, 64, 8192, 1024);
+	public static final ModelLimits HARD = new ModelLimits(8 * 1024 * 1024, 4096, 1024, 32, 24576, 32, 1024, 6 * 1024 * 1024, 128, 16384, 1024);
 
 	/**
-	 * Defaults used by the client for local files and by the server unless configured otherwise. 16 textures leave
+	 * Defaults used by the client for local files and by the server unless configured otherwise. 32 textures leave
 	 * room for alternate textures (up to five of each); their total size stays capped.
 	 */
-	public static final ModelLimits DEFAULT = new ModelLimits(2 * 1024 * 1024, 1024, 256, 16, 6144, 16, 512, 2 * 1024 * 1024, 32, 4096, 512);
+	public static final ModelLimits DEFAULT = new ModelLimits(2 * 1024 * 1024, 2048, 256, 16, 6144, 32, 512, 2 * 1024 * 1024, 64, 8192, 512);
 
 	public ModelLimits clampToHard() {
 		return new ModelLimits(
