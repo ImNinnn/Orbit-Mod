@@ -332,6 +332,13 @@ public final class TemplateGenerator {
 			                   armor_default; elytra parts with "elytra". Leather is dyed, then
 			                   armor_leather_overlay is drawn over it.
 
+			Figura pivots      Groups named like Figura's pivots move what Minecraft draws there:
+			                   RIGHT_ITEM_PIVOT / LEFT_ITEM_PIVOT (held items, at each one),
+			                   RIGHT_SPYGLASS_PIVOT, HELMET_PIVOT, CHESTPLATE_PIVOT, RIGHT_SHOULDER_PIVOT,
+			                   LEGGINGS_PIVOT, RIGHT_LEGGING_PIVOT, RIGHT_BOOT_PIVOT, RIGHT_ELYTRA_PIVOT and
+			                   their LEFT_ sides; any case, names may go on (RIGHT_ITEM_PIVOT2). A group
+			                   named Cape swings like Minecraft's cape.
+
 			Animations         Animations named like Figura's EZAnims states play by themselves:
 			                   idle, walk, walkback, sprint, jumpup, jumpdown, walkjumpup, walkjumpdown,
 			                   sprintjumpup, sprintjumpdown, fall, crouch, crouchwalk, crouchwalkback,

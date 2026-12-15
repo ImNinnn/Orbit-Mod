@@ -1,28 +1,69 @@
 package dev.orbit.cosmetic.client.mixin;
 
-import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
-import org.spongepowered.asm.mixin.Mixin;
-//? if <1.21.2 {
-/*import com.mojang.blaze3d.vertex.PoseStack;
-import dev.orbit.cosmetic.client.gfx.PlayerState;
-import dev.orbit.cosmetic.client.render.PlayerFrame;
-import dev.orbit.cosmetic.common.armor.ArmorSlot;
+import dev.orbit.cosmetic.client.render.PivotPoses;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
+import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+//? if <1.21.9 {
+/*import dev.orbit.cosmetic.client.gfx.PlayerState;
+import dev.orbit.cosmetic.client.render.PlayerFrame;
+import org.jspecify.annotations.Nullable;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+*///?} else {
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.sugar.Local;
+//?}
+//? if <1.21.2 {
+/*import com.mojang.blaze3d.vertex.PoseStack;
+import dev.orbit.cosmetic.common.armor.ArmorSlot;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.entity.LivingEntity;
+*///?} else if <1.21.9 {
+/*import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 *///?}
 
 /**
- * Before 1.21.2: skips Minecraft's armor pieces a worn cosmetic hides (PlayerFrame#hiddenEquipment). Since then
- * PlayerState#hideArmor empties them in the render state instead, and this mixin does nothing.
+ * Minecraft's armor on players wearing cosmetics: drawn at the cosmetics' Figura armor pivots (see
+ * PivotPoses#poseArmor), and before 1.21.2 skipped where a worn cosmetic hides it (PlayerFrame#hiddenEquipment;
+ * since then PlayerState#hideArmor empties those pieces in the render state).
  */
 @Mixin(HumanoidArmorLayer.class)
 public abstract class ArmorLayerMixin {
+	//? if <1.21.9 {
+	/*// The player whose armor is being drawn now (before 1.21.9 it is drawn at once, posed like the player).
+	@Unique
+	private static @Nullable PlayerFrame orbit$frame;
+
+	@Inject(method = "setPartVisibility(Lnet/minecraft/client/model/HumanoidModel;Lnet/minecraft/world/entity/EquipmentSlot;)V", at = @At("TAIL"))
+	private void orbit$toArmorPivots(HumanoidModel<?> model, EquipmentSlot slot, CallbackInfo ci) {
+		PivotPoses.poseArmor(model, slot, orbit$frame);
+	}
+	*///?} else {
+	// From 1.21.9 armor models are posed when drawn: the model is marked with its slot, and posed by HumanoidModelMixin.
+	@ModifyReturnValue(method = "getArmorModel(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;Lnet/minecraft/world/entity/EquipmentSlot;)Lnet/minecraft/client/model/HumanoidModel;",
+		at = @At("RETURN"))
+	private HumanoidModel<?> orbit$markArmorModel(HumanoidModel<?> model, @Local(argsOnly = true) EquipmentSlot slot) {
+		PivotPoses.markArmorModel(model, slot);
+		return model;
+	}
+	//?}
+
+	//? if >=1.21.2 <1.21.9 {
+	/*@Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/state/HumanoidRenderState;FF)V",
+		at = @At("HEAD"))
+	private void orbit$armorStart(PoseStack poseStack, MultiBufferSource buffers, int light, HumanoidRenderState state, float yRot, float xRot, CallbackInfo ci) {
+		orbit$frame = state instanceof AvatarRenderState avatar ? PlayerState.of(avatar).frame() : null;
+	}
+	*///?}
+
 	//? if <1.21.2 {
 	/*//? if neoforge {
 	/^// NeoForge draws each piece through an overload that also takes the limb angles.
@@ -40,12 +81,11 @@ public abstract class ArmorLayerMixin {
 	}
 	//?}
 
+	@Unique
 	private static void orbit$check(LivingEntity entity, EquipmentSlot slot, CallbackInfo ci) {
-		if (!(entity instanceof AbstractClientPlayer player)) {
-			return;
-		}
-		PlayerState state = PlayerState.of(player);
+		PlayerState state = entity instanceof AbstractClientPlayer player ? PlayerState.of(player) : null;
 		PlayerFrame frame = state == null ? null : state.frame();
+		orbit$frame = frame;
 		ArmorSlot armor = switch (slot) {
 			case HEAD -> ArmorSlot.HEAD;
 			case CHEST -> ArmorSlot.CHEST;

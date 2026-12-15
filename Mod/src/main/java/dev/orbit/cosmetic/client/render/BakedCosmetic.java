@@ -1,6 +1,7 @@
 package dev.orbit.cosmetic.client.render;
 
 import dev.orbit.cosmetic.common.util.Clamp;
+import dev.orbit.cosmetic.common.model.FiguraPivot;
 import dev.orbit.cosmetic.client.gfx.OrbitCanvas;
 import dev.orbit.cosmetic.client.gfx.OrbitTextures;
 import dev.orbit.cosmetic.client.gfx.OrbitImage;
@@ -40,6 +41,12 @@ public final class BakedCosmetic {
 	final Map<Anchor, int[]> bonesByAnchor = new EnumMap<>(Anchor.class);
 	/** Anchors that have at least one face to draw (directly or through descendants). */
 	final List<Anchor> drawnAnchors = new ArrayList<>();
+	/** The Figura pivot each group is (see FiguraPivot), or null, by group index. */
+	final FiguraPivot[] pivots;
+	/** Whether any group is a Figura pivot. */
+	final boolean hasPivots;
+	/** The groups that swing like Minecraft's cape (named Cape, see FiguraPivot). */
+	private final int[] capeBones;
 	/** Textures drawn with the wearer's skin instead (see TextureData#isSkinSlot), by texture index. */
 	private boolean[] skinSlots = new boolean[0];
 	/** The parts it can replace as a body part (see BodyParts#valid); computed when first needed. */
@@ -53,6 +60,7 @@ public final class BakedCosmetic {
 		this.translucent = translucent;
 		this.styles = styles;
 		this.styleColors = styleColors;
+		this.pivots = new FiguraPivot[model.bones().size()];
 		List<Bone> bones = model.bones();
 		this.meshes = new float[bones.size()][][];
 		int textures = model.textures().size();
@@ -101,6 +109,17 @@ public final class BakedCosmetic {
 				drawnAnchors.add(entry.getKey());
 			}
 		}
+		boolean any = false;
+		List<Integer> capes = new ArrayList<>();
+		for (Bone bone : model.bones()) {
+			pivots[bone.index()] = FiguraPivot.of(bone.name());
+			any |= pivots[bone.index()] != null;
+			if (pivots[bone.index()] == FiguraPivot.CAPE) {
+				capes.add(bone.index());
+			}
+		}
+		hasPivots = any;
+		capeBones = capes.stream().mapToInt(Integer::intValue).toArray();
 	}
 
 	/**
@@ -148,6 +167,11 @@ public final class BakedCosmetic {
 
 	public CosmeticModel model() {
 		return model;
+	}
+
+	/** The groups that swing like Minecraft's cape (named Cape, see FiguraPivot); empty without any. */
+	public int[] capeBones() {
+		return capeBones;
 	}
 
 	/** How faces of a texture show it, drawn in a style (alternate texture). */

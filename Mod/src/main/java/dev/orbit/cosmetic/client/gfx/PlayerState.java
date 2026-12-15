@@ -122,7 +122,7 @@ public final class PlayerState {
 	/** How they move and look, for animations. */
 	public PlayerMotion motion() {
 		return new PlayerMotion(state.walkAnimationPos, state.walkAnimationSpeed, state.xRot, state.yRot, state.isCrouching, state.isVisuallySwimming,
-			state.isFallFlying, state.isInWater);
+			state.isFallFlying, state.isInWater, PlayerMotion.CAPE_AT_REST + state.capeLean / 2.0F + state.capeFlap, state.capeLean2 / 2.0F);
 	}
 
 	/**
@@ -174,7 +174,7 @@ public final class PlayerState {
 	private double y;
 	private double z;
 	private float bodyRot;
-	private PlayerMotion motion = new PlayerMotion(0, 0, 0, 0, false, false, false, false);
+	private PlayerMotion motion = new PlayerMotion(0, 0, 0, 0, false, false, false, false, PlayerMotion.CAPE_AT_REST, 0);
 	/^* A menu player's time (ticks), for the idle sway. ^/
 	private float ageInTicks;
 	/^* The skin parts a menu player shows (bits of PlayerModelPart#getMask). ^/
@@ -201,9 +201,36 @@ public final class PlayerState {
 		float headRot = Mth.wrapDegrees(Mth.rotLerp(partialTicks, player.yHeadRotO, player.yHeadRot) - state.bodyRot);
 		boolean walking = !player.isPassenger() && player.isAlive();
 		state.motion = new PlayerMotion(walking ? player.walkAnimation.position(partialTicks) : 0, walking ? Math.min(1, player.walkAnimation.speed(partialTicks)) : 0,
-			Mth.lerp(partialTicks, player.xRotO, player.getXRot()), headRot, player.isCrouching(), player.isVisuallySwimming(), player.isFallFlying(), player.isInWater());
+			Mth.lerp(partialTicks, player.xRotO, player.getXRot()), headRot, player.isCrouching(), player.isVisuallySwimming(), player.isFallFlying(), player.isInWater(),
+			capeTilt(player, partialTicks, state.bodyRot), capeSway(player, partialTicks, state.bodyRot));
 		state.ageInTicks = player.tickCount + partialTicks;
 		return state;
+	}
+
+	/^* How far the cape swings back (degrees), as Minecraft's cape layer works it out before 1.21.2. ^/
+	private static float capeTilt(AbstractClientPlayer player, float partialTicks, float bodyRot) {
+		double dx = Mth.lerp(partialTicks, player.xCloakO, player.xCloak) - Mth.lerp(partialTicks, player.xo, player.getX());
+		double dy = Mth.lerp(partialTicks, player.yCloakO, player.yCloak) - Mth.lerp(partialTicks, player.yo, player.getY());
+		double dz = Mth.lerp(partialTicks, player.zCloakO, player.zCloak) - Mth.lerp(partialTicks, player.zo, player.getZ());
+		double sin = Mth.sin(bodyRot * Mth.DEG_TO_RAD);
+		double cos = -Mth.cos(bodyRot * Mth.DEG_TO_RAD);
+		float flap = Mth.clamp((float) dy * 10.0F, -6.0F, 32.0F);
+		float lean = Mth.clamp((float) (dx * sin + dz * cos) * 100.0F, 0.0F, 150.0F);
+		float bob = Mth.lerp(partialTicks, player.oBob, player.bob);
+		flap += Mth.sin(Mth.lerp(partialTicks, player.walkDistO, player.walkDist) * 6.0F) * 32.0F * bob;
+		if (player.isCrouching()) {
+			lean += 25.0F;
+		}
+		return PlayerMotion.CAPE_AT_REST + lean / 2.0F + flap;
+	}
+
+	/^* How far the cape swings to the side (degrees), as Minecraft's cape layer works it out before 1.21.2. ^/
+	private static float capeSway(AbstractClientPlayer player, float partialTicks, float bodyRot) {
+		double dx = Mth.lerp(partialTicks, player.xCloakO, player.xCloak) - Mth.lerp(partialTicks, player.xo, player.getX());
+		double dz = Mth.lerp(partialTicks, player.zCloakO, player.zCloak) - Mth.lerp(partialTicks, player.zo, player.getZ());
+		double sin = Mth.sin(bodyRot * Mth.DEG_TO_RAD);
+		double cos = -Mth.cos(bodyRot * Mth.DEG_TO_RAD);
+		return Mth.clamp((float) (dx * cos - dz * sin) * 100.0F, -20.0F, 20.0F) / 2.0F;
 	}
 
 	/^* Version-specific code only: the state of a player while the game draws them, or null. ^/
@@ -312,7 +339,7 @@ public final class PlayerState {
 		ageInTicks = (float) time;
 		bodyRot = 180.0F + yaw;
 		nameTag = null;
-		motion = new PlayerMotion((float) time * walkSpeed, walkSpeed, pitch, 0.0F, false, false, false, false);
+		motion = new PlayerMotion((float) time * walkSpeed, walkSpeed, pitch, 0.0F, false, false, false, false, PlayerMotion.CAPE_AT_REST, 0);
 		shownParts = 0;
 		for (PlayerModelPart part : PlayerModelPart.values()) {
 			if (minecraft.options.isModelPartEnabled(part)) {

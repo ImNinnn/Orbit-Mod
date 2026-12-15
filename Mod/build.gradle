@@ -94,6 +94,8 @@ stonecutter {
 			['net\\.minecraft\\.world\\.entity\\.animal\\.equine\\.', 'net.minecraft.world.entity.animal.horse.', 'net\\.minecraft\\.world\\.entity\\.animal\\.horse\\.', 'net.minecraft.world.entity.animal.equine.'],
 			['net\\.minecraft\\.client\\.model\\.player\\.(PlayerModel|PlayerCapeModel)\\b', 'net.minecraft.client.model.$1',
 			 'net\\.minecraft\\.client\\.model\\.(PlayerModel|PlayerCapeModel)\\b', 'net.minecraft.client.model.player.$1'],
+			['net\\.minecraft\\.client\\.model\\.object\\.equipment\\.ElytraModel\\b', 'net.minecraft.client.model.ElytraModel',
+			 'net\\.minecraft\\.client\\.model\\.ElytraModel\\b', 'net.minecraft.client.model.object.equipment.ElytraModel'],
 		])
 		// Ctrl, or Cmd on a Mac: what hasControlDown meant before 1.21.11.
 		renames(pre1_21_11, [['\\.hasControlDownWithQuirk\\(\\)', '.hasControlDown(/*withQuirk*/)', '\\.hasControlDown\\(/\\*withQuirk\\*/\\)', '.hasControlDownWithQuirk()']],

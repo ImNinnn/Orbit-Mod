@@ -45,6 +45,7 @@
 			<a href="#body-parts">Body parts</a>
 			<a href="#particles">Particles</a>
 			<a href="#armor">Armor parts</a>
+			<a href="#pivots">Figura pivots</a>
 			<a href="#styles">Alternate textures</a>
 			<a href="#sharing">Sharing your cosmetic</a>
 			<a href="#emotes">Emotes</a>
@@ -156,6 +157,16 @@
 			<h2 id="armor">Armor parts</h2>
 			<p>Any group can be an armor part, as in Figura models: it only shows while the wearer wears something in its slot (helmet, chestplate, leggings, boots or elytra), drawn with the texture named for what they wear. Open the cosmetic's <strong>Armor</strong> tab, click <strong>Add armor part</strong> and choose a group (up to 32). <strong>Hide own</strong> hides Minecraft's piece in that slot. The player next to the list wears a test outfit (any material, a leather dye, enchanted or not) to check your textures.</p>
 			<p>Name the textures <code>armor_&lt;material&gt;</code> or <code>&lt;material&gt;_armor</code> (<code>armor_diamond</code>, <code>gold_armor</code>...), with <code>armor_default</code> for anything else and <code>elytra</code> for elytra parts. Dyed leather tints the part, then <code>armor_leather_overlay</code> is drawn over it untinted; enchanted armor shimmers.</p>
+			<h2 id="pivots">Figura pivots</h2>
+			<p>Groups named like Figura's pivots move what Minecraft draws for the wearer to where the group is, with its animation and physics, so Figura models work as they are. A name counts when it starts with the pivot's name (<code>RIGHT_ITEM_PIVOT2</code>), in any case, with or without underscores (<code>RightItemPivot</code>).</p>
+			<ul>
+				<li><code>RIGHT_ITEM_PIVOT</code>, <code>LEFT_ITEM_PIVOT</code>: held items, at every such group.</li>
+				<li><code>RIGHT_SPYGLASS_PIVOT</code>, <code>LEFT_SPYGLASS_PIVOT</code>: a spyglass held to the eye.</li>
+				<li><code>HELMET_PIVOT</code>, <code>CHESTPLATE_PIVOT</code>, <code>RIGHT_SHOULDER_PIVOT</code>, <code>LEFT_SHOULDER_PIVOT</code>, <code>LEGGINGS_PIVOT</code>, <code>RIGHT_LEGGING_PIVOT</code>, <code>LEFT_LEGGING_PIVOT</code>, <code>RIGHT_BOOT_PIVOT</code>, <code>LEFT_BOOT_PIVOT</code>: the armor pieces, placed where those points are on a standing player (the bottom of the head, the top of the body, the top of each arm and leg, the bottom of the body and of each leg).</li>
+				<li><code>RIGHT_ELYTRA_PIVOT</code>, <code>LEFT_ELYTRA_PIVOT</code>: the elytra's wings, hanging from the top of the body.</li>
+				<li><code>Cape</code>: the group swings like Minecraft's cape.</li>
+			</ul>
+			<p>Figura's player template has every pivot in place. Turn a pivot to turn its piece.</p>
 			<h2 id="styles">Alternate textures</h2>
 			<p>A cosmetic can come in several styles, such as a backpack in different colours. Name its texture <code>backpack_t1</code> and add the other styles as <code>backpack_t2</code>, <code>backpack_t3</code> and so on, up to <code>_t5</code>, all the same size. Paint your faces with the <code>_t1</code> texture; the others only need to exist in the file.</p>
 			<p>Several textures can change together: <code>upperwings_t1</code>, <code>upperwings_t2</code>, <code>lowerwings_t1</code> and <code>lowerwings_t2</code> make two styles. Textures without <code>_t1</code> never change.</p>

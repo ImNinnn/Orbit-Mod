@@ -808,6 +808,28 @@ material, a leather dye, enchanted or not) so you can check the textures without
 * Dyed leather tints the part with its colour; then `armor_leather_overlay` (if there is one) is drawn over it
   untinted, as Minecraft does. Enchanted armor shimmers.
 
+### Figura pivots
+
+Groups named like Figura's pivots move what Minecraft draws for the wearer to where the group is, with its animation
+and physics, so Figura models work as they are. As in Figura, a name counts when it starts with the pivot's name
+(`RIGHT_ITEM_PIVOT2`), in any case and with or without underscores (`RightItemPivot`).
+
+| Group | What is drawn there |
+|---|---|
+| `RIGHT_ITEM_PIVOT`, `LEFT_ITEM_PIVOT` | Held items, at every such group (an item in each of several hands) |
+| `RIGHT_SPYGLASS_PIVOT`, `LEFT_SPYGLASS_PIVOT` | A spyglass held to the eye |
+| `HELMET_PIVOT` | The helmet, from the bottom middle of the head |
+| `CHESTPLATE_PIVOT` | The chestplate's body, from the top middle of the body |
+| `RIGHT_SHOULDER_PIVOT`, `LEFT_SHOULDER_PIVOT` | The chestplate's arms, from the top middle of each arm |
+| `LEGGINGS_PIVOT` | The leggings' waist, from the bottom middle of the body |
+| `RIGHT_LEGGING_PIVOT`, `LEFT_LEGGING_PIVOT` | The leggings' legs, from the top middle of each leg |
+| `RIGHT_BOOT_PIVOT`, `LEFT_BOOT_PIVOT` | The boots, from the bottom middle of each leg |
+| `RIGHT_ELYTRA_PIVOT`, `LEFT_ELYTRA_PIVOT` | The elytra's wings, hanging from the top middle of the body |
+| `Cape` | Not a pivot: the group swings like Minecraft's cape, on top of its own animation |
+
+Put a pivot where that point is on a player standing (Figura's player template has them all), and turn it to turn
+the piece. Armor and wings use the first pivot of their kind, in the order the cosmetics are worn.
+
 ### The settings file
 
 Each cosmetic's settings are stored in a JSON file with the same name next to the model; Orbit creates it the first

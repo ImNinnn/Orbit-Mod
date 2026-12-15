@@ -4,6 +4,7 @@ import dev.orbit.cosmetic.client.render.PlayerFrame;
 import dev.orbit.cosmetic.client.gfx.PlayerState;
 import dev.orbit.cosmetic.client.gfx.PlayerBody;
 import dev.orbit.cosmetic.client.render.EmotePoser;
+import dev.orbit.cosmetic.client.render.Pivots;
 import net.minecraft.client.model.player.PlayerModel;
 //? if >=1.21.2 {
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -42,6 +43,8 @@ public abstract class PlayerModelMixin {
 		}
 		// Each part's skin layer (hat, jacket, sleeve, trouser leg) is its child, so it goes with it.
 		EmotePoser.hide(model, frame.hiddenParts());
+		// The layers drawing items, armor and the elytra read where the Figura pivots are now.
+		frame.pivots = Pivots.locate(frame.pieces, model);
 	}
 	//?} else {
 	/*// Before 1.21.2 the model is posed from the player entity, which carries Orbit's state while it is drawn (the
@@ -58,6 +61,7 @@ public abstract class PlayerModelMixin {
 			EmotePoser.apply(model, frame.emote);
 		}
 		EmotePoser.hide(model, frame.hiddenParts());
+		frame.pivots = Pivots.locate(frame.pieces, model);
 	}
 	*///?}
 }

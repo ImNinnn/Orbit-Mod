@@ -493,7 +493,8 @@ public final class Wearer {
 				break;
 			}
 			PoseBuffer pose = null;
-			if (animate && w.boundTo == baked && (w.player != null || !w.physics.isEmpty())) {
+			boolean cape = moving != null && baked.capeBones().length > 0;
+			if (animate && w.boundTo == baked && (w.player != null || !w.physics.isEmpty() || cape)) {
 				if (w.player != null) {
 					if (!contextReady) {
 						fillContext(moving, time);
@@ -505,6 +506,9 @@ public final class Wearer {
 					w.pose.reset();
 				}
 				w.physics.apply(partialTick, w.pose);
+				if (cape) {
+					CapeSwing.apply(baked.model().bones(), baked.capeBones(), moving, w.pose);
+				}
 				pose = w.pose;
 			}
 			RenderPiece piece = new RenderPiece(baked, pose, w.style, w.particles).withSkin(skin)

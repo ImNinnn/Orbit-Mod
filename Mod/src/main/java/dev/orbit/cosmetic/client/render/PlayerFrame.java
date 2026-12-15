@@ -29,6 +29,8 @@ public final class PlayerFrame {
 	 * elytra layer skips the elytra.
 	 */
 	public int hiddenEquipment;
+	/** Where the worn Figura pivots are (see Pivots), set once the model is posed; null without any. */
+	public @Nullable Pivots pivots;
 	/** The pose the renderer started the player with (where they stand, before turning them); set when drawing. */
 	public @Nullable Matrix4f base;
 
