@@ -16,8 +16,12 @@ public final class AnimationPlayer {
 	private final List<AnimationClip> clips;
 	private final long seed;
 	private AnimationSettings[] settings;
-	/** Whether an animation is assigned to SPRINT; without one, WALK animations also play while sprinting. */
-	private boolean hasSprint;
+	/** The triggers this cosmetic has animations for, which decide the fallbacks (see AnimationTrigger#resolve). */
+	private final TriggerSet assigned = new TriggerSet();
+	/** The triggers that play this tick and the last one, after fallbacks. */
+	private final TriggerSet resolved = new TriggerSet();
+	private final TriggerSet resolvedBefore = new TriggerSet();
+	private final TriggerSet resolvedStarted = new TriggerSet();
 	private RandomSchedule[] schedules;
 	private final double[] startTick;
 	private final boolean[] playing;
@@ -59,7 +63,12 @@ public final class AnimationPlayer {
 				: AnimationSettings.defaultsFor(clips.get(i));
 		}
 		this.settings = resolved;
-		this.hasSprint = java.util.Arrays.stream(resolved).anyMatch(s -> s.trigger() == AnimationTrigger.SPRINT);
+		assigned.clear();
+		for (AnimationSettings s : resolved) {
+			if (s.trigger() != AnimationTrigger.NONE) {
+				assigned.add(s.trigger());
+			}
+		}
 		this.schedules = new RandomSchedule[resolved.length];
 		for (int i = 0; i < resolved.length; i++) {
 			AnimationSettings s = resolved[i];
@@ -89,12 +98,7 @@ public final class AnimationPlayer {
 			restart();
 		}
 		lastTime = tick;
-		int active = motion.active();
-		int started = motion.started();
-		if (!hasSprint && (active & AnimationTrigger.SPRINT.bit()) != 0) {
-			// No sprint animation: the walk one keeps going (or starts) while sprinting.
-			active |= AnimationTrigger.WALK.bit();
-		}
+		resolve(motion);
 		for (int i = 0; i < clips.size(); i++) {
 			AnimationTrigger trigger = settings[i].trigger();
 			if (trigger == AnimationTrigger.NONE) {
@@ -111,18 +115,43 @@ public final class AnimationPlayer {
 			}
 			if (trigger.isEvent()) {
 				// Each moment starts the animation again; it then plays to its end.
-				if ((started & trigger.bit()) != 0) {
+				if (motion.started().contains(trigger)) {
 					playing[i] = true;
 					startTick[i] = tick;
 				}
 				continue;
 			}
-			boolean condition = (active & trigger.bit()) != 0;
+			boolean condition = resolved.contains(trigger);
 			if (!condition) {
 				playing[i] = false;
-			} else if ((started & trigger.bit()) != 0 || !playing[i]) {
+			} else if (resolvedStarted.contains(trigger) || !playing[i]) {
 				playing[i] = true;
 				startTick[i] = tick;
+			}
+		}
+	}
+
+	/**
+	 * Works out which of this cosmetic's triggers play: each active state, or its fallback when the cosmetic has no
+	 * animation for it. A trigger starts when it begins to play, and jump animations start again on each jump.
+	 */
+	private void resolve(MotionTracker motion) {
+		resolvedBefore.copyFrom(resolved);
+		resolved.clear();
+		resolvedStarted.clear();
+		TriggerSet active = motion.active();
+		for (int t = 0; t < AnimationTrigger.count(); t++) {
+			AnimationTrigger trigger = AnimationTrigger.byOrdinal(t);
+			if (!active.contains(trigger) || trigger.isEvent()) {
+				continue;
+			}
+			AnimationTrigger plays = AnimationTrigger.resolve(trigger, assigned);
+			if (plays == null) {
+				continue;
+			}
+			resolved.add(plays);
+			if (!resolvedBefore.contains(plays) || motion.tookOff() && plays.isJump()) {
+				resolvedStarted.add(plays);
 			}
 		}
 	}

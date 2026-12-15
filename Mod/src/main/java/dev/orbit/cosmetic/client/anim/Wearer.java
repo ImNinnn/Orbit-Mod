@@ -20,7 +20,13 @@ import dev.orbit.cosmetic.common.emote.EmoteAnimation;
 import dev.orbit.cosmetic.common.protocol.AssetId;
 import dev.orbit.cosmetic.common.protocol.EquippedCosmetic;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.WebBlock;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 
@@ -133,6 +139,7 @@ public final class Wearer {
 	private int lastHurtTime;
 	private long lastSwing = Long.MIN_VALUE / 2;
 	private long lastAttack = Long.MIN_VALUE / 2;
+	private InteractionHand lastSwingHand = InteractionHand.MAIN_HAND;
 	private int clockGeneration;
 	private Emote emote;
 	/** The body pose of the emote for the last frame drawn (see {@link #pieces}). */
@@ -221,23 +228,7 @@ public final class Wearer {
 		// The movement towards where the player looks: negative when walking backwards.
 		double look = Math.toRadians(player.getYRot());
 		forwardSpeed = -dx * Math.sin(look) + dz * Math.cos(look);
-		motion.update(new MotionInput(
-			player.onGround(),
-			dy,
-			groundSpeed,
-			player.isSprinting(),
-			player.isShiftKeyDown(),
-			player.getPose() == Pose.CROUCHING,
-			player.isVisuallySwimming(),
-			player.isFallFlying(),
-			flying,
-			player.isInWater(),
-			player.isPassenger(),
-			forwardSpeed,
-			tookDamage(player),
-			attacked(player),
-			MiningTracker.isMining(player.getId(), player.level().getGameTime())
-		));
+		motion.update(input(player, dy, flying));
 		for (Worn w : worn) {
 			BakedCosmetic baked = lookup.apply(w.asset);
 			if (baked == null) {
@@ -275,24 +266,81 @@ public final class Wearer {
 	private static final double ATTACK_REACH = 6;
 
 	/**
-	 * True when the player hits something: it swung an arm and a creature or player within reach was just hurt.
-	 * Swinging alone also places blocks or opens doors, and other players' attacks only reach this client as a
-	 * swing and a hurt creature, so this is the same for everyone.
+	 * What the player does this tick, for the animation triggers. "Right" and "left" are the hands on the model: the
+	 * main hand is the left one for a left-handed player.
 	 */
-	private boolean attacked(Player player) {
+	private MotionInput input(Player player, double dy, boolean flying) {
+		MotionInput in = new MotionInput();
+		in.onGround = player.onGround();
+		in.deltaY = dy;
+		in.horizontalSpeed = groundSpeed;
+		in.forwardSpeed = forwardSpeed;
+		in.sprinting = player.isSprinting();
+		in.crouching = player.getPose() == Pose.CROUCHING;
+		in.swimming = player.isVisuallySwimming();
+		in.inLiquid = player.isInWater() || player.isInLava();
+		in.underWater = player.isUnderWater();
+		in.gliding = player.isFallFlying();
+		in.creativeFlying = flying;
+		in.riptide = player.isAutoSpinAttack();
+		in.sleeping = player.isSleeping();
+		in.climbing = player.onClimbable();
+		in.webbed = player.level().getBlockState(player.blockPosition()).getBlock() instanceof WebBlock;
+		in.riding = player.isPassenger();
+		Entity vehicle = player.getVehicle();
+		in.passenger = vehicle != null && vehicle.getControllingPassenger() != player;
+		in.dead = player.isDeadOrDying();
+		in.hurt = tookDamage(player);
+
+		boolean rightHanded = player.getMainArm() == HumanoidArm.RIGHT;
+		InteractionHand rightHand = rightHanded ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+		ItemStack right = player.getItemInHand(rightHand);
+		ItemStack left = player.getItemInHand(rightHanded ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+		in.holdRight = !right.isEmpty();
+		in.holdLeft = !left.isEmpty();
+		in.usingItem = player.isUsingItem();
+		if (in.usingItem) {
+			MotionInput.ItemUse use = MotionInput.ItemUse.fromGame(player.getUseItem().getUseAnimation().name());
+			if (player.getUsedItemHand() == rightHand) {
+				in.useRight = use;
+			} else {
+				in.useLeft = use;
+			}
+		}
+		in.chargedRight = right.getItem() instanceof CrossbowItem && CrossbowItem.isCharged(right);
+		in.chargedLeft = left.getItem() instanceof CrossbowItem && CrossbowItem.isCharged(left);
+		InteractionHand attackHand = attackHand(player);
+		in.attackRight = attackHand == rightHand;
+		in.attackLeft = attackHand != null && attackHand != rightHand;
+		// Blocks are broken with the main hand.
+		boolean mining = MiningTracker.isMining(player.getId(), player.level().getGameTime());
+		in.mineRight = mining && rightHanded;
+		in.mineLeft = mining && !rightHanded;
+		return in;
+	}
+
+	/**
+	 * The hand the player hits something with this tick, or null: it swung that hand and a creature or player within
+	 * reach was just hurt. Swinging alone also places blocks or opens doors, and other players' attacks only reach
+	 * this client as a swing and a hurt creature, so this is the same for everyone.
+	 */
+	private @Nullable InteractionHand attackHand(Player player) {
 		long now = player.level().getGameTime();
-		if (dev.orbit.cosmetic.client.compat.Compat.isSwinging(player)) {
+		InteractionHand swinging = dev.orbit.cosmetic.client.compat.Compat.swingingHand(player);
+		if (swinging != null) {
 			lastSwing = now;
+			lastSwingHand = swinging;
 		}
 		if (now - lastSwing > ATTACK_WINDOW || now - lastAttack <= ATTACK_WINDOW + 1) {
-			return false;
+			return null;
 		}
 		boolean hit = !player.level().getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(ATTACK_REACH),
 			entity -> entity != player && entity.hurtTime > 0 && entity.hurtTime >= entity.hurtDuration - 1).isEmpty();
-		if (hit) {
-			lastAttack = now;
+		if (!hit) {
+			return null;
 		}
-		return hit;
+		lastAttack = now;
+		return lastSwingHand;
 	}
 
 	/**
@@ -316,8 +364,9 @@ public final class Wearer {
 		verticalSpeed = moving.vertical() / 20;
 		forwardSpeed = moving.forward() / 20;
 		movement = moving;
-		motion.update(new MotionInput(moving.vertical() == 0, verticalSpeed, groundSpeed, horizontal > SPRINT_SPEED, false, false, false, false, false, false, false,
-			forwardSpeed));
+		MotionInput input = MotionInput.moving(moving.vertical() == 0, verticalSpeed, groundSpeed, forwardSpeed);
+		input.sprinting = horizontal > SPRINT_SPEED;
+		motion.update(input);
 		for (Worn w : worn) {
 			BakedCosmetic baked = lookup.apply(w.asset);
 			if (baked == null) {
@@ -454,7 +503,7 @@ public final class Wearer {
 		if (groundSpeed <= MotionTracker.MOVING_THRESHOLD) {
 			return EmoteAnimation.Movement.STILL;
 		}
-		if (motion.last() != null && motion.last().sprinting()) {
+		if (motion.last() != null && motion.last().sprinting) {
 			return EmoteAnimation.Movement.SPRINTING;
 		}
 		return forwardSpeed < -MotionTracker.BACKWARDS_SHARE * groundSpeed ? EmoteAnimation.Movement.BACKWARDS : EmoteAnimation.Movement.WALKING;
@@ -464,8 +513,8 @@ public final class Wearer {
 		molang.lifeTime = time / 20.0;
 		molang.groundSpeed = groundSpeed * 20;
 		molang.verticalSpeed = verticalSpeed * 20;
-		molang.onGround = motion.last() == null || motion.last().onGround();
-		molang.sprinting = motion.last() != null && motion.last().sprinting();
+		molang.onGround = motion.last() == null || motion.last().onGround;
+		molang.sprinting = motion.last() != null && motion.last().sprinting;
 		if (moving == null) {
 			return;
 		}

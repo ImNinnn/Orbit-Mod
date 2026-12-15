@@ -19,7 +19,7 @@ import java.util.UUID;
  *   <li>the six anchor groups at the vanilla pivots, where cosmetic geometry goes;</li>
  *   <li>an example top hat under {@code HEAD} whose cubes have export disabled, so the template itself
  *       renders nothing until the creator adds or enables geometry;</li>
- *   <li>an example {@code IDLE} animation and a blank cosmetic texture.</li>
+ *   <li>an example {@code idle} animation and a blank cosmetic texture.</li>
  * </ul>
  * Format version 4.10 is written because every Blockbench release since 4.10 opens it (newer versions
  * upgrade it on load).
@@ -327,11 +327,20 @@ public final class TemplateGenerator {
 			                   A texture named PLAYER or SKIN, 64x64 and left empty, is drawn with the
 			                   wearer's skin (map faces onto it like a skin).
 
-			Animations         Animations named IDLE, WALK, SPRINT, BACKWARDS, JUMP, FALL, SNEAK, CROUCH,
-			                   SWIM, FLY, DAMAGE (once when hurt), ATTACK (once when hitting something)
-			                   or MINE (while breaking a block) are assigned to that player state
-			                   automatically. Any other name can be assigned in game from the cosmetic's
-			                   Animations screen.
+			Animations         Animations named like Figura's EZAnims states play by themselves:
+			                   idle, walk, walkback, sprint, jumpup, jumpdown, walkjumpup, walkjumpdown,
+			                   sprintjumpup, sprintjumpdown, fall, crouch, crouchwalk, crouchwalkback,
+			                   crouchjumpup, crouchjumpdown, crouchfall, elytra, elytradown, fly, flywalk,
+			                   flywalkback, flysprint, flyup, flydown, swim, crawl, crawlstill, water,
+			                   waterwalk, waterwalkback, waterup, waterdown, watercrouch, watercrouchwalk,
+			                   watercrouchwalkback, watercrouchup, watercrouchdown, climb, climbstill,
+			                   climbdown, climbcrouch, climbcrouchwalk, sit, sitmove, sitmoveback, sitjumpup,
+			                   sitjumpdown, sitpass, trident, sleep, hurt and death. When one has no
+			                   animation, a more general one plays (sprint plays walk, crouchwalk plays
+			                   crouch...). Hand actions play on top: attackR/L, mineR/L, holdR/L, eatR/L,
+			                   drinkR/L, blockR/L, bowR/L, loadR/L, crossR/L, spearR/L, spyglassR/L, hornR/L
+			                   and brushR/L (R is the right hand). A number after the name (walk2) is fine.
+			                   Any other name can be assigned in game from the cosmetic's Animations screen.
 
 			Particles          Any group can make particles: add it in game, in the cosmetic's Particles tab.
 			                   They appear where the group is, so animating it moves them; scaling it in an
@@ -438,7 +447,7 @@ public final class TemplateGenerator {
 	}
 
 	private static JsonObject exampleIdle(String boneUuid) {
-		JsonObject animation = animation("IDLE", "loop", 2, "example_top_hat", boneUuid);
+		JsonObject animation = animation("idle", "loop", 2, "example_top_hat", boneUuid);
 		JsonArray keyframes = animation.getAsJsonObject("animators").getAsJsonObject(boneUuid).getAsJsonArray("keyframes");
 		// Z rotation is stored the same way in every format version, so this sway is unambiguous.
 		keyframes.add(rotationKeyframe(0, 0));

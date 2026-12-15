@@ -673,7 +673,7 @@ already in your User Catalog, so just edit it (and rename the folder and file to
 * `REFERENCE_PLAYER`: a locked player body for orientation. It is never rendered.
 * `HEAD`, `BODY`, `LEFT_ARM`, `RIGHT_ARM`, `LEFT_LEG`, `RIGHT_LEG`: put your geometry inside these.
 * `example_top_hat` under `HEAD`, with Export turned off so the template itself renders nothing.
-* An example `IDLE` animation and a blank `cosmetic_texture.png`.
+* An example `idle` animation and a blank `cosmetic_texture.png`.
 
 Geometry outside the anchor groups follows only the player's position and body rotation.
 
@@ -703,14 +703,30 @@ part; the group origins are the player's joints, so a part moves like the real o
 
 ### Animations
 
-Select a cosmetic and click **Settings**: it has three tabs, **Animations**, **Velocity** and **Particles**. Animations named `IDLE`, `WALK`, `SPRINT`, `BACKWARDS`, `JUMP`,
-`FALL`, `SNEAK`, `CROUCH`, `SWIM`, `FLY`, `DAMAGE`, `ATTACK`, `MINE` or `RANDOM` (also `animation.x.walk`, `run`,
-`walk_backwards`, `glide`, `hurt`, `swing`, `dig`, `fidget`, and similar) are assigned automatically. Others start
-as *Never* and can be assigned by hand. Walking backwards also counts as walking, and with nothing set to
-*Sprint*, the *Walk* animation keeps playing while sprinting. *Damage* plays once each time the player is hurt,
-*Attack* once each time they hit a creature or player (a swing that hurts something; swinging at nothing, placing
-blocks or opening doors does not count), and *Mine* while they break a block; all three are seen the same way by
-every Orbit player.
+Select a cosmetic and click **Settings**: it has three tabs, **Animations**, **Velocity** and **Particles**. Animations
+are named after the states of Figura's EZAnims script, so Figura models work as they are:
+
+* **States:** `idle`, `walk`, `walkback`, `sprint`, `jumpup`, `jumpdown`, `walkjumpup`, `walkjumpdown`, `sprintjumpup`,
+  `sprintjumpdown`, `fall`, `crouch`, `crouchwalk`, `crouchwalkback`, `crouchjumpup`, `crouchjumpdown`, `crouchfall`,
+  `elytra`, `elytradown`, `fly`, `flywalk`, `flywalkback`, `flysprint`, `flyup`, `flydown`, `swim`, `crawl`,
+  `crawlstill`, `water`, `waterwalk`, `waterwalkback`, `waterup`, `waterdown`, `watercrouch`, `watercrouchwalk`,
+  `watercrouchwalkback`, `watercrouchup`, `watercrouchdown`, `climb`, `climbstill`, `climbdown`, `climbcrouch`,
+  `climbcrouchwalk`, `sit`, `sitmove`, `sitmoveback`, `sitjumpup`, `sitjumpdown`, `sitpass`, `trident`, `sleep`,
+  `hurt` and `death`.
+* **Fallbacks:** when a state has no animation, a more general one plays, as in EZAnims: `sprint` plays `walk`,
+  `crouchwalkback` plays `crouchwalk` then `crouch` then `idle`, an elytra flight plays `fly` before `walk`, and so
+  on (`AnimationTrigger`).
+* **Hand actions** play on top of the states, each for the right (`R`) and left (`L`) hand as seen on the model:
+  `attackR`, `mineR`, `holdR`, `eatR`, `drinkR`, `blockR`, `bowR`, `loadR`, `crossR`, `spearR`, `spyglassR`,
+  `hornR` and `brushR` (and the same with `L`).
+* **Extras:** `always`, and `random` (once at random moments).
+
+Names are not case sensitive, a number after the name (`walk2`) is fine, and `animation.x.walk` works too. Orbit's
+older names (`IDLE`, `SNEAK`, `BACKWARDS`, `JUMP`, `DAMAGE`, `ATTACK`, `MINE`…) still work. Other animations start as
+*Never* and can be assigned by hand, from a list of every state. `hurt` plays once each time the player is hurt,
+`attackR`/`attackL` once each time they hit a creature or player (a swing that hurts something), and `mineR` while
+they break a block; everything is worked out by each Orbit player's game from what the game shares, so every player
+sees the same.
 
 **Smooth animations** (in the settings, on by default) fades one animation into the next when they follow each
 other (walking, then standing, then jumping...), over a quarter of a second, instead of jumping straight to the
@@ -732,7 +748,7 @@ the cosmetic and the animation, so every player sees them start at the same mome
 when turning). Pick a group, then set any of position X/Y/Z and rotation X/Y/Z: what it moves with
 (*Forward*, *Sideways*, *Vertical*, *Any speed*, *Turning*), the strength, the minimum and maximum and the
 resistance (0 reacts instantly; close to 1 settles smoothly). A minimum of 0 keeps a part from going the other way,
-like a chest lid that opens but never sinks into the chest. Up to 8 parts per cosmetic. A player on the left shows
+like a chest lid that opens but never sinks into the chest. Up to 16 parts per cosmetic. A player on the left shows
 it live: set its speed forward, sideways and up under it, and the background moves to show how fast it goes.
 
 ### Particles
@@ -787,7 +803,7 @@ share its folder. You can add details by editing the file (`particles` is writte
   "author": "Your name",
   "description": "A tall hat with a swinging brim.",
   "gradient": ["#3B82F6"],
-  "animations": { "IDLE": { "trigger": "IDLE", "loop": "LOOP", "speed": 1.0, "priority": 10, "interrupt": false } },
+  "animations": { "idle": { "trigger": "idle", "loop": "LOOP", "speed": 1.0, "priority": 10, "interrupt": false } },
   "physics": { "<group uuid>": { "part": "brim", "rotation_x": { "source": "FORWARD", "strength": 8, "min": 0, "max": 40, "resistance": 0.6 } } },
   "particles": { "<group uuid>": { "part": "particle1", "enabled": true, "texture": "particle", "glow": true, "speedY": 0.5, "lifetime": 2 } }
 }

@@ -19,23 +19,32 @@ import java.util.List;
  * {@code equip} field): {@code [0x02][count: u8][cosmetic...]}, big-endian; each cosmetic ends with its style
  * (u8), the vanilla parts it replaces when it is a body part (u8, bits of the anchor ordinals, 0 otherwise), its
  * particle emitters (see {@link ParticleCodec}) and its animated textures ({@code [count: u8]} then texture (u8),
- * frame width and height (u16 each) and ticks per frame (u8) for each).
+ * frame width and height (u16 each) and ticks per frame (u8) for each), then extension blocks
+ * ({@code [tag: u8][length: u16][bytes]}, closed by tag 0). A reader skips the blocks it does not know, so later
+ * versions add data without a new format.
  *
  * <p>Orbit Cloud stores it as sent and only reads the asset IDs, so every client decodes and validates what other
  * players publish with {@link #decode}.
  */
 public final class EquipCodec {
-	/** Version of this encoding, published next to it. */
-	public static final int FORMAT = 1;
+	/**
+	 * Version of this encoding, published next to it. Clients only show cosmetics published in their own format.
+	 * 2: EZAnims triggers (AnimationTrigger's ordinals were renumbered), 16 physics links.
+	 */
+	public static final int FORMAT = 2;
 	/** Hard cap on cosmetics per player. */
 	public static final int MAX_EQUIPPED = 16;
 	public static final int MAX_ANIMATIONS = 64;
-	public static final int MAX_PHYSICS_LINKS = 8;
+	public static final int MAX_PHYSICS_LINKS = 16;
 	public static final int MAX_NAME_CHARS = 64;
 	/** Far above what MAX_EQUIPPED cosmetics with every setting encode to. */
 	public static final int MAX_BYTES = 32000;
 
 	private static final int TAG = 0x02;
+	/** Closes a cosmetic's extension blocks. */
+	private static final int END_OF_EXTENSIONS = 0;
+	/** Extension blocks a cosmetic may carry; far more than any version writes. */
+	private static final int MAX_EXTENSIONS = 32;
 
 	private EquipCodec() {
 	}
@@ -86,6 +95,7 @@ public final class EquipCodec {
 				out.writeShort(animation.frameHeight());
 				out.writeByte(animation.frameTicks());
 			}
+			out.writeByte(END_OF_EXTENSIONS);
 		}
 		return out.toByteArray();
 	}
@@ -120,7 +130,7 @@ public final class EquipCodec {
 				boolean interrupt = in.readBoolean();
 				int minWait = in.readUnsignedShort();
 				int maxWait = in.readUnsignedShort();
-				if (trigger >= AnimationTrigger.values().length || loop >= LoopMode.values().length) {
+				if (trigger >= AnimationTrigger.count() || loop >= LoopMode.values().length) {
 					throw new ProtocolException("Unknown animation setting");
 				}
 				settings.add(new AnimationSettings(AnimationTrigger.byOrdinal(trigger), LoopMode.byOrdinal(loop), speed / 100f, priority, interrupt,
@@ -167,6 +177,17 @@ public final class EquipCodec {
 					throw new ProtocolException("Bad animated texture");
 				}
 				animated.add(new TextureAnimation(texture, width, height, ticks));
+			}
+			for (int blocks = 0; ; blocks++) {
+				int tag = in.readUnsignedByte();
+				if (tag == END_OF_EXTENSIONS) {
+					break;
+				}
+				if (blocks >= MAX_EXTENSIONS) {
+					throw new ProtocolException("Too many extension blocks");
+				}
+				// None known yet: skipped, as from a newer version.
+				in.readFixed(in.readUnsignedShort());
 			}
 			result.add(new EquippedCosmetic(asset, name, settings, physics, style, particles, replaces, animated));
 		}

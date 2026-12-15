@@ -43,7 +43,7 @@ import java.util.Map;
  *   "orbitCosmetic": 1,
  *   "model": "top_hat.bbmodel",
  *   "name": "Top hat", "author": "...", "description": "...",
- *   "animations": { "IDLE": { "trigger": "IDLE", "loop": "LOOP", "speed": 1.0, "priority": 10, "interrupt": false } },
+ *   "animations": { "idle": { "trigger": "idle", "loop": "LOOP", "speed": 1.0, "priority": 10, "interrupt": false } },
  *   "physics": { "<group uuid>": { "part": "brim", "rotation_x": { "source": "FORWARD", "strength": 8, "min": 0, "max": 40, "resistance": 0.6 } } },
  *   "particles": { "<group uuid>": { "part": "particle1", "enabled": true, "texture": "particle", "glow": false, "speedY": 0.5, ... } },
  *   "gradient": ["#3B82F6"]
@@ -147,7 +147,9 @@ public final class CosmeticSettingsFile {
 				continue;
 			}
 			JsonObject s = entry.getValue().getAsJsonObject();
-			AnimationTrigger trigger = parseEnum(AnimationTrigger.class, text(s, "trigger"), AnimationTrigger.NONE);
+			// EZAnims names, or Orbit's older ones (IDLE, SNEAK, BACKWARDS…), which stay readable.
+			AnimationTrigger named = AnimationTrigger.byName(text(s, "trigger"));
+			AnimationTrigger trigger = named == null ? AnimationTrigger.NONE : named;
 			result.put(BBModelParser.sanitizeName(entry.getKey()), new AnimationSettings(
 				trigger,
 				parseEnum(LoopMode.class, text(s, "loop"), trigger.defaultLoop()),
@@ -305,7 +307,7 @@ public final class CosmeticSettingsFile {
 			AnimationClip clip = cosmetic.animations().get(i);
 			AnimationSettings s = settings.get(i);
 			JsonObject json = new JsonObject();
-			json.addProperty("trigger", s.trigger().name());
+			json.addProperty("trigger", s.trigger().id());
 			json.addProperty("loop", s.loop().name());
 			json.addProperty("speed", s.speed());
 			json.addProperty("priority", s.priority());

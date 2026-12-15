@@ -130,13 +130,14 @@ public final class AnimationSettingsScreen extends OrbitScreen {
 			int i = index;
 
 			boolean random = current.trigger() == AnimationTrigger.RANDOM;
-			addRenderableWidget(FlatCycle.of(left, y, random ? columnWidth : columnWidth * 2 + 4, 20, Component.translatable("orbit_cosmetic.animations.trigger"),
-				List.of(AnimationTrigger.values()), current.trigger(),
-				t -> Component.translatable("orbit_cosmetic.trigger." + t.name().toLowerCase(Locale.ROOT)),
-				t -> Component.translatable("orbit_cosmetic.trigger." + t.name().toLowerCase(Locale.ROOT) + ".tooltip"), value -> {
+			// There are many triggers (Figura's EZAnims states): they are picked from a list.
+			FlatButton trigger = addRenderableWidget(new FlatButton(left, y, random ? columnWidth : columnWidth * 2 + 4, 20,
+				Component.translatable("orbit_cosmetic.animations.trigger").append(": ").append(current.trigger().id()), null, FlatButton.Style.SECONDARY,
+				b -> Compat.setScreen(new TriggerPickScreen(this, cosmetic.animationSettings().get(i).trigger(), value -> {
 					update(i, cosmetic.animationSettings().get(i).withTrigger(value));
 					rebuildWidgets();
-				}));
+				}))));
+			trigger.setTooltip(Tooltip.create(TriggerPickScreen.describe(current.trigger())));
 			if (random) {
 				// Random animations always play once per occurrence; the wait range replaces the mode.
 				addRenderableWidget(new ValueSlider(left + columnWidth + 4, y, columnWidth, 0, 120, 0.5, current.minWait(),

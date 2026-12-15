@@ -54,6 +54,11 @@ public final class Compat {
 		return entity.swinging;
 	}
 
+	/** The hand a player or creature is swinging, or null when it is not swinging. */
+	public static net.minecraft.world.InteractionHand swingingHand(net.minecraft.world.entity.LivingEntity entity) {
+		return entity.swinging ? entity.swingingArm : null;
+	}
+
 	/** Opens the singleplayer world to other players (LAN; e4mc, when installed, puts it online). */
 	public static boolean publishWorld(net.minecraft.client.server.IntegratedServer server, net.minecraft.world.level.GameType mode, boolean cheats, int port) {
 		return server.publishServer(mode, cheats, port);

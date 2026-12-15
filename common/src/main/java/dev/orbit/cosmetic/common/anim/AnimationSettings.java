@@ -42,7 +42,7 @@ public record AnimationSettings(AnimationTrigger trigger, LoopMode loop, float s
 	public static AnimationSettings defaultsFor(AnimationClip clip) {
 		AnimationTrigger trigger = AnimationTrigger.suggest(clip.name());
 		LoopMode loop = clip.defaultLoop();
-		if ((trigger == AnimationTrigger.JUMP || trigger == AnimationTrigger.RANDOM) && loop == LoopMode.LOOP) {
+		if ((trigger.isJump() || trigger == AnimationTrigger.RANDOM) && loop == LoopMode.LOOP) {
 			loop = LoopMode.ONCE;
 		}
 		return new AnimationSettings(trigger, loop, 1.0f, trigger.defaultPriority(), false);
