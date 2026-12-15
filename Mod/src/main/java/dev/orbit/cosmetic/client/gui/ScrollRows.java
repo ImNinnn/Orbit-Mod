@@ -1,0 +1,108 @@
+package dev.orbit.cosmetic.client.gui;
+
+import dev.orbit.settings.gfx.OrbitGraphics;
+import dev.orbit.settings.ui.Theme;
+import net.minecraft.client.gui.components.AbstractWidget;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The list of a cosmetic's settings tab (Velocity, Particles, Armor): rows of widgets that scroll with the mouse wheel
+ * when there are more than fit. The widgets move with the list, and only the rows wholly inside it show and take
+ * clicks, so nothing is drawn over the header or the footer. Made once per screen; {@link #start} at every layout
+ * keeps where the list was scrolled to.
+ */
+final class ScrollRows {
+	private final int rowHeight;
+	private int top;
+	private int bottom;
+	private int count;
+	/** How far down the list is scrolled, in pixels (moved by the screen's SmoothScroll). */
+	double scroll;
+	private final List<AbstractWidget> widgets = new ArrayList<>();
+	private final List<Integer> rowOf = new ArrayList<>();
+
+	ScrollRows(int rowHeight) {
+		this.rowHeight = rowHeight;
+	}
+
+	/** A new layout: the list goes from {@code top} to {@code bottom} and has {@code count} rows. */
+	void start(int top, int bottom, int count) {
+		this.top = top;
+		this.bottom = bottom;
+		this.count = count;
+		widgets.clear();
+		rowOf.clear();
+		scroll = Math.max(0, Math.min(scroll, max()));
+	}
+
+	/** Where a row is drawn now. */
+	int y(int row) {
+		return top + row * rowHeight - (int) Math.round(scroll);
+	}
+
+	/** Whether a row is wholly inside the list (its widgets show, its text is drawn). */
+	boolean shown(int row) {
+		int y = y(row);
+		return y >= top && y + rowHeight - 4 <= bottom;
+	}
+
+	/** A widget of a row, placed at the row's y. */
+	<T extends AbstractWidget> T add(int row, T widget) {
+		widgets.add(widget);
+		rowOf.add(row);
+		place(widget, row);
+		return widget;
+	}
+
+	/** Moves the widgets to where their rows are now (after a scroll). */
+	void place() {
+		for (int i = 0; i < widgets.size(); i++) {
+			place(widgets.get(i), rowOf.get(i));
+		}
+	}
+
+	private void place(AbstractWidget widget, int row) {
+		widget.setY(y(row));
+		dev.orbit.settings.ui.Widgets.setVisible(widget, shown(row));
+	}
+
+	/** The furthest the list scrolls: in whole rows, so the top row is never cut off (and hidden) at the end. */
+	double max() {
+		int over = count * rowHeight - (bottom - top);
+		return over <= 0 ? 0 : (double) ((over + rowHeight - 1) / rowHeight) * rowHeight;
+	}
+
+	boolean contains(double x, double y, int left, int right) {
+		return x >= left && x < right && y >= top && y < bottom;
+	}
+
+	/**
+	 * A group's path (BODY > tail > tail_end) cut at the start when it is too wide, so the group's own name always
+	 * shows: "…tail > tail_end".
+	 */
+	static String tail(net.minecraft.client.gui.Font font, String text, int width) {
+		if (font.width(text) <= width) {
+			return text;
+		}
+		int from = 0;
+		while (from < text.length() - 1 && font.width("…" + text.substring(from)) > width) {
+			from++;
+		}
+		return "…" + text.substring(from);
+	}
+
+	/** A thin scrollbar at {@code x} when the rows do not all fit. */
+	void drawBar(OrbitGraphics graphics, int x) {
+		int height = bottom - top;
+		int content = count * rowHeight;
+		if (content <= height) {
+			return;
+		}
+		graphics.fill(x, top, x + 2, bottom, Theme.PANEL_2);
+		int thumb = Math.max(16, height * height / content);
+		int thumbY = top + (int) ((height - thumb) * Math.min(1, scroll / max()));
+		graphics.fill(x, thumbY, x + 2, thumbY + thumb, Theme.BORDER_LIGHT);
+	}
+}

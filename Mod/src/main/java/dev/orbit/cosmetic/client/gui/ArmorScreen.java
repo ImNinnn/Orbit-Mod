@@ -48,7 +48,9 @@ public final class ArmorScreen extends OrbitScreen {
 
 	private final LocalCosmetic cosmetic;
 	private final MotionPreview preview;
-	private int page;
+	/** The list scrolls when there are more rows than fit. */
+	private final ScrollRows rows = new ScrollRows(ROW_HEIGHT);
+	private final dev.orbit.settings.ui.SmoothScroll smooth = smoothScroll(() -> rows.scroll, v -> rows.scroll = v, rows::place);
 
 	public ArmorScreen(Screen parent, LocalCosmetic cosmetic) {
 		super(Component.translatable("orbit_cosmetic.armor.title", cosmetic.displayName()), parent);
@@ -107,16 +109,12 @@ public final class ArmorScreen extends OrbitScreen {
 	}
 
 	private int rowWidth() {
-		return Math.min(420, width - 10 - MotionPreview.widthFor(width) - 8 - 10);
+		return Math.min(560, width - 10 - MotionPreview.widthFor(width) - 8 - 16);
 	}
 
 	private int left() {
 		int free = width - 10 - MotionPreview.widthFor(width) - 8 - 10;
 		return 10 + MotionPreview.widthFor(width) + 8 + Math.max(0, (free - rowWidth()) / 2);
-	}
-
-	private int rowsPerPage() {
-		return Math.max(1, (height - TOP - 40) / ROW_HEIGHT);
 	}
 
 	@Override
@@ -164,23 +162,18 @@ public final class ArmorScreen extends OrbitScreen {
 		preview.setEquipment(testOutfit());
 
 		List<ArmorPart> parts = cosmetic.armorParts();
-		int perPage = rowsPerPage();
-		int pages = Math.max(1, (parts.size() + perPage - 1) / perPage);
-		page = Math.min(page, pages - 1);
-		for (int row = 0; row < perPage; row++) {
-			int index = page * perPage + row;
-			if (index >= parts.size()) {
-				break;
-			}
-			ArmorPart part = parts.get(index);
-			int y = TOP + row * ROW_HEIGHT;
-			addRenderableWidget(FlatCycle.of(left + rowWidth - 304, y, 76, 20, Component.empty(), List.of(ArmorSlot.values()), part.slot(),
+		rows.start(TOP, height - 36, parts.size());
+		for (int row = 0; row < parts.size(); row++) {
+			ArmorPart part = parts.get(row);
+			int r = row;
+			int y = rows.y(row);
+			addRenderableWidget(rows.add(r, FlatCycle.of(left + rowWidth - 304, y, 76, 20, Component.empty(), List.of(ArmorSlot.values()), part.slot(),
 				slot -> Component.translatable("orbit_cosmetic.armor.slot." + slot.id()), slot -> Component.translatable("orbit_cosmetic.armor.slot.tooltip"),
-				slot -> OrbitClient.get().library().setArmor(cosmetic, part.bone(), slot, current(part.bone()).hideVanilla())));
-			addRenderableWidget(FlatCycle.onOff(left + rowWidth - 224, y, 110, 20, Component.translatable("orbit_cosmetic.armor.hide"), part.hideVanilla(),
-				Component.translatable("orbit_cosmetic.armor.hide.tooltip"), v -> OrbitClient.get().library().setArmor(cosmetic, part.bone(), current(part.bone()).slot(), v)));
+				slot -> OrbitClient.get().library().setArmor(cosmetic, part.bone(), slot, current(part.bone()).hideVanilla()))));
+			addRenderableWidget(rows.add(r, FlatCycle.onOff(left + rowWidth - 224, y, 110, 20, Component.translatable("orbit_cosmetic.armor.hide"), part.hideVanilla(),
+				Component.translatable("orbit_cosmetic.armor.hide.tooltip"), v -> OrbitClient.get().library().setArmor(cosmetic, part.bone(), current(part.bone()).slot(), v))));
 			// The same slot and choice on another group.
-			FlatButton copy = addRenderableWidget(new FlatButton(left + rowWidth - 110, y, 46, 20, Component.translatable("orbit_cosmetic.copy"), null, FlatButton.Style.SECONDARY,
+			FlatButton copy = addRenderableWidget(rows.add(r, new FlatButton(left + rowWidth - 110, y, 46, 20, Component.translatable("orbit_cosmetic.copy"), null, FlatButton.Style.SECONDARY,
 				b -> Compat.setScreen(new PartTreeScreen(this, cosmetic.model(), other -> slotOf(other) != null, other -> {
 					ArmorPart now = current(part.bone());
 					boolean copied = now != null && other != part.bone() && (slotOf(other) != null || cosmetic.armorParts().size() < ArmorPart.MAX_PER_COSMETIC);
@@ -189,25 +182,15 @@ public final class ArmorScreen extends OrbitScreen {
 					}
 					CopyTo.report(copied, cosmetic.model(), other);
 					Compat.setScreen(this);
-				}))));
+				})))));
 			copy.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.copy_to.armor")));
-			addRenderableWidget(new FlatButton(left + rowWidth - 60, y, 60, 20, Component.translatable("orbit_cosmetic.physics.remove"), null, FlatButton.Style.SECONDARY, b -> {
+			addRenderableWidget(rows.add(r, new FlatButton(left + rowWidth - 60, y, 60, 20, Component.translatable("orbit_cosmetic.physics.remove"), null, FlatButton.Style.SECONDARY, b -> {
 				OrbitClient.get().library().setArmor(cosmetic, part.bone(), null, false);
 				rebuildWidgets();
-			}));
+			})));
 		}
 
 		int footerY = height - 28;
-		if (pages > 1) {
-			addRenderableWidget(new FlatButton(left, footerY, 20, 20, Component.literal("<"), null, FlatButton.Style.SECONDARY, b -> {
-				page = Math.max(0, page - 1);
-				rebuildWidgets();
-			})).active = page > 0;
-			addRenderableWidget(new FlatButton(left + 24, footerY, 20, 20, Component.literal(">"), null, FlatButton.Style.SECONDARY, b -> {
-				page = Math.min(pages - 1, page + 1);
-				rebuildWidgets();
-			})).active = page < pages - 1;
-		}
 		FlatButton add = addRenderableWidget(new FlatButton(width / 2 - 154, footerY, 150, 20, Component.translatable("orbit_cosmetic.armor.add"), "plus", FlatButton.Style.PRIMARY, b ->
 			Compat.setScreen(new PartTreeScreen(this, cosmetic.model(), bone -> slotOf(bone) != null, bone -> {
 				OrbitClient.get().library().setArmor(cosmetic, bone, guessSlot(cosmetic.model().bones().get(bone).name()), false);
@@ -258,6 +241,15 @@ public final class ArmorScreen extends OrbitScreen {
 	}
 
 	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (rows.contains(mouseX, mouseY, left(), left() + rowWidth() + 8)) {
+			smooth.by(-scrollY * ROW_HEIGHT, rows.max());
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	}
+
+	@Override
 	public boolean mouseClicked(OrbitClick event, boolean doubleClick) {
 		return super.mouseClicked(event, doubleClick) || preview.mouseClicked(event.x(), event.y());
 	}
@@ -292,14 +284,11 @@ public final class ArmorScreen extends OrbitScreen {
 			}
 			return;
 		}
-		int perPage = rowsPerPage();
-		for (int row = 0; row < perPage; row++) {
-			int index = page * perPage + row;
-			if (index >= parts.size()) {
-				break;
+		for (int row = 0; row < parts.size(); row++) {
+			if (rows.shown(row)) {
+				graphics.text(font, ScrollRows.tail(font, PartTreeScreen.path(cosmetic.model(), parts.get(row).bone()), rowWidth - 310), left, rows.y(row) + 6, Theme.TEXT);
 			}
-			int y = TOP + row * ROW_HEIGHT;
-			graphics.text(font, Theme.clip(font, Component.literal(PartTreeScreen.path(cosmetic.model(), parts.get(index).bone())), rowWidth - 310), left, y + 6, Theme.TEXT);
 		}
+		rows.drawBar(graphics, left + rowWidth + 4);
 	}
 }

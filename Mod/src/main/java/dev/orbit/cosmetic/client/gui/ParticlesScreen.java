@@ -31,7 +31,9 @@ public final class ParticlesScreen extends OrbitScreen {
 	private final ParticleTarget target;
 	private final @Nullable LocalCosmetic cosmetic;
 	private final EmoteLibrary.@Nullable LocalEmote emote;
-	private int page;
+	/** The list scrolls when there are more rows than fit. */
+	private final ScrollRows rows = new ScrollRows(ROW_HEIGHT);
+	private final dev.orbit.settings.ui.SmoothScroll smooth = smoothScroll(() -> rows.scroll, v -> rows.scroll = v, rows::place);
 
 	/** @param cosmetic for a cosmetic: shows its settings tabs; @param emote for an emote: shows its mode */
 	ParticlesScreen(Screen parent, ParticleTarget target, @Nullable LocalCosmetic cosmetic, EmoteLibrary.@Nullable LocalEmote emote) {
@@ -55,8 +57,8 @@ public final class ParticlesScreen extends OrbitScreen {
 		return (cosmetic != null ? SettingsTabs.HEIGHT : 0) + 46;
 	}
 
-	private int rowsPerPage() {
-		return Math.max(1, (height - top() - 54) / ROW_HEIGHT);
+	private int rowWidth() {
+		return Math.min(560, width - 24);
 	}
 
 	@Override
@@ -65,40 +67,25 @@ public final class ParticlesScreen extends OrbitScreen {
 			SettingsTabs.buttons(width, 2, parent, cosmetic).forEach(this::addRenderableWidget);
 		}
 		List<ParticleSettings> particles = target.particles();
-		int perPage = rowsPerPage();
-		int pages = Math.max(1, (particles.size() + perPage - 1) / perPage);
-		page = Math.min(page, pages - 1);
-		int rowWidth = Math.min(420, width - 20);
+		rows.start(top(), height - 50, particles.size());
+		int rowWidth = rowWidth();
 		int left = (width - rowWidth) / 2;
-		for (int row = 0; row < perPage; row++) {
-			int index = page * perPage + row;
-			if (index >= particles.size()) {
-				break;
-			}
-			ParticleSettings settings = particles.get(index);
-			int y = top() + row * ROW_HEIGHT;
-			FlatButton toggle = addRenderableWidget(FlatCycle.onOff(left + rowWidth - 238, y, 104, 20, Component.translatable("orbit_cosmetic.particles.enabled"),
-				settings.enabled(), Component.translatable("orbit_cosmetic.particles.enabled.tooltip"), value -> target.set(currentOf(settings.bone()).withEnabled(value))));
+		for (int row = 0; row < particles.size(); row++) {
+			ParticleSettings settings = particles.get(row);
+			int r = row;
+			int y = rows.y(row);
+			FlatButton toggle = addRenderableWidget(rows.add(r, FlatCycle.onOff(left + rowWidth - 238, y, 104, 20, Component.translatable("orbit_cosmetic.particles.enabled"),
+				settings.enabled(), Component.translatable("orbit_cosmetic.particles.enabled.tooltip"), value -> target.set(currentOf(settings.bone()).withEnabled(value)))));
 			toggle.active = target.editable() && settings.texture() >= 0;
-			addRenderableWidget(new FlatButton(left + rowWidth - 130, y, 60, 20, Component.translatable("orbit_cosmetic.physics.edit"), null, FlatButton.Style.SECONDARY,
-				b -> Compat.setScreen(new ParticleEditScreen(this, target, settings.bone())))).active = target.editable();
-			addRenderableWidget(new FlatButton(left + rowWidth - 66, y, 66, 20, Component.translatable("orbit_cosmetic.physics.remove"), null, FlatButton.Style.SECONDARY, b -> {
+			addRenderableWidget(rows.add(r, new FlatButton(left + rowWidth - 130, y, 60, 20, Component.translatable("orbit_cosmetic.physics.edit"), null, FlatButton.Style.SECONDARY,
+				b -> Compat.setScreen(new ParticleEditScreen(this, target, settings.bone()))))).active = target.editable();
+			addRenderableWidget(rows.add(r, new FlatButton(left + rowWidth - 66, y, 66, 20, Component.translatable("orbit_cosmetic.physics.remove"), null, FlatButton.Style.SECONDARY, b -> {
 				target.remove(settings.bone());
 				rebuildWidgets();
-			})).active = target.editable();
+			}))).active = target.editable();
 		}
 
 		int footerY = height - 28;
-		if (pages > 1) {
-			addRenderableWidget(new FlatButton(left, footerY, 20, 20, Component.literal("<"), null, FlatButton.Style.SECONDARY, b -> {
-				page = Math.max(0, page - 1);
-				rebuildWidgets();
-			})).active = page > 0;
-			addRenderableWidget(new FlatButton(left + 24, footerY, 20, 20, Component.literal(">"), null, FlatButton.Style.SECONDARY, b -> {
-				page = Math.min(pages - 1, page + 1);
-				rebuildWidgets();
-			})).active = page < pages - 1;
-		}
 		// Add emitter... (any group), then the emote's mode, then Done.
 		int buttons = emote != null ? 4 : 2;
 		int buttonWidth = 120;
@@ -141,13 +128,23 @@ public final class ParticlesScreen extends OrbitScreen {
 	}
 
 	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		int left = (width - rowWidth()) / 2;
+		if (rows.contains(mouseX, mouseY, left, left + rowWidth() + 8)) {
+			smooth.by(-scrollY * ROW_HEIGHT, rows.max());
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	}
+
+	@Override
 	protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		drawWidgets(graphics, mouseX, mouseY, partialTick);
 		int titleY = (cosmetic != null ? SettingsTabs.HEIGHT : 0) + 8;
 		graphics.centeredText(font, title, width / 2, titleY, Theme.TEXT);
 		graphics.centeredText(font, Component.translatable("orbit_cosmetic.particles.subtitle", ParticleSettings.MAX_PER_PLAYER).withStyle(ChatFormatting.GRAY), width / 2, titleY + 14, Theme.TEXT);
 		List<ParticleSettings> particles = target.particles();
-		int rowWidth = Math.min(420, width - 20);
+		int rowWidth = rowWidth();
 		int left = (width - rowWidth) / 2;
 		if (particles.isEmpty()) {
 			int y = height / 2 - 20;
@@ -157,17 +154,16 @@ public final class ParticlesScreen extends OrbitScreen {
 			}
 			return;
 		}
-		int perPage = rowsPerPage();
-		for (int row = 0; row < perPage; row++) {
-			int index = page * perPage + row;
-			if (index >= particles.size()) {
-				break;
+		for (int row = 0; row < particles.size(); row++) {
+			if (!rows.shown(row)) {
+				continue;
 			}
-			ParticleSettings settings = particles.get(index);
-			int y = top() + row * ROW_HEIGHT;
-			graphics.text(font, Component.literal(target.model().bones().get(settings.bone()).name()), left, y + 1, Theme.TEXT);
-			graphics.text(font, Component.literal(textureName(target, settings.texture())).withStyle(ChatFormatting.GRAY), left, y + 11, Theme.TEXT);
+			ParticleSettings settings = particles.get(row);
+			int y = rows.y(row);
+			graphics.text(font, ScrollRows.tail(font, target.model().bones().get(settings.bone()).name(), rowWidth - 242), left, y + 1, Theme.TEXT);
+			graphics.text(font, Theme.clip(font, Component.literal(textureName(target, settings.texture())).withStyle(ChatFormatting.GRAY), rowWidth - 242), left, y + 11, Theme.TEXT);
 		}
+		rows.drawBar(graphics, left + rowWidth + 4);
 		if (!target.editable()) {
 			graphics.centeredText(font, Component.translatable("orbit_cosmetic.particles.featured").withStyle(ChatFormatting.GRAY), width / 2, height - 44, Theme.TEXT);
 		}

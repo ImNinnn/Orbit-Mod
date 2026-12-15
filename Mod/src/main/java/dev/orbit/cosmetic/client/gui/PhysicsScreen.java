@@ -33,7 +33,9 @@ public final class PhysicsScreen extends OrbitScreen {
 
 	private final LocalCosmetic cosmetic;
 	private final MotionPreview preview;
-	private int page;
+	/** The list scrolls when there are more rows than fit. */
+	private final ScrollRows rows = new ScrollRows(ROW_HEIGHT);
+	private final dev.orbit.settings.ui.SmoothScroll smooth = smoothScroll(() -> rows.scroll, v -> rows.scroll = v, rows::place);
 
 	public PhysicsScreen(Screen parent, LocalCosmetic cosmetic) {
 		super(Component.translatable("orbit_cosmetic.physics.title", cosmetic.displayName()), parent);
@@ -44,16 +46,12 @@ public final class PhysicsScreen extends OrbitScreen {
 	// Layout: the player on the left, the parts on the right.
 
 	private int rowWidth() {
-		return Math.min(420, width - 10 - MotionPreview.widthFor(width) - 8 - 10);
+		return Math.min(560, width - 10 - MotionPreview.widthFor(width) - 8 - 16);
 	}
 
 	private int left() {
 		int free = width - 10 - MotionPreview.widthFor(width) - 8 - 10;
 		return 10 + MotionPreview.widthFor(width) + 8 + Math.max(0, (free - rowWidth()) / 2);
-	}
-
-	private int rowsPerPage() {
-		return Math.max(1, (height - TOP - 40) / ROW_HEIGHT);
 	}
 
 	private List<PhysicsLink> links() {
@@ -65,40 +63,34 @@ public final class PhysicsScreen extends OrbitScreen {
 		SettingsTabs.buttons(width, 1, parent, cosmetic).forEach(this::addRenderableWidget);
 		preview.layout(10, SettingsTabs.HEIGHT + 4, MotionPreview.widthFor(width), height - 34 - SettingsTabs.HEIGHT - 4).forEach(this::addRenderableWidget);
 		List<PhysicsLink> links = links();
-		int perPage = rowsPerPage();
-		int pages = Math.max(1, (links.size() + perPage - 1) / perPage);
-		page = Math.min(page, pages - 1);
+		rows.start(TOP, height - 36, links.size());
 		int rowWidth = rowWidth();
 		int left = left();
-		for (int row = 0; row < perPage; row++) {
-			int index = page * perPage + row;
-			if (index >= links.size()) {
-				break;
-			}
-			int bone = links.get(index).bone();
-			int y = TOP + row * ROW_HEIGHT;
-			addRenderableWidget(new FlatButton(left + rowWidth - 124, y, 60, 20, Component.translatable("orbit_cosmetic.physics.edit"), null, FlatButton.Style.SECONDARY, b -> Compat.setScreen(new PhysicsPartScreen(this, cosmetic, bone))));
-			addRenderableWidget(new FlatButton(left + rowWidth - 60, y, 60, 20, Component.translatable("orbit_cosmetic.physics.remove"), null, FlatButton.Style.SECONDARY, b -> {
+		for (int row = 0; row < links.size(); row++) {
+			int bone = links.get(row).bone();
+			int y = rows.y(row);
+			addRenderableWidget(rows.add(row, new FlatButton(left + rowWidth - 124, y, 60, 20, Component.translatable("orbit_cosmetic.physics.edit"), null, FlatButton.Style.SECONDARY,
+				b -> Compat.setScreen(new PhysicsPartScreen(this, cosmetic, bone)))));
+			addRenderableWidget(rows.add(row, new FlatButton(left + rowWidth - 60, y, 60, 20, Component.translatable("orbit_cosmetic.physics.remove"), null, FlatButton.Style.SECONDARY, b -> {
 				OrbitClient.get().library().removePhysics(cosmetic, bone);
 				rebuildWidgets();
-			}));
+			})));
 		}
 
 		int footerY = height - 28;
-		if (pages > 1) {
-			addRenderableWidget(new FlatButton(left, footerY, 20, 20, Component.literal("<"), null, FlatButton.Style.SECONDARY, b -> {
-				page = Math.max(0, page - 1);
-				rebuildWidgets();
-			})).active = page > 0;
-			addRenderableWidget(new FlatButton(left + 24, footerY, 20, 20, Component.literal(">"), null, FlatButton.Style.SECONDARY, b -> {
-				page = Math.min(pages - 1, page + 1);
-				rebuildWidgets();
-			})).active = page < pages - 1;
-		}
 		FlatButton add = addRenderableWidget(new FlatButton(width / 2 - 154, footerY, 150, 20, Component.translatable("orbit_cosmetic.physics.add"), "plus", FlatButton.Style.PRIMARY, b ->
 			Compat.setScreen(new PartTreeScreen(this, cosmetic.model(), bone -> cosmetic.physicsFor(bone) != null, bone -> Compat.setScreen(new PhysicsPartScreen(this, cosmetic, bone))))));
 		add.active = links.size() < EquipCodec.MAX_PHYSICS_LINKS;
 		addRenderableWidget(new FlatButton(width / 2 + 4, footerY, 150, 20, CommonComponents.GUI_DONE, null, FlatButton.Style.SECONDARY, b -> onClose()));
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (rows.contains(mouseX, mouseY, left(), left() + rowWidth() + 8)) {
+			smooth.by(-scrollY * ROW_HEIGHT, rows.max());
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
 	}
 
 	@Override
@@ -136,17 +128,16 @@ public final class PhysicsScreen extends OrbitScreen {
 			}
 			return;
 		}
-		int perPage = rowsPerPage();
-		for (int row = 0; row < perPage; row++) {
-			int index = page * perPage + row;
-			if (index >= links.size()) {
-				break;
+		for (int row = 0; row < links.size(); row++) {
+			if (!rows.shown(row)) {
+				continue;
 			}
-			PhysicsLink link = links.get(index);
-			int y = TOP + row * ROW_HEIGHT;
-			graphics.text(font, Theme.clip(font, Component.literal(PartTreeScreen.path(cosmetic.model(), link.bone())), rowWidth - 128), left, y + 1, Theme.TEXT);
+			PhysicsLink link = links.get(row);
+			int y = rows.y(row);
+			graphics.text(font, ScrollRows.tail(font, PartTreeScreen.path(cosmetic.model(), link.bone()), rowWidth - 128), left, y + 1, Theme.TEXT);
 			graphics.text(font, Theme.clip(font, summary(link).withStyle(ChatFormatting.GRAY), rowWidth - 128), left, y + 11, Theme.TEXT);
 		}
+		rows.drawBar(graphics, left + rowWidth + 4);
 	}
 
 	/** "Rotation X: Forward, Position Y: Vertical" or "No axes set". */
