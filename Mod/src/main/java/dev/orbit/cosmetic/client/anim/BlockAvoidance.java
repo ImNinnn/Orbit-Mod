@@ -20,8 +20,9 @@ import java.util.List;
  * lifts off the floor, a cape slides along a wall. Where each part is drawn, points along it and the groups inside it
  * are checked against the blocks' collision shapes; while any is inside, the part bends a step
  * further around its pivot, about X or Z, whichever way frees a point at the smallest angle, up to its limit; once
- * clear it eases back while that stays clear. The bend is added to the part's pose for the next frame ({@link #apply}). Parents come before
- * their groups, so a chain of parts curls along what it touches.
+ * clear it eases back while that stays clear. The bend is added to the part's pose for the next frame ({@link #apply}). The
+ * deepest parts are checked first, and a part waits while a part inside it is still bending away: in a chain the tip
+ * bends first, and only once it is as far as it goes does the group before it bend, back to the first.
  */
 public final class BlockAvoidance {
 	/** The steps in which each way is tried before bending that way. */
@@ -115,7 +116,9 @@ public final class BlockAvoidance {
 		if (seconds <= 0) {
 			return;
 		}
-		for (int i = 0; i < bones.length; i++) {
+		// Whether each part bent away from a block this frame (its parent waits for it).
+		boolean[] bending = new boolean[bones.length];
+		for (int i = bones.length - 1; i >= 0; i--) {
 			Bone bone = allBones.get(bones[i]);
 			Matrix4f parent = placement.parent(bones[i]);
 			List<Vector3f> reach = placement.points(bones[i]);
@@ -125,6 +128,9 @@ public final class BlockAvoidance {
 			float step = speeds[i] * seconds;
 			Where where = new Where(level, x, y, z);
 			int inside = inside(where, parent, bone, pose, reach, 0, 0);
+			if (inside > 0 && innerBending(allBones, bending, i)) {
+				continue;
+			}
 			if (inside > 0) {
 				// Look further and further each way (up to the limit), and bend toward the way that frees a point soonest.
 				float[][] ways = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -147,6 +153,7 @@ public final class BlockAvoidance {
 				if (best >= 0) {
 					bendX[i] = clamp(bendX[i] + ways[best][0] * step, limits[i]);
 					bendZ[i] = clamp(bendZ[i] + ways[best][1] * step, limits[i]);
+					bending[i] = true;
 				}
 			} else if (bendX[i] != 0 || bendZ[i] != 0) {
 				// Clear: ease back toward the part's own pose while that stays clear.
@@ -158,6 +165,20 @@ public final class BlockAvoidance {
 				}
 			}
 		}
+	}
+
+	/** Whether a part inside part {@code i} (bones are sorted, so it comes later) bent away from a block this frame. */
+	private boolean innerBending(List<Bone> allBones, boolean[] bending, int i) {
+		for (int j = i + 1; j < bones.length; j++) {
+			if (bending[j]) {
+				for (int b = allBones.get(bones[j]).parent(); b >= 0; b = allBones.get(b).parent()) {
+					if (b == bones[i]) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
 	}
 
 	private static float clamp(float value, float limit) {

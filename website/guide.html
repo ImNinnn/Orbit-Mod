@@ -120,7 +120,14 @@
 					</tbody>
 				</table>
 			</div>
-			<p><strong>Avoid blocks</strong>, under the axes, makes the part bend away from blocks it would go into, up to the angle set: a tail lifts off the floor, a cape slides along a wall. The whole part is checked, groups inside it included, so for a chain (a tendril made of segments) setting it on the first group is enough.</p>
+			<p><strong>Avoid blocks</strong>, under the axes, makes the part bend away from blocks it would go into, up to the angle set: a tail lifts off the floor, a cape slides along a wall. The whole part is checked, groups inside it included, so for a stiff chain (a tendril made of segments) setting it on the first group is enough. The deepest parts bend first: in a chain the tip bends, and once it is as far as it goes, the group before it, back to the first.</p>
+			<p><strong>Chain</strong>, under it, gives the part's movement to every group inside it too, so a tail made of segments curls instead of turning in one piece:</p>
+			<ul>
+				<li><strong>Share it out</strong> divides the settings along the chain: with 5 segments each turns a fifth as much, so the tip ends where it would alone, along a curve.</li>
+				<li><strong>Each as much</strong> gives every group the full settings: the chain curls further the more segments it has.</li>
+				<li><strong>Follow delay</strong> (up to half a second) makes each group react that much later than the group it is in, so the movement runs down the chain like a wave: a whipping tail, a rope.</li>
+			</ul>
+			<p>Avoid blocks then applies to each group, up to its angle. A group inside with movement settings of its own keeps them.</p>
 			<p><strong>Copy to...</strong> gives another group the same settings; the particle editor and each armor part have the same button.</p>
 			<p>Up to 32 parts per cosmetic. A good start for a cape: rotation X, <em>Forward</em>, strength 8, minimum 0°, maximum 40°, resistance 0.6.</p>
 			<p>A player on the left wears the cosmetic: set its speed forward, sideways and up under it to see the parts react, while the background moves to show how fast it goes. Drag the player to turn it.</p>

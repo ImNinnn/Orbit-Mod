@@ -38,6 +38,9 @@ public final class PhysicsState {
 	private List<PhysicsLink> links = List.of();
 	private float[] previous = new float[0];
 	private float[] current = new float[0];
+	/** The wearer's movement in the last ticks, the newest at {@code newest}, for parts that lag behind it. */
+	private final Input[] history = new Input[PhysicsLink.MAX_LAG + 1];
+	private int newest;
 
 	public void setLinks(List<PhysicsLink> value) {
 		if (value.equals(links)) {
@@ -54,8 +57,17 @@ public final class PhysicsState {
 
 	public void tick(Input input) {
 		System.arraycopy(current, 0, previous, 0, current.length);
+		newest = (newest + 1) % history.length;
+		history[newest] = input;
 		for (int l = 0; l < links.size(); l++) {
 			List<AxisDrive> axes = links.get(l).axes();
+			int lag = links.get(l).lag();
+			if (lag > 0) {
+				Input then = history[(newest - lag + history.length) % history.length];
+				input = then != null ? then : Input.REST;
+			} else {
+				input = history[newest];
+			}
 			for (int a = 0; a < PhysicsLink.AXES; a++) {
 				AxisDrive drive = axes.get(a);
 				int slot = l * PhysicsLink.AXES + a;

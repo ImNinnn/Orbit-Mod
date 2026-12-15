@@ -111,6 +111,25 @@ public final class PhysicsPartScreen extends OrbitScreen {
 				: Component.translatable("orbit_cosmetic.physics.avoid_blocks.max", Math.round(value)),
 			value -> OrbitClient.get().library().setAvoidBlocks(cosmetic, bone, (int) Math.round(value))));
 		avoid.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.physics.avoid_blocks.tooltip")));
+		// The groups inside: whether they move too (shared out or each as much), and how much later each one follows.
+		int insideY = TOP + (PhysicsLink.AXES + 1) * ROW_HEIGHT;
+		dev.orbit.cosmetic.common.library.CosmeticSettingsFile.InsideSetting inside = cosmetic.insideFor(bone);
+		addRenderableWidget(FlatCycle.of(left() + labelWidth(), insideY, column * 2 + 4, 20, Component.empty(), List.of(PhysicsLink.Inside.values()), inside.mode(),
+			mode -> Component.translatable("orbit_cosmetic.physics.inside." + mode.name().toLowerCase(Locale.ROOT)),
+			mode -> Component.translatable("orbit_cosmetic.physics.inside." + mode.name().toLowerCase(Locale.ROOT) + ".tooltip"),
+			mode -> {
+				OrbitClient.get().library().setInside(cosmetic, bone,
+					new dev.orbit.cosmetic.common.library.CosmeticSettingsFile.InsideSetting(mode, cosmetic.insideFor(bone).delay()));
+				rebuildWidgets();
+			}));
+		ValueSlider delay = addRenderableWidget(new ValueSlider(left() + labelWidth() + (column + 4) * 2, insideY, column * 2 + 4, 0, PhysicsLink.MAX_FOLLOW_DELAY, 1,
+			inside.delay(),
+			value -> value < 0.5 ? Component.translatable("orbit_cosmetic.physics.inside.delay.off")
+				: Component.translatable("orbit_cosmetic.physics.inside.delay", String.format(Locale.ROOT, "%.2f", value / 20)),
+			value -> OrbitClient.get().library().setInside(cosmetic, bone,
+				new dev.orbit.cosmetic.common.library.CosmeticSettingsFile.InsideSetting(cosmetic.insideFor(bone).mode(), (int) Math.round(value)))));
+		delay.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.physics.inside.delay.tooltip")));
+		delay.active = inside.mode() != PhysicsLink.Inside.OFF;
 		int footerY = height - 28;
 		addRenderableWidget(new FlatButton(width / 2 - 154, footerY, 100, 20, Component.translatable("orbit_cosmetic.physics.remove_part"), null, FlatButton.Style.SECONDARY, b -> {
 			OrbitClient.get().library().removePhysics(cosmetic, bone);
@@ -180,7 +199,9 @@ public final class PhysicsPartScreen extends OrbitScreen {
 		}
 		graphics.text(font, Theme.clip(font, Component.translatable("orbit_cosmetic.physics.avoid_blocks"), labelWidth() - 3),
 			left, TOP + PhysicsLink.AXES * ROW_HEIGHT + 6, Theme.TEXT);
-		int y = TOP + (PhysicsLink.AXES + 1) * ROW_HEIGHT + 6;
+		graphics.text(font, Theme.clip(font, Component.translatable("orbit_cosmetic.physics.inside"), labelWidth() - 3),
+			left, TOP + (PhysicsLink.AXES + 1) * ROW_HEIGHT + 6, Theme.TEXT);
+		int y = TOP + (PhysicsLink.AXES + 2) * ROW_HEIGHT + 6;
 		// Only as many help lines as fit above the footer buttons.
 		for (FormattedCharSequence line : font.split(Component.translatable("orbit_cosmetic.physics.help").withStyle(ChatFormatting.GRAY), rowWidth)) {
 			if (y + 9 > height - 32) {

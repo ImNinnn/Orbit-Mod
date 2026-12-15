@@ -676,13 +676,15 @@ public final class CosmeticLibrary {
 		entry.savedPhysics = updated;
 		if (entry.model != null) {
 			entry.settingsRoot = CosmeticSettingsFile.withAvoidBlocks(entry.settingsRoot, entry.model, bone, 0);
+			entry.settingsRoot = CosmeticSettingsFile.withInside(entry.settingsRoot, entry.model, bone, CosmeticSettingsFile.InsideSetting.OFF);
 		}
 		writeSettings(entry);
 		changed();
 	}
 
 	/**
-	 * Gives another group the same movement settings as {@code from} (its axes and how far it avoids blocks).
+	 * Gives another group the same movement settings as {@code from} (its axes, how far it avoids blocks and whether
+	 * the groups inside it move too).
 	 *
 	 * @return false when {@code to} cannot have them (the cosmetic already has the most movement parts)
 	 */
@@ -697,6 +699,7 @@ public final class CosmeticLibrary {
 			return false;
 		}
 		setAvoidBlocks(entry, to, entry.avoidBlocksFor(from));
+		setInside(entry, to, entry.insideFor(from));
 		return true;
 	}
 
@@ -706,6 +709,16 @@ public final class CosmeticLibrary {
 			return;
 		}
 		entry.settingsRoot = CosmeticSettingsFile.withAvoidBlocks(entry.settingsRoot, entry.model, bone, degrees);
+		writeSettings(entry);
+		changed();
+	}
+
+	/** Whether a movement part's movement goes to the groups inside it, and how. */
+	public void setInside(LocalCosmetic entry, int bone, CosmeticSettingsFile.InsideSetting setting) {
+		if (entry.model == null || bone < 0 || bone >= entry.model.bones().size()) {
+			return;
+		}
+		entry.settingsRoot = CosmeticSettingsFile.withInside(entry.settingsRoot, entry.model, bone, setting);
 		writeSettings(entry);
 		changed();
 	}

@@ -135,6 +135,21 @@ public final class Wearer {
 		public PhysicsState physics() {
 			return physics;
 		}
+
+		/** The parts that move, with the groups inside parts that pass their movement on (PhysicsLink#expand); kept until the settings or the model change. */
+		private List<PhysicsLink> movingFrom;
+		private BakedCosmetic movingFor;
+		private List<PhysicsLink> moving = List.of();
+
+		List<PhysicsLink> moving(BakedCosmetic baked) {
+			if (movingFor != baked || !physicsLinks.equals(movingFrom)) {
+				movingFrom = physicsLinks;
+				movingFor = baked;
+				int bones = baked.model().bones().size();
+				moving = PhysicsLink.expand(physicsLinks.stream().filter(link -> link.bone() < bones).toList(), baked.model().bones());
+			}
+			return moving;
+		}
 	}
 
 	public final UUID id;
@@ -262,9 +277,9 @@ public final class Wearer {
 				w.pose = new PoseBuffer(baked.model().bones().size());
 				w.boundTo = baked;
 			}
-			int bones = baked.model().bones().size();
-			w.physics.setLinks(w.physicsLinks.stream().filter(link -> link.bone() < bones).toList());
-			w.avoid.setLinks(w.physicsLinks.stream().filter(link -> link.bone() < bones).toList());
+			List<PhysicsLink> parts = w.moving(baked);
+			w.physics.setLinks(parts);
+			w.avoid.setLinks(parts);
 			if (w.player != null) {
 				if (newTimeline) {
 					w.player.restart();
@@ -400,9 +415,9 @@ public final class Wearer {
 				w.pose = new PoseBuffer(baked.model().bones().size());
 				w.boundTo = baked;
 			}
-			int bones = baked.model().bones().size();
-			w.physics.setLinks(w.physicsLinks.stream().filter(link -> link.bone() < bones).toList());
-			w.avoid.setLinks(w.physicsLinks.stream().filter(link -> link.bone() < bones).toList());
+			List<PhysicsLink> parts = w.moving(baked);
+			w.physics.setLinks(parts);
+			w.avoid.setLinks(parts);
 			if (w.player != null) {
 				w.player.tick(time, motion);
 			}

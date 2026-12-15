@@ -766,9 +766,18 @@ it live: set its speed forward, sideways and up under it, and the background mov
 editor and each armor part have the same button.
 
 **Avoid blocks**, under the axes, makes a part bend away from blocks it would go into, up to the angle set: a tail
-lifts off the floor, a cape slides along a wall. The whole part is checked, groups inside it included, so for a chain
-(a tendril made of segments) setting it on the first group is enough; groups inside can avoid blocks too, to curl
-along what they touch. Its resistance slows the bend. Only players within 32 blocks are checked.
+lifts off the floor, a cape slides along a wall. The whole part is checked, groups inside it included, so for a stiff
+chain (a tendril made of segments) setting it on the first group is enough; groups inside can avoid blocks too, to
+curl along what they touch. The deepest parts bend first: in a chain the tip bends, and once it is as far as it goes
+the group before it, back to the first. Its resistance slows the bend. Only players within 32 blocks are checked.
+
+**Chain**, under it, gives the part's movement to every group inside it too, so a tail made of segments curls
+instead of turning in one piece: **Share it out** divides the settings along the chain (with 5 segments each turns a
+fifth as much, so the tip ends where it would alone, along a curve), **Each as much** gives every group the full
+settings (a chain curls further the more segments it has). Avoid blocks then applies to each group, up to its angle.
+**Follow delay** (up to half a second) makes each group react that much later than the group it is in, so the
+movement runs down the chain like a wave. A group inside with movement settings of its own keeps them. Saved as
+`"inside": {"<group key>": {"part", "mode": "split" or "each", "delay": ticks}}`.
 
 ### Particles
 

@@ -211,11 +211,13 @@ public final class LocalCosmetic {
 		}
 		List<PhysicsLink> links = new ArrayList<>();
 		Map<Integer, Integer> avoid = CosmeticSettingsFile.avoidBlocks(model, settingsRoot);
+		Map<Integer, CosmeticSettingsFile.InsideSetting> inside = CosmeticSettingsFile.inside(model, settingsRoot);
 		for (Map.Entry<String, List<AxisDrive>> entry : savedPhysics.entrySet()) {
 			for (Bone bone : model.bones()) {
 				String key = bone.uuid() != null ? bone.uuid() : "name:" + bone.name();
 				if (key.equals(entry.getKey())) {
-					links.add(new PhysicsLink(bone.index(), entry.getValue(), avoid.getOrDefault(bone.index(), 0)));
+					CosmeticSettingsFile.InsideSetting setting = inside.getOrDefault(bone.index(), CosmeticSettingsFile.InsideSetting.OFF);
+					links.add(new PhysicsLink(bone.index(), entry.getValue(), avoid.getOrDefault(bone.index(), 0), setting.mode(), setting.delay(), 0));
 					break;
 				}
 			}
@@ -226,6 +228,12 @@ public final class LocalCosmetic {
 	/** How far a part bends away from blocks, in degrees (0: it goes through them). */
 	public int avoidBlocksFor(int bone) {
 		return model == null ? 0 : CosmeticSettingsFile.avoidBlocks(model, settingsRoot).getOrDefault(bone, 0);
+	}
+
+	/** How a part's movement goes to the groups inside it. */
+	public CosmeticSettingsFile.InsideSetting insideFor(int bone) {
+		return model == null ? CosmeticSettingsFile.InsideSetting.OFF
+			: CosmeticSettingsFile.inside(model, settingsRoot).getOrDefault(bone, CosmeticSettingsFile.InsideSetting.OFF);
 	}
 
 	/** The axes configured for a part, or null if it has no physics. */

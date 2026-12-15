@@ -47,6 +47,8 @@ import java.util.Map;
  *   "name": "Top hat", "author": "...", "description": "...",
  *   "animations": { "idle": { "trigger": "idle", "loop": "LOOP", "speed": 1.0, "priority": 10, "interrupt": false } },
  *   "physics": { "<group uuid>": { "part": "brim", "rotation_x": { "source": "FORWARD", "strength": 8, "min": 0, "max": 40, "resistance": 0.6 } } },
+ *   "avoid_blocks": { "<group uuid>": { "part": "tail", "max": 45 } },
+ *   "inside": { "<group uuid>": { "part": "tail", "mode": "split", "delay": 2 } },
  *   "particles": { "<group uuid>": { "part": "particle1", "enabled": true, "texture": "particle", "glow": false, "speedY": 0.5, ... } },
  *   "armor": { "<group uuid>": { "part": "chestplate", "slot": "chest", "hide": false } },
  *   "gradient": ["#3B82F6"]
@@ -379,6 +381,64 @@ public final class CosmeticSettingsFile {
 			json.addProperty("part", b.name());
 			json.addProperty("max", Math.min(PhysicsLink.MAX_AVOID_BLOCKS, degrees));
 			avoid.add(boneKey(b), json);
+		}
+		return out;
+	}
+
+	/** How a movement part's movement goes to the groups inside it: see {@link PhysicsLink#inside} and {@link PhysicsLink#followDelay}. */
+	public record InsideSetting(PhysicsLink.Inside mode, int delay) {
+		public static final InsideSetting OFF = new InsideSetting(PhysicsLink.Inside.OFF, 0);
+	}
+
+	/**
+	 * Which movement parts move the groups inside them too
+	 * ({@code "inside": {"<group key>": {"part", "mode": "split" or "each", "delay": ticks}}}), by group index; parts
+	 * that move alone are left out.
+	 */
+	public static Map<Integer, InsideSetting> inside(CosmeticModel model, JsonObject root) {
+		JsonObject inside = object(root, "inside");
+		Map<Integer, InsideSetting> result = new LinkedHashMap<>();
+		if (inside == null) {
+			return result;
+		}
+		for (Bone bone : model.bones()) {
+			JsonObject json = object(inside, boneKey(bone));
+			if (json == null || !json.has("mode") || !json.get("mode").isJsonPrimitive()) {
+				continue;
+			}
+			PhysicsLink.Inside mode = switch (json.get("mode").getAsString().toLowerCase(java.util.Locale.ROOT)) {
+				case "split" -> PhysicsLink.Inside.SPLIT;
+				case "each" -> PhysicsLink.Inside.EACH;
+				default -> PhysicsLink.Inside.OFF;
+			};
+			if (mode != PhysicsLink.Inside.OFF) {
+				int delay = Math.max(0, Math.min(PhysicsLink.MAX_FOLLOW_DELAY, Math.round(number(json, "delay", 0))));
+				result.put(bone.index(), new InsideSetting(mode, delay));
+			}
+		}
+		return result;
+	}
+
+	/** A copy of a settings file's JSON where a group's movement goes to the groups inside it as {@code setting} says. */
+	public static JsonObject withInside(JsonObject root, CosmeticModel model, int bone, InsideSetting setting) {
+		JsonObject out = root.deepCopy();
+		JsonObject inside = object(out, "inside");
+		if (inside == null) {
+			inside = new JsonObject();
+			out.add("inside", inside);
+		}
+		Bone b = model.bones().get(bone);
+		if (setting.mode() == PhysicsLink.Inside.OFF) {
+			inside.remove(boneKey(b));
+			if (inside.size() == 0) {
+				out.remove("inside");
+			}
+		} else {
+			JsonObject json = new JsonObject();
+			json.addProperty("part", b.name());
+			json.addProperty("mode", setting.mode().name().toLowerCase(java.util.Locale.ROOT));
+			json.addProperty("delay", Math.max(0, Math.min(PhysicsLink.MAX_FOLLOW_DELAY, setting.delay())));
+			inside.add(boneKey(b), json);
 		}
 		return out;
 	}

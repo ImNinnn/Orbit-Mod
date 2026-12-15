@@ -27,7 +27,9 @@ import java.util.List;
  * and flags (u8: 1 hides Minecraft's own piece) for each; see {@link ArmorPart}); 2, the cosmetic's scale of the
  * player's look ({@code [hundredths: u16]}, only when not 1); 3, the movement parts that bend away from blocks
  * ({@code [count: u8]} then group (u16) and the most they bend, in degrees (u8), for each; see
- * {@link PhysicsLink#avoidBlocks}).
+ * {@link PhysicsLink#avoidBlocks}); 4, the movement parts that move the groups inside them too ({@code [count: u8]} then
+ * group (u16), how (u8: 1 shared out, 2 each as much) and the delay down the chain in ticks (u8) for each; see
+ * {@link PhysicsLink#inside}).
  *
  * <p>Orbit Cloud stores it as sent and only reads the asset IDs, so every client decodes and validates what other
  * players publish with {@link #decode}.
@@ -54,6 +56,7 @@ public final class EquipCodec {
 	private static final int ARMOR = 1;
 	private static final int SCALE = 2;
 	private static final int AVOID_BLOCKS = 3;
+	private static final int INSIDE = 4;
 
 	private EquipCodec() {
 	}
@@ -124,6 +127,17 @@ public final class EquipCodec {
 				for (PhysicsLink link : avoiding) {
 					out.writeShort(link.bone());
 					out.writeByte(link.avoidBlocks());
+				}
+			}
+			List<PhysicsLink> inside = cosmetic.physics().subList(0, links).stream().filter(link -> link.inside() != PhysicsLink.Inside.OFF).toList();
+			if (!inside.isEmpty()) {
+				out.writeByte(INSIDE);
+				out.writeShort(1 + inside.size() * 4);
+				out.writeByte(inside.size());
+				for (PhysicsLink link : inside) {
+					out.writeShort(link.bone());
+					out.writeByte(link.inside().ordinal());
+					out.writeByte(link.followDelay());
 				}
 			}
 			int scale = Math.round(cosmetic.scale() * 100);
@@ -235,6 +249,8 @@ public final class EquipCodec {
 					scale = in.readUnsignedShort() / 100F;
 				} else if (tag == AVOID_BLOCKS) {
 					physics = readAvoidBlocks(in, length, physics);
+				} else if (tag == INSIDE) {
+					physics = readInside(in, length, physics);
 				} else {
 					// Skipped, as from a newer version.
 					in.readFixed(length);
@@ -259,6 +275,29 @@ public final class EquipCodec {
 			for (int l = 0; l < result.size(); l++) {
 				if (result.get(l).bone() == bone) {
 					result.set(l, result.get(l).withAvoidBlocks(degrees));
+				}
+			}
+		}
+		return result;
+	}
+
+	/** The movement parts with the ones in an inside block set to move the groups inside them. */
+	private static List<PhysicsLink> readInside(ByteReader in, int length, List<PhysicsLink> physics) throws ProtocolException {
+		int count = in.readUnsignedByte();
+		if (count > MAX_PHYSICS_LINKS || length != 1 + count * 4) {
+			throw new ProtocolException("Bad inside parts");
+		}
+		List<PhysicsLink> result = new ArrayList<>(physics);
+		for (int i = 0; i < count; i++) {
+			int bone = in.readUnsignedShort();
+			int mode = in.readUnsignedByte();
+			int delay = in.readUnsignedByte();
+			if (mode < 1 || mode >= PhysicsLink.Inside.values().length || delay > PhysicsLink.MAX_FOLLOW_DELAY) {
+				throw new ProtocolException("Bad inside part");
+			}
+			for (int l = 0; l < result.size(); l++) {
+				if (result.get(l).bone() == bone) {
+					result.set(l, result.get(l).withInside(PhysicsLink.Inside.values()[mode], delay));
 				}
 			}
 		}
