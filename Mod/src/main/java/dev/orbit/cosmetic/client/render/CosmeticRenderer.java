@@ -5,6 +5,7 @@ import net.minecraft.resources.Identifier;
 import dev.orbit.cosmetic.client.gfx.OrbitCanvas;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.orbit.cosmetic.common.anim.PoseBuffer;
+import dev.orbit.cosmetic.common.armor.ArmorDress;
 import dev.orbit.cosmetic.common.model.Anchor;
 import dev.orbit.cosmetic.common.model.Bone;
 import dev.orbit.cosmetic.common.model.ParticleEmitters;
@@ -57,18 +58,74 @@ public final class CosmeticRenderer {
 		int style = piece.style();
 		int[] bones = baked.bonesByAnchor.get(anchor);
 		Matrix4f[] matrices = boneMatrices(baked.model().bones(), bones, pose);
+		ArmorDress dress = piece.armor();
+		// Armor groups (and hidden ones) are left to drawArmor.
+		int[] plain = dress == null ? bones : java.util.Arrays.stream(bones).filter(dress::plain).toArray();
 		for (int texture = 0; texture < baked.textureCount(); texture++) {
-			if (!usesTexture(baked, bones, texture)) {
+			if (!usesTexture(baked, plain, texture)) {
 				continue;
 			}
 			int t = texture;
-			// A PLAYER/SKIN texture shows the wearer's skin.
+			// A player/skin texture shows the wearer's skin.
 			boolean skin = baked.isSkinSlot(texture) && piece.skin() != null;
 			Identifier image = skin ? piece.skin() : baked.texture(texture, style);
 			OrbitCanvas.Look look = skin ? OrbitCanvas.Look.TRANSLUCENT : baked.look(texture, style);
 			float[] frame = piece.frames() == null || texture >= piece.frames().length ? null : piece.frames()[texture];
-			canvas.draw(poseStack, image, look, (posed, normal, out) -> emit(baked, bones, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), frame));
+			canvas.draw(poseStack, image, look, (posed, normal, out) -> emit(baked, plain, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), frame));
 		}
+		if (dress != null) {
+			drawArmor(baked, piece, dress, bones, matrices, poseStack, canvas, light);
+		}
+	}
+
+	/**
+	 * Draws the armor groups that show (see ArmorDress) as Minecraft draws armor: each face with the worn material's
+	 * texture where the model has one (else its own), tinted for dyed leather, then the leather overlay untinted, then
+	 * the glint.
+	 */
+	private static void drawArmor(BakedCosmetic baked, RenderPiece piece, ArmorDress dress, int[] bones, Matrix4f[] matrices, PoseStack poseStack, OrbitCanvas canvas, int light) {
+		int style = piece.style();
+		for (int bone : bones) {
+			if (!dress.armor[bone]) {
+				continue;
+			}
+			int[] one = {bone};
+			for (int texture = 0; texture < baked.textureCount(); texture++) {
+				if (baked.meshes[bone][texture] == null) {
+					continue;
+				}
+				int t = texture;
+				int shown = dress.texture[bone] >= 0 ? dress.texture[bone] : texture;
+				Identifier image = baked.texture(shown, style);
+				int color = multiply(piece.color(), dress.tint[bone]);
+				boolean glint = dress.glint[bone];
+				if (glint && OrbitCanvas.GLINT_DRAWS_TEXTURE) {
+					canvas.drawGlint(poseStack, image, 0, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), color, null));
+				} else {
+					canvas.draw(poseStack, image, OrbitCanvas.Look.ARMOR, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), color, null));
+				}
+				int overlay = dress.overlay[bone];
+				if (overlay >= 0) {
+					canvas.draw(poseStack, baked.texture(overlay, style), OrbitCanvas.Look.ARMOR, 1,
+						(posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), null));
+				}
+				if (glint && !OrbitCanvas.GLINT_DRAWS_TEXTURE) {
+					canvas.drawGlint(poseStack, image, 2, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), null));
+				}
+			}
+		}
+	}
+
+	/** Two ARGB colours multiplied channel by channel. */
+	private static int multiply(int a, int b) {
+		if (b == 0xFFFFFFFF) {
+			return a;
+		}
+		int result = 0;
+		for (int shift = 0; shift < 32; shift += 8) {
+			result |= ((a >>> shift & 0xFF) * (b >>> shift & 0xFF) / 255) << shift;
+		}
+		return result;
 	}
 
 	private static boolean usesTexture(BakedCosmetic baked, int[] bones, int texture) {
@@ -169,8 +226,12 @@ public final class CosmeticRenderer {
 		return matrices;
 	}
 
-	private static void emit(BakedCosmetic baked, int[] bones, Matrix4f[] matrices, int texture, Matrix4f pose, Matrix3f poseNormal, OrbitCanvas.Vertices out, int light, int overlay, int color,
-		float @org.jspecify.annotations.Nullable [] frame) {
+	/**
+	 * Writes the faces of {@code bones} that use {@code texture}. Their UVs are fractions of the image, so armor
+	 * draws them with another texture as they are.
+	 */
+	private static void emit(BakedCosmetic baked, int[] bones, Matrix4f[] matrices, int texture, Matrix4f pose, Matrix3f poseNormal, OrbitCanvas.Vertices out, int light,
+		int overlay, int color, float @org.jspecify.annotations.Nullable [] frame) {
 		Matrix4f position = new Matrix4f();
 		Matrix3f normal = new Matrix3f();
 		Matrix3f boneNormal = new Matrix3f();

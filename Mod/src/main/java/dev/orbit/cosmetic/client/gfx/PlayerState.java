@@ -55,6 +55,26 @@ public final class PlayerState {
 		((PlayerFrameHolder) state).orbit$setFrame(frame);
 	}
 
+	/**
+	 * Hides Minecraft's own armor pieces (bits of ArmorSlot#bit, see PlayerFrame#hiddenEquipment): the armor
+	 * layer draws what the state holds, so those are emptied. The elytra is left to WingsLayerMixin, as the cape
+	 * also looks at it.
+	 */
+	public void hideArmor(int slots) {
+		if ((slots & dev.orbit.cosmetic.common.armor.ArmorSlot.HEAD.bit()) != 0) {
+			state.headEquipment = net.minecraft.world.item.ItemStack.EMPTY;
+		}
+		if ((slots & dev.orbit.cosmetic.common.armor.ArmorSlot.CHEST.bit()) != 0) {
+			state.chestEquipment = net.minecraft.world.item.ItemStack.EMPTY;
+		}
+		if ((slots & dev.orbit.cosmetic.common.armor.ArmorSlot.LEGS.bit()) != 0) {
+			state.legsEquipment = net.minecraft.world.item.ItemStack.EMPTY;
+		}
+		if ((slots & dev.orbit.cosmetic.common.armor.ArmorSlot.FEET.bit()) != 0) {
+			state.feetEquipment = net.minecraft.world.item.ItemStack.EMPTY;
+		}
+	}
+
 	public @Nullable OrbitSkin skin() {
 		return state.skin == null ? null : OrbitSkin.of(state.skin);
 	}
@@ -208,6 +228,10 @@ public final class PlayerState {
 
 	public void setFrame(@Nullable PlayerFrame frame) {
 		this.frame = frame;
+	}
+
+	/^* Hides Minecraft's own armor pieces: before 1.21.2 ArmorLayerMixin reads PlayerFrame#hiddenEquipment. ^/
+	public void hideArmor(int slots) {
 	}
 
 	public @Nullable OrbitSkin skin() {

@@ -1,6 +1,7 @@
 package dev.orbit.cosmetic.common.protocol;
 
 import dev.orbit.cosmetic.common.anim.AnimationSettings;
+import dev.orbit.cosmetic.common.armor.ArmorPart;
 import dev.orbit.cosmetic.common.anim.ParticleSettings;
 import dev.orbit.cosmetic.common.anim.PhysicsLink;
 import dev.orbit.cosmetic.common.anim.TextureAnimation;
@@ -19,15 +20,22 @@ import java.util.List;
  * @param replaces for a body part, the vanilla parts it replaces (see {@link dev.orbit.cosmetic.common.model.BodyParts});
  *                 0 for other cosmetics
  * @param textures its animated textures (see {@link TextureAnimation})
+ * @param armor its armor parts (see {@link ArmorPart})
  */
 public record EquippedCosmetic(AssetId asset, String name, List<AnimationSettings> animations, List<PhysicsLink> physics, int style, List<ParticleSettings> particles,
-	int replaces, List<TextureAnimation> textures) {
+	int replaces, List<TextureAnimation> textures, List<ArmorPart> armor) {
 	public EquippedCosmetic {
+		armor = armor == null ? List.of() : List.copyOf(armor);
 		animations = List.copyOf(animations);
 		physics = physics == null ? List.of() : List.copyOf(physics);
 		particles = particles == null ? List.of() : List.copyOf(particles);
 		replaces &= dev.orbit.cosmetic.common.model.BodyParts.all();
 		textures = textures == null ? List.of() : List.copyOf(textures);
+	}
+
+	public EquippedCosmetic(AssetId asset, String name, List<AnimationSettings> animations, List<PhysicsLink> physics, int style, List<ParticleSettings> particles,
+		int replaces, List<TextureAnimation> textures) {
+		this(asset, name, animations, physics, style, particles, replaces, textures, List.of());
 	}
 
 	public EquippedCosmetic(AssetId asset, String name, List<AnimationSettings> animations, List<PhysicsLink> physics, int style, List<ParticleSettings> particles,
@@ -52,15 +60,19 @@ public record EquippedCosmetic(AssetId asset, String name, List<AnimationSetting
 	}
 
 	public EquippedCosmetic withParticles(List<ParticleSettings> value) {
-		return new EquippedCosmetic(asset, name, animations, physics, style, value, replaces, textures);
+		return new EquippedCosmetic(asset, name, animations, physics, style, value, replaces, textures, armor);
 	}
 
 	public EquippedCosmetic withStyle(int value) {
-		return new EquippedCosmetic(asset, name, animations, physics, value, particles, replaces, textures);
+		return new EquippedCosmetic(asset, name, animations, physics, value, particles, replaces, textures, armor);
 	}
 
 	public EquippedCosmetic withTextures(List<TextureAnimation> value) {
-		return new EquippedCosmetic(asset, name, animations, physics, style, particles, replaces, value);
+		return new EquippedCosmetic(asset, name, animations, physics, style, particles, replaces, value, armor);
+	}
+
+	public EquippedCosmetic withArmor(List<ArmorPart> value) {
+		return new EquippedCosmetic(asset, name, animations, physics, style, particles, replaces, textures, value);
 	}
 
 	/** True for a body part (it replaces vanilla parts). */

@@ -790,11 +790,30 @@ Z to the back):
 | Turn | How fast its direction turns, like steering a car: moving forward while turning around Y goes in a circle |
 | Speed change, Turn change | How much the speeds and turns change every second (negative slows down, then reverses) |
 
+### Armor parts
+
+Any group can be an armor part, as in Figura models: it (and every group inside it) only shows while the wearer
+wears something in its slot (helmet, chestplate, leggings, boots, or elytra), and is drawn with the texture named for
+what they wear. In game, open the cosmetic's **Armor** tab, click **Add armor part** and choose a group (up to 32);
+groups named like Figura's (`HelmetPivot`, `LeftBootPivot`, `elytra`...) get the right slot at once. Each part can
+also hide Minecraft's own piece in its slot (**Hide own**). The player next to the list wears a test outfit (any
+material, a leather dye, enchanted or not) so you can check the textures without the armor.
+
+* Textures: `armor_<material>` or `<material>_armor` (any case: `armor_diamond`, `gold_armor`, `armor_netherite`,
+  `armor_chainmail`, `armor_turtle`..., as the game names the material; modded armor uses its own material's name),
+  with `armor_default` for armor no texture is named for. A part with none of them keeps its own textures. Every face
+  of the part is drawn with that texture, so map the parts onto the same layout in each.
+* Elytra parts are drawn with a texture named `elytra`. A chestplate part hides while an elytra is worn, and the
+  other way round.
+* Dyed leather tints the part with its colour; then `armor_leather_overlay` (if there is one) is drawn over it
+  untinted, as Minecraft does. Enchanted armor shimmers.
+
 ### The settings file
 
 Each cosmetic's settings are stored in a JSON file with the same name next to the model; Orbit creates it the first
 time it reads a cosmetic that has none (emote files get one too). To share a cosmetic exactly as you configured it,
-share its folder. You can add details by editing the file (`particles` is written by the Particles tab):
+share its folder. You can add details by editing the file (`particles` and `armor` are written by the Particles and
+Armor tabs):
 
 ```json
 {
@@ -806,7 +825,8 @@ share its folder. You can add details by editing the file (`particles` is writte
   "gradient": ["#3B82F6"],
   "animations": { "idle": { "trigger": "idle", "loop": "LOOP", "speed": 1.0, "priority": 10, "interrupt": false } },
   "physics": { "<group uuid>": { "part": "brim", "rotation_x": { "source": "FORWARD", "strength": 8, "min": 0, "max": 40, "resistance": 0.6 } } },
-  "particles": { "<group uuid>": { "part": "particle1", "enabled": true, "texture": "particle", "glow": true, "speedY": 0.5, "lifetime": 2 } }
+  "particles": { "<group uuid>": { "part": "particle1", "enabled": true, "texture": "particle", "glow": true, "speedY": 0.5, "lifetime": 2 } },
+  "armor": { "<group uuid>": { "part": "chestplate", "slot": "chest", "hide": false } }
 }
 ```
 

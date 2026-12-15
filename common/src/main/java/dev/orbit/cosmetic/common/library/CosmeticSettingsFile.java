@@ -13,6 +13,8 @@ import dev.orbit.cosmetic.common.anim.AxisDrive;
 import dev.orbit.cosmetic.common.anim.LoopMode;
 import dev.orbit.cosmetic.common.anim.ParticleSettings;
 import dev.orbit.cosmetic.common.anim.PhysicsLink;
+import dev.orbit.cosmetic.common.armor.ArmorPart;
+import dev.orbit.cosmetic.common.armor.ArmorSlot;
 import dev.orbit.cosmetic.common.anim.PhysicsSource;
 import dev.orbit.cosmetic.common.model.BBModelParser;
 import dev.orbit.cosmetic.common.model.Bone;
@@ -46,6 +48,7 @@ import java.util.Map;
  *   "animations": { "idle": { "trigger": "idle", "loop": "LOOP", "speed": 1.0, "priority": 10, "interrupt": false } },
  *   "physics": { "<group uuid>": { "part": "brim", "rotation_x": { "source": "FORWARD", "strength": 8, "min": 0, "max": 40, "resistance": 0.6 } } },
  *   "particles": { "<group uuid>": { "part": "particle1", "enabled": true, "texture": "particle", "glow": false, "speedY": 0.5, ... } },
+ *   "armor": { "<group uuid>": { "part": "chestplate", "slot": "chest", "hide": false } },
  *   "gradient": ["#3B82F6"]
  * }
  * }</pre>
@@ -268,6 +271,50 @@ public final class CosmeticSettingsFile {
 		} catch (RuntimeException e) {
 			return List.of();
 		}
+	}
+
+	/**
+	 * The armor parts in a settings file's JSON ({@code "armor"}), for this model: groups that still exist, in model
+	 * order, at most {@link ArmorPart#MAX_PER_COSMETIC}.
+	 */
+	public static List<ArmorPart> armorParts(CosmeticModel model, JsonObject root) {
+		JsonObject armor = object(root, "armor");
+		List<ArmorPart> result = new ArrayList<>();
+		if (armor == null) {
+			return result;
+		}
+		for (Bone bone : model.bones()) {
+			JsonObject json = object(armor, boneKey(bone));
+			ArmorSlot slot = json == null ? null : ArmorSlot.byName(text(json, "slot"));
+			if (slot != null && result.size() < ArmorPart.MAX_PER_COSMETIC) {
+				result.add(new ArmorPart(bone.index(), slot, bool(json, "hide")));
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * A copy of a settings file's JSON where a group is an armor part for {@code slot} (null: not armor any more),
+	 * hiding Minecraft's own piece or not.
+	 */
+	public static JsonObject withArmor(JsonObject root, CosmeticModel model, int bone, ArmorSlot slot, boolean hide) {
+		JsonObject out = root.deepCopy();
+		JsonObject armor = object(out, "armor");
+		if (armor == null) {
+			armor = new JsonObject();
+			out.add("armor", armor);
+		}
+		Bone b = model.bones().get(bone);
+		if (slot == null) {
+			armor.remove(boneKey(b));
+		} else {
+			JsonObject json = new JsonObject();
+			json.addProperty("part", b.name());
+			json.addProperty("slot", slot.id());
+			json.addProperty("hide", hide);
+			armor.add(boneKey(b), json);
+		}
+		return out;
 	}
 
 	/** Settings for a group that just became an emitter. */

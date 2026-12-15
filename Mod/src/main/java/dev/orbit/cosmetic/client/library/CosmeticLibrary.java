@@ -595,6 +595,23 @@ public final class CosmeticLibrary {
 		changed();
 	}
 
+	/**
+	 * Makes a group an armor part for {@code slot} (null: not armor any more), hiding Minecraft's own piece or not.
+	 * At most {@link dev.orbit.cosmetic.common.armor.ArmorPart#MAX_PER_COSMETIC} groups.
+	 */
+	public void setArmor(LocalCosmetic entry, int bone, dev.orbit.cosmetic.common.armor.ArmorSlot slot, boolean hide) {
+		if (entry.model == null || bone < 0 || bone >= entry.model.bones().size()) {
+			return;
+		}
+		List<dev.orbit.cosmetic.common.armor.ArmorPart> parts = entry.armorParts();
+		if (slot != null && parts.size() >= dev.orbit.cosmetic.common.armor.ArmorPart.MAX_PER_COSMETIC && parts.stream().noneMatch(p -> p.bone() == bone)) {
+			return;
+		}
+		entry.settingsRoot = CosmeticSettingsFile.withArmor(entry.settingsRoot, entry.model, bone, slot, hide);
+		writeSettings(entry);
+		changed();
+	}
+
 	/** Back to the texture animations the model file sets. */
 	public void resetTextureAnimations(LocalCosmetic entry) {
 		if (entry.settingsRoot.has("textures")) {

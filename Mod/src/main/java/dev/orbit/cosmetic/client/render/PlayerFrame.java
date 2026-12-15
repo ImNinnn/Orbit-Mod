@@ -24,6 +24,11 @@ public final class PlayerFrame {
 	public boolean preview;
 	/** Where a menu player's faces are kept for clicking on them, or null. */
 	public @Nullable PickBuffer pick;
+	/**
+	 * Minecraft's own armor pieces the cosmetics hide (bits of ArmorSlot#bit): the armor layer skips them, and the
+	 * elytra layer skips the elytra.
+	 */
+	public int hiddenEquipment;
 	/** The pose the renderer started the player with (where they stand, before turning them); set when drawing. */
 	public @Nullable Matrix4f base;
 

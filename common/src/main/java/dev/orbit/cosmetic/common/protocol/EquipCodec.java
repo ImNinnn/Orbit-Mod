@@ -9,6 +9,8 @@ import dev.orbit.cosmetic.common.anim.LoopMode;
 import dev.orbit.cosmetic.common.anim.PhysicsLink;
 import dev.orbit.cosmetic.common.anim.PhysicsSource;
 import dev.orbit.cosmetic.common.anim.TextureAnimation;
+import dev.orbit.cosmetic.common.armor.ArmorPart;
+import dev.orbit.cosmetic.common.armor.ArmorSlot;
 import dev.orbit.cosmetic.common.model.TextureStyles;
 
 import java.util.ArrayList;
@@ -21,7 +23,8 @@ import java.util.List;
  * particle emitters (see {@link ParticleCodec}) and its animated textures ({@code [count: u8]} then texture (u8),
  * frame width and height (u16 each) and ticks per frame (u8) for each), then extension blocks
  * ({@code [tag: u8][length: u16][bytes]}, closed by tag 0). A reader skips the blocks it does not know, so later
- * versions add data without a new format.
+ * versions add data without a new format. Blocks: 1, armor parts ({@code [count: u8]} then group (u16), slot (u8)
+ * and flags (u8: 1 hides Minecraft's own piece) for each; see {@link ArmorPart}).
  *
  * <p>Orbit Cloud stores it as sent and only reads the asset IDs, so every client decodes and validates what other
  * players publish with {@link #decode}.
@@ -45,6 +48,7 @@ public final class EquipCodec {
 	private static final int END_OF_EXTENSIONS = 0;
 	/** Extension blocks a cosmetic may carry; far more than any version writes. */
 	private static final int MAX_EXTENSIONS = 32;
+	private static final int ARMOR = 1;
 
 	private EquipCodec() {
 	}
@@ -94,6 +98,18 @@ public final class EquipCodec {
 				out.writeShort(animation.frameWidth());
 				out.writeShort(animation.frameHeight());
 				out.writeByte(animation.frameTicks());
+			}
+			int armor = Math.min(cosmetic.armor().size(), ArmorPart.MAX_PER_COSMETIC);
+			if (armor > 0) {
+				out.writeByte(ARMOR);
+				out.writeShort(1 + armor * 4);
+				out.writeByte(armor);
+				for (int a = 0; a < armor; a++) {
+					ArmorPart part = cosmetic.armor().get(a);
+					out.writeShort(part.bone());
+					out.writeByte(part.slot().ordinal());
+					out.writeByte(part.hideVanilla() ? 1 : 0);
+				}
 			}
 			out.writeByte(END_OF_EXTENSIONS);
 		}
@@ -178,6 +194,7 @@ public final class EquipCodec {
 				}
 				animated.add(new TextureAnimation(texture, width, height, ticks));
 			}
+			List<ArmorPart> armor = List.of();
 			for (int blocks = 0; ; blocks++) {
 				int tag = in.readUnsignedByte();
 				if (tag == END_OF_EXTENSIONS) {
@@ -186,12 +203,35 @@ public final class EquipCodec {
 				if (blocks >= MAX_EXTENSIONS) {
 					throw new ProtocolException("Too many extension blocks");
 				}
-				// None known yet: skipped, as from a newer version.
-				in.readFixed(in.readUnsignedShort());
+				int length = in.readUnsignedShort();
+				if (tag == ARMOR) {
+					armor = readArmor(in, length);
+				} else {
+					// Skipped, as from a newer version.
+					in.readFixed(length);
+				}
 			}
-			result.add(new EquippedCosmetic(asset, name, settings, physics, style, particles, replaces, animated));
+			result.add(new EquippedCosmetic(asset, name, settings, physics, style, particles, replaces, animated, armor));
 		}
 		in.expectEnd();
 		return result;
+	}
+
+	private static List<ArmorPart> readArmor(ByteReader in, int length) throws ProtocolException {
+		int count = in.readUnsignedByte();
+		if (count > ArmorPart.MAX_PER_COSMETIC || length != 1 + count * 4) {
+			throw new ProtocolException("Bad armor parts");
+		}
+		List<ArmorPart> parts = new ArrayList<>(count);
+		for (int i = 0; i < count; i++) {
+			int bone = in.readUnsignedShort();
+			int slot = in.readUnsignedByte();
+			int flags = in.readUnsignedByte();
+			if (slot >= ArmorSlot.count() || (flags & ~1) != 0) {
+				throw new ProtocolException("Bad armor part");
+			}
+			parts.add(new ArmorPart(bone, ArmorSlot.byOrdinal(slot), (flags & 1) != 0));
+		}
+		return parts;
 	}
 }

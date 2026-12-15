@@ -45,6 +45,11 @@ final class MotionPreview {
 		this.cosmetic = cosmetic;
 	}
 
+	/** What the player wears for armor parts (the Armor tab's test outfit); null draws them as modelled. */
+	void setEquipment(dev.orbit.cosmetic.common.armor.ArmorWorn value) {
+		model.setEquipment(value);
+	}
+
 	/** Width of the column for a screen this wide. */
 	static int widthFor(int screenWidth) {
 		return Clamp.clamp(screenWidth / 4, 90, 150);

@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.client.gui.preview;
 
+import dev.orbit.cosmetic.common.armor.ArmorWorn;
 import dev.orbit.cosmetic.client.render.PlayerFrame;
 import dev.orbit.cosmetic.client.gfx.PlayerState;
 import dev.orbit.cosmetic.client.gfx.OrbitSkin;
@@ -32,6 +33,7 @@ import java.util.WeakHashMap;
  * It needs no player entity, so it also works on the title screen. Time is {@link OrbitClient#menuTime()}.
  */
 public final class PreviewModel {
+	private @org.jspecify.annotations.Nullable ArmorWorn equipment;
 	/** The bare player in model pixels (Y down, feet at 24): top of the head, feet, and half the width. */
 	private static final float PLAYER_TOP = -8;
 	private static final float PLAYER_BOTTOM = 24;
@@ -209,6 +211,11 @@ public final class PreviewModel {
 		return new float[] {-anchor.pivotX(), 24 - anchor.pivotY(), anchor.pivotZ()};
 	}
 
+	/** What the player wears for armor parts (see ArmorDress); null, the default, draws them as modelled. */
+	public void setEquipment(@org.jspecify.annotations.Nullable ArmorWorn value) {
+		equipment = value;
+	}
+
 	/**
 	 * Prepares this frame and returns the batch entry drawing it.
 	 *
@@ -230,7 +237,7 @@ public final class PreviewModel {
 		// Legs swing like the game's: a share of a full swing from the distance covered in a tick.
 		state.poseForMenu(shown, time, yaw, pitch, (float) Math.min(1, Math.hypot(moving.forward(), moving.sideways()) / 20 * 4));
 		// Physics move once per tick of the menu's time; frames in between interpolate.
-		List<RenderPiece> pieces = wearer.pieces(state.motion(), shown.texture(), time, (float) (time - tick), orbit.config().playAnimations, orbit.config().maxFacesPerPlayer, orbit.registry()::get);
+		List<RenderPiece> pieces = wearer.pieces(state.motion(), shown.texture(), equipment, time, (float) (time - tick), orbit.config().playAnimations, orbit.config().maxFacesPerPlayer, orbit.registry()::get);
 		if (hovered != null || selected != null) {
 			List<RenderPiece> highlighted = new ArrayList<>(pieces.size());
 			for (RenderPiece piece : pieces) {

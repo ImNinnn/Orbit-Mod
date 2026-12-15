@@ -30,6 +30,9 @@ import net.minecraft.world.level.block.WebBlock;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 
+import dev.orbit.cosmetic.common.armor.ArmorDress;
+import dev.orbit.cosmetic.common.armor.ArmorPart;
+import dev.orbit.cosmetic.common.armor.ArmorWorn;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -100,6 +103,8 @@ public final class Wearer {
 		int replaces;
 		/** Its animated textures (see EquippedCosmetic#textures). */
 		List<dev.orbit.cosmetic.common.anim.TextureAnimation> textures = List.of();
+		/** Its armor parts (see EquippedCosmetic#armor). */
+		List<ArmorPart> armor = List.of();
 		AnimationPlayer player;
 		final PhysicsState physics = new PhysicsState();
 		BakedCosmetic boundTo;
@@ -190,6 +195,7 @@ public final class Wearer {
 				existing = new Worn(cosmetic.asset(), cosmetic.animations(), cosmetic.physics(), cosmetic.style(), cosmetic.particles());
 				existing.replaces = cosmetic.replaces();
 				existing.textures = cosmetic.textures();
+				existing.armor = cosmetic.armor();
 			} else {
 				if (!existing.settings.equals(cosmetic.animations())) {
 					existing.settings = cosmetic.animations();
@@ -203,6 +209,7 @@ public final class Wearer {
 				existing.particles = cosmetic.particles();
 				existing.replaces = cosmetic.replaces();
 				existing.textures = cosmetic.textures();
+				existing.armor = cosmetic.armor();
 			}
 			updated.add(existing);
 		}
@@ -437,6 +444,15 @@ public final class Wearer {
 	 * @param faceBudget maximum faces to draw for this player
 	 */
 	public List<RenderPiece> pieces(@Nullable PlayerMotion moving, @Nullable Identifier skin, double time, float partialTick, boolean animate, int faceBudget, Function<AssetId, BakedCosmetic> lookup) {
+		return pieces(moving, skin, null, time, partialTick, animate, faceBudget, lookup);
+	}
+
+	/**
+	 * {@link #pieces}, with what the wearer wears for the cosmetics' armor parts (see ArmorDress); null draws them
+	 * as modelled (menu previews of a cosmetic).
+	 */
+	public List<RenderPiece> pieces(@Nullable PlayerMotion moving, @Nullable Identifier skin, @Nullable ArmorWorn equipment, double time, float partialTick, boolean animate, int faceBudget,
+		Function<AssetId, BakedCosmetic> lookup) {
 		List<RenderPiece> pieces = new ArrayList<>(worn.size() + 1);
 		int faces = 0;
 		boolean contextReady = false;
@@ -492,7 +508,8 @@ public final class Wearer {
 				pose = w.pose;
 			}
 			RenderPiece piece = new RenderPiece(baked, pose, w.style, w.particles).withSkin(skin)
-				.withFrames(w.textures.isEmpty() ? null : dev.orbit.cosmetic.common.anim.TextureAnimation.transforms(baked.model().textures(), w.textures, time));
+				.withFrames(w.textures.isEmpty() ? null : dev.orbit.cosmetic.common.anim.TextureAnimation.transforms(baked.model().textures(), w.textures, time))
+				.withArmor(equipment == null ? null : ArmorDress.of(baked.model(), w.armor, equipment));
 			pieces.add(w.replaces != 0 ? piece.replacing(bodyParts[index]) : piece);
 		}
 		return pieces;

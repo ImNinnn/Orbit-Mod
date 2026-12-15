@@ -230,13 +230,18 @@ public final class LocalCosmetic {
 		return model == null ? List.of() : CosmeticSettingsFile.particles(model, savedParticles);
 	}
 
+	/** Its armor parts (see ArmorPart), from the settings file. */
+	public List<dev.orbit.cosmetic.common.armor.ArmorPart> armorParts() {
+		return model == null ? List.of() : CosmeticSettingsFile.armorParts(model, settingsRoot);
+	}
+
 	/** What this cosmetic looks like in the equipped list published to Orbit Cloud. */
 	public EquippedCosmetic toEquipped() {
 		if (isBodyPart()) {
 			// Body parts have no animations or physics: they move with the player.
-			return new EquippedCosmetic(asset, displayName(), List.of(), List.of(), style, particles(), replacedParts(), textureAnimations());
+			return new EquippedCosmetic(asset, displayName(), List.of(), List.of(), style, particles(), replacedParts(), textureAnimations(), armorParts());
 		}
-		return new EquippedCosmetic(asset, displayName(), animationSettings(), physicsLinks(), style, particles(), 0, textureAnimations());
+		return new EquippedCosmetic(asset, displayName(), animationSettings(), physicsLinks(), style, particles(), 0, textureAnimations(), armorParts());
 	}
 
 	/**

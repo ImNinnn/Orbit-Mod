@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.function.BiFunction;
 
 /**
- * The tabs of a cosmetic's settings: Animations, Velocity (movement physics) and Particles; a body part's: Parts
- * (which parts it replaces) and Particles.
+ * The tabs of a cosmetic's settings: Animations, Velocity (movement physics), Particles and Armor; a body part's:
+ * Parts (which parts it replaces), Particles and Armor.
  */
 final class SettingsTabs {
 	/** Space the tabs take at the top of the screen. */
@@ -21,8 +21,9 @@ final class SettingsTabs {
 	static final int ANIMATIONS = 0;
 	static final int VELOCITY = 1;
 	static final int PARTICLES = 2;
-	private static final String[] KEYS = {"animations", "velocity", "particles"};
-	private static final String[] BODY_PART_KEYS = {"parts", "particles"};
+	static final int ARMOR = 3;
+	private static final String[] KEYS = {"animations", "velocity", "particles", "armor"};
+	private static final String[] BODY_PART_KEYS = {"parts", "particles", "armor"};
 
 	private SettingsTabs() {
 	}
@@ -35,9 +36,9 @@ final class SettingsTabs {
 		boolean bodyPart = cosmetic.isBodyPart();
 		String[] keys = bodyPart ? BODY_PART_KEYS : KEYS;
 		List<BiFunction<Screen, LocalCosmetic, Screen>> screens = bodyPart
-			? List.of(BodyPartScreen::new, (p, c) -> new ParticlesScreen(p, ParticleTarget.of(c), c, null))
-			: List.of(AnimationSettingsScreen::new, PhysicsScreen::new, (p, c) -> new ParticlesScreen(p, ParticleTarget.of(c), c, null));
-		int open = bodyPart ? (selected == PARTICLES ? 1 : 0) : selected;
+			? List.of(BodyPartScreen::new, (p, c) -> new ParticlesScreen(p, ParticleTarget.of(c), c, null), ArmorScreen::new)
+			: List.of(AnimationSettingsScreen::new, PhysicsScreen::new, (p, c) -> new ParticlesScreen(p, ParticleTarget.of(c), c, null), ArmorScreen::new);
+		int open = bodyPart ? (selected == PARTICLES ? 1 : selected == ARMOR ? 2 : 0) : selected;
 		int width = 86;
 		int left = (screenWidth - (width * keys.length + 4 * (keys.length - 1))) / 2;
 		List<FlatButton> buttons = new ArrayList<>();

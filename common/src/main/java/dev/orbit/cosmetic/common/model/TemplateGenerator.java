@@ -327,6 +327,11 @@ public final class TemplateGenerator {
 			                   A texture named player or skin (any case) is drawn with the wearer's
 			                   skin (map faces onto it like a skin), whatever is painted on it.
 
+			Armor parts        In the Armor tab, a group can show only while armor is worn in a slot,
+			                   drawn with armor_<material> (armor_diamond, gold_armor...), else
+			                   armor_default; elytra parts with "elytra". Leather is dyed, then
+			                   armor_leather_overlay is drawn over it.
+
 			Animations         Animations named like Figura's EZAnims states play by themselves:
 			                   idle, walk, walkback, sprint, jumpup, jumpdown, walkjumpup, walkjumpdown,
 			                   sprintjumpup, sprintjumpdown, fall, crouch, crouchwalk, crouchwalkback,

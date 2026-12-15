@@ -28,6 +28,7 @@ import dev.orbit.cosmetic.client.net.RemotePlayers;
 import dev.orbit.cosmetic.client.render.CosmeticRegistry;
 import dev.orbit.cosmetic.client.render.CosmeticRenderer;
 import dev.orbit.cosmetic.client.render.RenderPiece;
+import dev.orbit.cosmetic.client.render.ArmorLookup;
 import dev.orbit.cosmetic.client.skin.CapeLibrary;
 import dev.orbit.cosmetic.client.skin.OrbitSkins;
 import dev.orbit.cosmetic.client.skin.SkinLibrary;
@@ -526,7 +527,8 @@ public final class OrbitClient {
 		}
 		boolean animate = config.playAnimations && distanceSq <= (double) config.animationDistance * config.animationDistance;
 		OrbitSkin skin = state.skin();
-		List<RenderPiece> pieces = wearer.pieces(state.motion(), skin == null ? null : skin.texture(), clock.at(partialTicks), partialTicks, animate, config.maxFacesPerPlayer, registry::get);
+		List<RenderPiece> pieces = wearer.pieces(state.motion(), skin == null ? null : skin.texture(), ArmorLookup.of(player), clock.at(partialTicks), partialTicks, animate,
+			config.maxFacesPerPlayer, registry::get);
 		if (!config.renderCosmetics) {
 			// Cosmetics hidden: only an emote's own props are drawn.
 			pieces = pieces.stream().filter(piece -> emote != null && piece.baked() == emote.baked()).toList();
@@ -545,6 +547,12 @@ public final class OrbitClient {
 			BodyPose copy = new BodyPose();
 			copy.copyFrom(body);
 			frame.emote = copy;
+		}
+		for (RenderPiece piece : pieces) {
+			frame.hiddenEquipment |= piece.hiddenEquipment();
+		}
+		if (frame.hiddenEquipment != 0) {
+			state.hideArmor(frame.hiddenEquipment);
 		}
 		if (!pieces.isEmpty() || frame.emote != null) {
 			state.setFrame(frame);
@@ -570,7 +578,8 @@ public final class OrbitClient {
 			return skin;
 		}
 		float partial = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-		List<RenderPiece> pieces = localWearer.pieces(null, null, clock.at(partial), partial, config.playAnimations, config.maxFacesPerPlayer, registry::get);
+		List<RenderPiece> pieces = localWearer.pieces(null, null, ArmorLookup.of(minecraft.player), clock.at(partial), partial, config.playAnimations, config.maxFacesPerPlayer,
+			registry::get);
 		Wearer.Emote emote = localWearer.emote();
 		Identifier masked = skinMasks.texture(skin, OrbitSkin.of(minecraft.player).slim(), pieces, emote == null ? null : emote.baked());
 		return masked == null ? skin : masked;
@@ -657,7 +666,7 @@ public final class OrbitClient {
 		}
 		float partial = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		Identifier skin = OrbitSkin.of(minecraft.player).texture();
-		return localWearer.pieces(null, null, clock.at(partial), partial, config.playAnimations, config.maxFacesPerPlayer, registry::get).stream()
+		return localWearer.pieces(null, null, ArmorLookup.of(minecraft.player), clock.at(partial), partial, config.playAnimations, config.maxFacesPerPlayer, registry::get).stream()
 			.map(piece -> piece.withSkin(skin)).toList();
 	}
 

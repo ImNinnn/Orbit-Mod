@@ -31,13 +31,41 @@ public final class OrbitCanvas {
 		/** Half-transparent pixels blend with what is behind them. */
 		TRANSLUCENT,
 		/** Translucent, and at full brightness whatever the light (glowing particles). */
-		GLOWING
+		GLOWING,
+		/**
+		 * Like Minecraft's armor: cutout, both sides, pulled a hair towards the camera, which the glint drawn over it
+		 * (see {@link #drawGlint}) needs to land on the same depth.
+		 */
+		ARMOR
 	}
 
 	/** Takes the vertices of quads, four at a time: position, ARGB colour, texture UV, overlay, light, normal. */
 	@FunctionalInterface
 	public interface Vertices {
 		void vertex(float x, float y, float z, int color, float u, float v, int overlay, int light, float nx, float ny, float nz);
+	}
+
+	/**
+	 * Whether {@link #drawGlint} draws the texture too (26.3 and later: one pass with the glint over the texture);
+	 * before, it draws only the shimmer, over faces already drawn.
+	 */
+	//? if >=26.3 {
+	public static final boolean GLINT_DRAWS_TEXTURE = true;
+	//?} else
+	/*public static final boolean GLINT_DRAWS_TEXTURE = false;*/
+
+	/**
+	 * Draws quads with the enchantment glint of armor (see {@link #GLINT_DRAWS_TEXTURE}), from where the pose stack is
+	 * now, after what was drawn before it with a lower {@code order} (see {@link #draw(PoseStack, Identifier, Look, int, Geometry)}).
+	 */
+	public void drawGlint(PoseStack poseStack, Identifier texture, int order, Geometry geometry) {
+		//? if >=26.3 {
+		RenderType type = RenderTypes.armorCutoutNoCullGlint(texture);
+		//?} else if >=1.21.11 {
+		/*RenderType type = RenderTypes.armorEntityGlint();
+		*///?} else
+		/*RenderType type = RenderType.armorEntityGlint();*/
+		draw(poseStack, type, order, geometry);
 	}
 
 	/**
@@ -67,7 +95,19 @@ public final class OrbitCanvas {
 
 	/** Draws quads with a texture, from where the pose stack is now. */
 	public void draw(PoseStack poseStack, Identifier texture, Look look, Geometry geometry) {
-		collector.submitCustomGeometry(poseStack, type(texture, look), (posed, consumer) -> geometry.emit(posed.pose(), posed.normal(), consumer::addVertex));
+		draw(poseStack, type(texture, look), 0, geometry);
+	}
+
+	/**
+	 * Draws quads over others at the same place (an overlay on armor): geometry with a higher {@code order} is drawn
+	 * after, as the game draws armor layers.
+	 */
+	public void draw(PoseStack poseStack, Identifier texture, Look look, int order, Geometry geometry) {
+		draw(poseStack, type(texture, look), order, geometry);
+	}
+
+	private void draw(PoseStack poseStack, RenderType type, int order, Geometry geometry) {
+		(order == 0 ? collector : collector.order(order)).submitCustomGeometry(poseStack, type, (posed, consumer) -> geometry.emit(posed.pose(), posed.normal(), consumer::addVertex));
 	}
 	//?} else {
 	/*// Before 1.21.9 geometry goes into the frame's buffers at once.
@@ -88,7 +128,19 @@ public final class OrbitCanvas {
 
 	/^* Draws quads with a texture, from where the pose stack is now. ^/
 	public void draw(PoseStack poseStack, Identifier texture, Look look, Geometry geometry) {
-		VertexConsumer consumer = buffers.getBuffer(type(texture, look));
+		draw(poseStack, type(texture, look), 0, geometry);
+	}
+
+	/^*
+	 * Draws quads over others at the same place (an overlay on armor). Before 1.21.9 geometry is drawn in the order it
+	 * comes (the glint's buffer is drawn after the others), so {@code order} is not needed.
+	 ^/
+	public void draw(PoseStack poseStack, Identifier texture, Look look, int order, Geometry geometry) {
+		draw(poseStack, type(texture, look), order, geometry);
+	}
+
+	private void draw(PoseStack poseStack, RenderType type, int order, Geometry geometry) {
+		VertexConsumer consumer = buffers.getBuffer(type);
 		//? if >=1.21 {
 		geometry.emit(poseStack.last().pose(), poseStack.last().normal(), consumer::addVertex);
 		//?} else {
@@ -109,12 +161,14 @@ public final class OrbitCanvas {
 			case CUTOUT -> RenderTypes.entityCutout(texture);
 			case TRANSLUCENT -> RenderTypes.entityTranslucent(texture);
 			case GLOWING -> RenderTypes.entityTranslucentEmissive(texture);
+			case ARMOR -> RenderTypes.armorCutoutNoCull(texture);
 		};
 		//?} else if >=1.21.11 {
 		/*return switch (look) {
 			case CUTOUT -> RenderTypes.entityCutoutNoCull(texture);
 			case TRANSLUCENT -> RenderTypes.entityTranslucent(texture);
 			case GLOWING -> RenderTypes.entityTranslucentEmissive(texture);
+			case ARMOR -> RenderTypes.armorCutoutNoCull(texture);
 		};
 		*///?} else {
 		/*// Before 1.21.11 the render types make themselves.
@@ -122,6 +176,7 @@ public final class OrbitCanvas {
 			case CUTOUT -> RenderType.entityCutoutNoCull(texture);
 			case TRANSLUCENT -> RenderType.entityTranslucent(texture);
 			case GLOWING -> RenderType.entityTranslucentEmissive(texture);
+			case ARMOR -> RenderType.armorCutoutNoCull(texture);
 		};
 		*///?}
 	}

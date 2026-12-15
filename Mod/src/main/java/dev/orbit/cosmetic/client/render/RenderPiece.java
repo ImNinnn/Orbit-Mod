@@ -2,6 +2,7 @@ package dev.orbit.cosmetic.client.render;
 
 import dev.orbit.cosmetic.common.anim.ParticleSettings;
 import dev.orbit.cosmetic.common.anim.PoseBuffer;
+import dev.orbit.cosmetic.common.armor.ArmorDress;
 import dev.orbit.cosmetic.common.model.Anchor;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -17,15 +18,16 @@ import java.util.List;
  * @param anchors the body parts whose geometry is drawn (bits of {@link Anchor#ordinal()}): all of them for a
  *                cosmetic, only those it replaces for a body part
  * @param replaces a body part: the vanilla parts in {@code anchors} are hidden
- * @param skin the wearer's skin, drawn on the model's PLAYER/SKIN textures (null: unknown, they stay empty)
+ * @param skin the wearer's skin, drawn on the model's player/skin textures (null: unknown, they keep their own pixels)
+ * @param armor how its armor parts look on the wearer (null: it has none)
  */
 public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<ParticleSettings> particles, int overlay, int color, int anchors,
-	boolean replaces, @Nullable Identifier skin, float @Nullable [][] frames) {
+	boolean replaces, @Nullable Identifier skin, float @Nullable [][] frames, @Nullable ArmorDress armor) {
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int ALL_ANCHORS = (1 << Anchor.values().length) - 1;
 
 	public RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<ParticleSettings> particles) {
-		this(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, WHITE, ALL_ANCHORS, false, null, null);
+		this(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, WHITE, ALL_ANCHORS, false, null, null, null);
 	}
 
 	public RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style) {
@@ -44,17 +46,17 @@ public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<
 
 	/** Hovered in a menu: slightly whitened. */
 	public RenderPiece hovered() {
-		return new RenderPiece(baked, pose, style, particles, OverlayTexture.pack(OverlayTexture.u(0.3F), OverlayTexture.v(false)), WHITE, anchors, replaces, skin, frames);
+		return new RenderPiece(baked, pose, style, particles, OverlayTexture.pack(OverlayTexture.u(0.3F), OverlayTexture.v(false)), WHITE, anchors, replaces, skin, frames, armor);
 	}
 
 	/** Selected in a menu: slightly reddened. */
 	public RenderPiece selected() {
-		return new RenderPiece(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, 0xFFFFC4C4, anchors, replaces, skin, frames);
+		return new RenderPiece(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, 0xFFFFC4C4, anchors, replaces, skin, frames, armor);
 	}
 
 	/** A body part replacing these parts of the player (bits of {@link Anchor#ordinal()}). */
 	public RenderPiece replacing(int parts) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, parts, true, skin, frames);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, parts, true, skin, frames, armor);
 	}
 
 	/**
@@ -62,10 +64,19 @@ public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<
 	 * texture of the model, or null.
 	 */
 	public RenderPiece withFrames(float @Nullable [][] value) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, replaces, skin, value);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, replaces, skin, value, armor);
 	}
 
 	public RenderPiece withSkin(@Nullable Identifier value) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, replaces, value, frames);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, replaces, value, frames, armor);
+	}
+
+	public RenderPiece withArmor(@Nullable ArmorDress value) {
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, replaces, skin, frames, value);
+	}
+
+	/** Minecraft's own armor pieces this cosmetic hides on its wearer (bits of ArmorSlot#bit). */
+	public int hiddenEquipment() {
+		return armor == null ? 0 : armor.hidesVanilla;
 	}
 }

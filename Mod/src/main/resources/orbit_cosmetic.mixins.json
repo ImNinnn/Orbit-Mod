@@ -17,6 +17,7 @@
 		"FoodDataAccessor",
 		"CameraMixin",
 		"CameraPositionAccessor",
+		"ArmorLayerMixin",
 		"CapeLayerMixin",
 		"CreateWorldScreenMixin",
 		"ChannelMixin",
@@ -68,6 +69,7 @@
 		"ScreenshotMixin",
 		"SoundBufferAccessor",
 		"SoundBufferLibraryMixin",
+		"WingsLayerMixin",
 		"WorldOpenFlowsMixin"
 	],
 	"injectors": {
