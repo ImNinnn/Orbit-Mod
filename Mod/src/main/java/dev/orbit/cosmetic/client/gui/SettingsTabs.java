@@ -43,7 +43,7 @@ final class SettingsTabs {
 			screens.add(0, BodyPartScreen::new);
 		}
 		int open = !bodyPart ? selected : selected == PARTS ? 0 : selected + 1;
-		int width = Math.min(86, (screenWidth - 20 - 4 * (keys.length - 1)) / keys.length);
+		int width = Math.min(86, (screenWidth - 20 - 136 - 4 * (keys.length - 1)) / keys.length);
 		int left = (screenWidth - (width * keys.length + 4 * (keys.length - 1))) / 2;
 		List<FlatButton> buttons = new ArrayList<>();
 		for (int i = 0; i < keys.length; i++) {
@@ -56,6 +56,14 @@ final class SettingsTabs {
 				});
 			button.setSelected(i == open);
 			buttons.add(button);
+		}
+		// The settings file itself, in the config editor (everything above is saved in it).
+		if (!cosmetic.isFeatured() && java.nio.file.Files.isRegularFile(cosmetic.settingsPath())) {
+			FlatButton file = new FlatButton(screenWidth - 64, 4, 60, 18, Component.translatable("orbit_cosmetic.tabs.file"), null, FlatButton.Style.GHOST,
+				b -> Compat.setScreen(ConfigFileScreen.forOrbitFile(Compat.screen(), cosmetic.displayName(), cosmetic.settingsPath(),
+					() -> dev.orbit.cosmetic.client.OrbitClient.get().library().reloadSettingsNow(cosmetic))));
+			file.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.tabs.file.tooltip")));
+			buttons.add(file);
 		}
 		return buttons;
 	}

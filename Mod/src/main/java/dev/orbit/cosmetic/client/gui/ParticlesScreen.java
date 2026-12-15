@@ -100,7 +100,7 @@ public final class ParticlesScreen extends OrbitScreen {
 			})).active = page < pages - 1;
 		}
 		// Add emitter... (any group), then the emote's mode, then Done.
-		int buttons = emote != null ? 3 : 2;
+		int buttons = emote != null ? 4 : 2;
 		int buttonWidth = 120;
 		int x = width / 2 - (buttonWidth * buttons + 4 * (buttons - 1)) / 2;
 		FlatButton add = addRenderableWidget(new FlatButton(x, footerY, buttonWidth, 20, Component.translatable("orbit_cosmetic.particles.add"), "plus", FlatButton.Style.PRIMARY,
@@ -121,6 +121,15 @@ public final class ParticlesScreen extends OrbitScreen {
 				mode.active = false;
 				mode.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.emote_settings.mode.walking")));
 			}
+			x += buttonWidth + 4;
+		}
+		if (emote != null) {
+			// The emote's settings file itself, in the config editor.
+			java.nio.file.Path file = dev.orbit.cosmetic.common.library.CosmeticSettingsFile.pathFor(emote.file().path());
+			FlatButton edit = addRenderableWidget(new FlatButton(x, footerY, buttonWidth, 20, Component.translatable("orbit_cosmetic.tabs.file"), null, FlatButton.Style.SECONDARY,
+				b -> Compat.setScreen(ConfigFileScreen.forOrbitFile(this, emote.displayName(), file, () -> OrbitClient.get().emotes().reload()))));
+			edit.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.tabs.file.tooltip")));
+			edit.active = !emote.file().isFeatured() && java.nio.file.Files.isRegularFile(file);
 			x += buttonWidth + 4;
 		}
 		addRenderableWidget(new FlatButton(x, footerY, buttonWidth, 20, CommonComponents.GUI_DONE, null, FlatButton.Style.SECONDARY, b -> onClose()));

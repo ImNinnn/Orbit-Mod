@@ -77,6 +77,16 @@ public final class ConfigFileScreen extends OrbitScreen {
 		}
 	}
 
+	/** Runs when the screen closes (after saving or not): who opened it reads the files again. */
+	private @Nullable Runnable afterClose;
+
+	/** Opens the editor on Orbit's own files (a cosmetic's or emote's settings); {@code afterClose} reads them again. */
+	public static ConfigFileScreen forOrbitFile(@Nullable Screen parent, String name, Path file, Runnable afterClose) {
+		ConfigFileScreen screen = new ConfigFileScreen(parent, name, List.of(file));
+		screen.afterClose = afterClose;
+		return screen;
+	}
+
 	public ConfigFileScreen(@Nullable Screen parent, String modName, List<Path> files) {
 		super(Component.translatable("orbit_cosmetic.config.title", modName), parent);
 		this.modName = modName;
@@ -369,6 +379,28 @@ public final class ConfigFileScreen extends OrbitScreen {
 		rebuildWidgets();
 	}
 
+	/**
+	 * A section's heading. Sections named by an ID that hold a {@code "part"} (Orbit's settings files, keyed by group
+	 * UUID) show that group's name instead.
+	 */
+	private String heading(List<String> section) {
+		List<String> names = new ArrayList<>();
+		for (int i = 0; i < section.size(); i++) {
+			List<String> prefix = section.subList(0, i + 1);
+			String part = null;
+			if (document != null) {
+				for (ConfigDocument.Entry entry : document.entries()) {
+					if (entry.key.equals("part") && entry.section.equals(prefix) && !entry.value().isBlank()) {
+						part = entry.value();
+						break;
+					}
+				}
+			}
+			names.add(part != null ? part : label(section.get(i)));
+		}
+		return String.join(" › ", names);
+	}
+
 	@Override
 	public void onClose() {
 		boolean unsaved = files.stream().anyMatch(this::dirty);
@@ -377,6 +409,9 @@ public final class ConfigFileScreen extends OrbitScreen {
 			status(Component.translatable("orbit_cosmetic.config.unsaved").getString(), true);
 			rebuildWidgets();
 			return;
+		}
+		if (afterClose != null) {
+			afterClose.run();
 		}
 		super.onClose();
 	}
@@ -431,8 +466,7 @@ public final class ConfigFileScreen extends OrbitScreen {
 				section = entry.section;
 				if (!section.isEmpty()) {
 					if (y + HEADING >= top && y <= bottom) {
-						graphics.text(font, Component.literal(String.join(" › ", section.stream().map(ConfigFileScreen::label).toList())), x + 2, y + 5, Theme.MUTED,
-							false);
+						graphics.text(font, Component.literal(heading(section)), x + 2, y + 5, Theme.MUTED, false);
 						graphics.fill(x, y + HEADING - 2, x + width, y + HEADING - 1, Theme.BORDER);
 					}
 					y += HEADING;

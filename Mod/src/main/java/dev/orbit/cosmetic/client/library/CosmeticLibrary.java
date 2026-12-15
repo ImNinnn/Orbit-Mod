@@ -410,6 +410,16 @@ public final class CosmeticLibrary {
 	}
 
 	/** Re-reads a settings file edited outside the game. */
+	/** Reads a cosmetic's settings file again right away (after it was edited in game), so the screens show it. */
+	public void reloadSettingsNow(LocalCosmetic entry) {
+		if (entries.get(entry.key) != entry || entry.model == null) {
+			return;
+		}
+		entry.settingsModified = CosmeticSettingsFile.modified(entry.path);
+		applySettings(entry, CosmeticSettingsFile.read(entry.path));
+		changed();
+	}
+
 	private void reloadSettings(LocalCosmetic entry) {
 		entry.settingsModified = CosmeticSettingsFile.modified(entry.path);
 		Util.ioPool().execute(() -> {

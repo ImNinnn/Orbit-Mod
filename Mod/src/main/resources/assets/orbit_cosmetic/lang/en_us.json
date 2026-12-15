@@ -40,6 +40,8 @@
 	"orbit_cosmetic.physics.preview.up": "Up: %s",
 	"orbit_cosmetic.physics.preview.tooltip": "How fast the player above moves, in blocks per second (walking is about 4.3, sprinting 5.6); negative goes the other way. The grid moves to show it.",
 	"orbit_cosmetic.physics.help": "Axes as in Blockbench. Strength: pixels or degrees per block/second of movement (Turning: per quarter turn/second); negative reverses. Minimum and Maximum: how far it moves each way; a minimum of 0 keeps it from going the negative way (like a chest lid that must not sink in). Resistance: 0 reacts instantly, near 1 slowly and smoothly.",
+	"orbit_cosmetic.tabs.file": "Edit file",
+	"orbit_cosmetic.tabs.file.tooltip": "Edits the settings file (.json) itself: everything set on these tabs is in it, and so are keys the tabs do not show.",
 	"orbit_cosmetic.copy": "Copy",
 	"orbit_cosmetic.copy_to": "Copy to...",
 	"orbit_cosmetic.copy_to.physics": "Gives another group these same movement settings (Avoid blocks included). You come back here to copy to more groups.",
