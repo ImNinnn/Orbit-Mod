@@ -860,7 +860,8 @@ the piece. Armor and wings use the first pivot of their kind, in the order the c
 Each cosmetic's settings are stored in a JSON file with the same name next to the model; Orbit creates it the first
 time it reads a cosmetic that has none (emote files get one too). To share a cosmetic exactly as you configured it,
 share its folder. You can add details by editing the file (`particles` and `armor` are written by the Particles and
-Armor tabs):
+Armor tabs), also in game: **Edit file**, next to a cosmetic's settings tabs and in an emote's settings, opens it in
+the config file editor (groups' IDs show their names) and applies it when saved:
 
 ```json
 {

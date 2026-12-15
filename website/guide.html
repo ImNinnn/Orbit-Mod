@@ -46,6 +46,7 @@
 			<a href="#particles">Particles</a>
 			<a href="#armor">Armor parts</a>
 			<a href="#pivots">Figura pivots</a>
+			<a href="#animated-textures">Animated textures</a>
 			<a href="#styles">Alternate textures</a>
 			<a href="#sharing">Sharing your cosmetic</a>
 			<a href="#emotes">Emotes</a>
@@ -159,7 +160,7 @@
 			<p>Particles live in the world once they appear, so a moving player leaves a trail. Every Orbit player sees them, up to 20 per player at a time.</p>
 
 			<h2 id="armor">Armor parts</h2>
-			<p>Any group can be an armor part, as in Figura models: it only shows while the wearer wears something in its slot (helmet, chestplate, leggings, boots or elytra), drawn with the texture named for what they wear. Open the cosmetic's <strong>Armor</strong> tab, click <strong>Add armor part</strong> and choose a group (up to 32). <strong>Hide own</strong> hides Minecraft's piece in that slot. The player next to the list wears a test outfit (any material, a leather dye, enchanted or not) to check your textures.</p>
+			<p>Any group can be an armor part, as in Figura models: it only shows while the wearer wears something in its slot (helmet, chestplate, leggings, boots or elytra), drawn with the texture named for what they wear. Open the cosmetic's <strong>Armor</strong> tab, click <strong>Add armor part</strong> and choose a group (up to 64). <strong>Hide own</strong> hides Minecraft's piece in that slot. The player next to the list wears a test outfit (any material, a leather dye, enchanted or not) to check your textures.</p>
 			<p>Name the textures <code>armor_&lt;material&gt;</code> or <code>&lt;material&gt;_armor</code> (<code>armor_diamond</code>, <code>gold_armor</code>...), with <code>armor_default</code> for anything else and <code>elytra</code> for elytra parts. Modded armor uses its own material's name, and copper is <code>armor_copper</code>. Dyed leather tints the part, then <code>armor_leather_overlay</code> is drawn over it untinted; enchanted armor shimmers.</p>
 			<p>Armor trims: <code>trim_&lt;pattern&gt;</code> with the pattern as the game names it (<code>trim_sentry</code>, <code>trim_coast</code>...) is drawn over the part, tinted with the trim material's colour; <code>trim_sentry_gold</code> is drawn as painted for gold. A pattern no texture is named for uses the first trim texture.</p>
 			<h2 id="pivots">Figura pivots</h2>
@@ -172,13 +173,17 @@
 				<li><code>Cape</code>: the group swings like Minecraft's cape.</li>
 			</ul>
 			<p>Figura's player template has every pivot in place. Turn a pivot to turn its piece.</p>
+			<h2 id="animated-textures">Animated textures</h2>
+			<p>Textures can be animated like Minecraft's: the frames stacked one under the other in the image (a 16 × 64 image holds four 16 × 16 frames). Blockbench's animated textures work as they are, their frame time too. Otherwise, in the cosmetic's <strong>Animations</strong> tab, under its animations, each texture has a row: <strong>Frame width</strong>, <strong>Frame height</strong> (the whole image when it is not animated) and <strong>Frame time</strong> in ticks (20 a second). Up to 32 animated textures per cosmetic, each frame shown up to 10 seconds.</p>
+
 			<h2 id="styles">Alternate textures</h2>
 			<p>A cosmetic can come in several styles, such as a backpack in different colours. Name its texture <code>backpack_t1</code> and add the other styles as <code>backpack_t2</code>, <code>backpack_t3</code> and so on, up to <code>_t5</code>, all the same size. Paint your faces with the <code>_t1</code> texture; the others only need to exist in the file.</p>
 			<p>Several textures can change together: <code>upperwings_t1</code>, <code>upperwings_t2</code>, <code>lowerwings_t1</code> and <code>lowerwings_t2</code> make two styles. Textures without <code>_t1</code> never change.</p>
 			<p>In the Orbit menu, hover the cosmetic's tile: a colour button for each style appears on its left, in the average colour of that style's texture. Other players see the style you chose.</p>
 
 			<h2 id="sharing">Sharing your cosmetic</h2>
-			<p>Your animation, physics and particle settings are saved in a <code>.json</code> file with the same name as the model, for example <code>top_hat.bbmodel</code> and <code>top_hat.json</code>. Share the cosmetic's folder and others get it exactly as you set it up; dropping the model onto the Orbit menu brings the settings along.</p>
+			<p>Your animation, physics, particle, armor and player settings are saved in a <code>.json</code> file with the same name as the model, for example <code>top_hat.bbmodel</code> and <code>top_hat.json</code>. Share the cosmetic's folder and others get it exactly as you set it up; dropping the model onto the Orbit menu brings the settings along.</p>
+			<p>You can edit that file without leaving the game: <strong>Edit file</strong>, next to a cosmetic's settings tabs (and in an emote's settings), opens it in Orbit's file editor, with the names of your groups shown where the file uses their IDs. Saving applies it at once.</p>
 			<p>Add your name and a description to that file; a <code>"name"</code> there wins over the folder name:</p>
 			<pre><code>{
   "orbitCosmetic": 1,
@@ -189,7 +194,10 @@
   "gradient": ["#3B82F6"],
   "animations": { ... },
   "physics": { ... },
-  "particles": { ... }
+  "particles": { ... },
+  "armor": { ... },
+  "player": { "hide": { "RIGHT_ARM": true }, "scale": 1.5 },
+  "textures": { ... }
 }</code></pre>
 			<p><code>"gradient"</code> colours the cosmetic's tile in the Orbit menu: one colour the tile fades into, or two for the top and the bottom (<code>"#RRGGBB"</code>, or <code>"#AARRGGBB"</code> with transparency). An emote has the same kind of <code>.json</code>, with its <code>"mode"</code> (<code>"standard"</code> or <code>"mobile"</code>) and particles.</p>
 			<p>On a server, the cosmetics you wear are shared automatically with other Orbit players. You don't need to send files to anyone.</p>
@@ -224,6 +232,10 @@
 						<tr><td>Groups</td><td>256, nested up to 16 deep</td></tr>
 						<tr><td>Textures</td><td>32 (alternate textures included), each up to 512 × 512, 2 MB in all</td></tr>
 						<tr><td>Animations</td><td>64</td></tr>
+						<tr><td>Movement parts</td><td>32 per cosmetic</td></tr>
+						<tr><td>Particle emitters</td><td>16 per cosmetic</td></tr>
+						<tr><td>Armor parts</td><td>64 per cosmetic</td></tr>
+						<tr><td>Animated textures</td><td>32 per cosmetic</td></tr>
 					</tbody>
 				</table>
 			</div>
@@ -231,10 +243,10 @@
 
 			<h2 id="tips">Tips</h2>
 			<ul>
-				<li>Embed textures when you save (in Blockbench's texture menu) so your model is one self-contained file.</li>
+				<li>Embed textures when you save (in Blockbench's texture menu) so your model is one self-contained file. While you paint, a PNG next to the model can stay outside it: it is used when it changed after the model was saved.</li>
 				<li>Fewer, bigger cubes are faster than many tiny ones. Hidden faces can have their texture removed.</li>
 				<li>Slightly larger than the body (<em>inflate</em> 0.25–0.5) avoids flickering where the cosmetic touches the skin.</li>
-				<li>Animated multi-frame textures, sounds, and Blockbench's own particle effects in animations aren't supported (make a group an emitter instead); the Orbit menu warns you.</li>
+				<li>Sound, particle and instruction keyframes in Blockbench animations aren't supported (make a group an emitter for particles); the Orbit menu warns you.</li>
 				<li>Want a starting point? The <strong>+</strong> button in the Orbit menu writes a Blockbench template with every body part.</li>
 			</ul>
 		</article>
