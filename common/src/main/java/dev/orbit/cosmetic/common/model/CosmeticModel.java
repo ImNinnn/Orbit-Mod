@@ -12,8 +12,21 @@ public record CosmeticModel(
 	List<Bone> bones,
 	List<TextureData> textures,
 	List<AnimationClip> animations,
-	int quadCount
+	int quadCount,
+	List<Element> elements
 ) {
+	/**
+	 * A Blockbench element (cube or mesh) that draws something: armor parts can be single elements.
+	 *
+	 * @param bone the group it is in (index in {@link #bones()})
+	 */
+	public record Element(String uuid, String name, int bone) {
+	}
+
+	public CosmeticModel(String name, List<Bone> bones, List<TextureData> textures, List<AnimationClip> animations, int quadCount) {
+		this(name, bones, textures, animations, quadCount, List.of());
+	}
+
 	public Set<Anchor> anchorsUsed() {
 		Set<Anchor> anchors = EnumSet.noneOf(Anchor.class);
 		for (Bone bone : bones) {

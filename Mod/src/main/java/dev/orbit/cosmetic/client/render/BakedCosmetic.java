@@ -39,9 +39,12 @@ public final class BakedCosmetic {
 	private final int[] styleColors;
 	/** [bone][texture] -> packed vertices, or null when the bone has no faces with that texture. */
 	final float[][][] meshes;
+	/** The element of each quad in {@link #meshes} (per group and texture), or -1. */
+	final int[][][] quadElements;
 	/** Bones per anchor, parents before children. */
 	final Map<Anchor, int[]> bonesByAnchor = new EnumMap<>(Anchor.class);
 	private Vector3f @Nullable [] reach;
+	private Vector3f[] @Nullable [] hulls;
 	/** Anchors that have at least one face to draw (directly or through descendants). */
 	final List<Anchor> drawnAnchors = new ArrayList<>();
 	/** The Figura pivot each group is (see FiguraPivot), or null, by group index. */
@@ -58,6 +61,53 @@ public final class BakedCosmetic {
 	private int hideableParts = -1;
 	private boolean released;
 
+	/** At most this many points of a group's own geometry are checked against blocks. */
+	private static final int MAX_HULL = 16;
+
+	/**
+	 * The corners of a group's own geometry, in its own space (blocks): every corner when there are few, else the
+	 * corners of the box around them and the farthest ones. Avoid blocks keeps these out of blocks; a flat wing's
+	 * corners are enough to keep the whole wing out of a wall.
+	 */
+	public Vector3f[] hull(int bone) {
+		if (hulls == null) {
+			List<Bone> bones = model.bones();
+			Vector3f[][] result = new Vector3f[bones.size()][];
+			for (Bone b : bones) {
+				List<Vector3f> corners = new ArrayList<>();
+				java.util.Set<Long> seen = new java.util.HashSet<>();
+				for (Quad quad : b.quads()) {
+					for (int v = 0; v < 4; v++) {
+						float x = quad.positions()[v * 3];
+						float y = quad.positions()[v * 3 + 1];
+						float z = quad.positions()[v * 3 + 2];
+						long key = (Math.round(x * 8) & 0x1FFFFFL) << 42 | (Math.round(y * 8) & 0x1FFFFFL) << 21 | (Math.round(z * 8) & 0x1FFFFFL);
+						if (seen.add(key)) {
+							corners.add(new Vector3f(x, y, z).div(16));
+						}
+					}
+				}
+				if (corners.size() > MAX_HULL) {
+					Vector3f min = new Vector3f(Float.MAX_VALUE);
+					Vector3f max = new Vector3f(-Float.MAX_VALUE);
+					for (Vector3f corner : corners) {
+						min.min(corner);
+						max.max(corner);
+					}
+					corners.sort((p, q) -> Float.compare(q.lengthSquared(), p.lengthSquared()));
+					List<Vector3f> kept = new ArrayList<>(corners.subList(0, MAX_HULL - 8));
+					for (int i = 0; i < 8; i++) {
+						kept.add(new Vector3f((i & 1) == 0 ? min.x : max.x, (i & 2) == 0 ? min.y : max.y, (i & 4) == 0 ? min.z : max.z));
+					}
+					corners = kept;
+				}
+				result[b.index()] = corners.toArray(new Vector3f[0]);
+			}
+			hulls = result;
+		}
+		return bone >= 0 && bone < hulls.length ? hulls[bone] : new Vector3f[0];
+	}
+
 	private BakedCosmetic(AssetId id, CosmeticModel model, Identifier[] textureIds, boolean[] translucent, TextureStyles styles, int[] styleColors) {
 		this.id = id;
 		this.model = model;
@@ -68,6 +118,7 @@ public final class BakedCosmetic {
 		this.pivots = new FiguraPivot[model.bones().size()];
 		List<Bone> bones = model.bones();
 		this.meshes = new float[bones.size()][][];
+		this.quadElements = new int[bones.size()][][];
 		int textures = model.textures().size();
 		Map<Anchor, List<Integer>> grouped = new EnumMap<>(Anchor.class);
 		for (Bone bone : bones) {
@@ -77,15 +128,18 @@ public final class BakedCosmetic {
 				counts[quad.texture()]++;
 			}
 			float[][] perTexture = new float[textures][];
+			int[][] elementsPerTexture = new int[textures][];
 			int[] fill = new int[textures];
 			for (int t = 0; t < textures; t++) {
 				if (counts[t] > 0) {
 					perTexture[t] = new float[counts[t] * 4 * STRIDE];
+					elementsPerTexture[t] = new int[counts[t]];
 				}
 			}
 			for (Quad quad : bone.quads()) {
 				float[] target = perTexture[quad.texture()];
 				int offset = fill[quad.texture()];
+				elementsPerTexture[quad.texture()][offset / (4 * STRIDE)] = quad.element();
 				for (int v = 0; v < 4; v++) {
 					target[offset++] = quad.positions()[v * 3] / 16f;
 					target[offset++] = quad.positions()[v * 3 + 1] / 16f;
@@ -99,6 +153,7 @@ public final class BakedCosmetic {
 				fill[quad.texture()] = offset;
 			}
 			meshes[bone.index()] = perTexture;
+			quadElements[bone.index()] = elementsPerTexture;
 		}
 		for (Map.Entry<Anchor, List<Integer>> entry : grouped.entrySet()) {
 			int[] indices = entry.getValue().stream().mapToInt(Integer::intValue).toArray();

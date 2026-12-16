@@ -7,15 +7,20 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * How a cosmetic's armor parts look on one wearer this frame, per group: hidden (the slot is empty), or drawn with
- * the texture of the worn material, tinted (dyed leather), with the leather overlay, the armor trim and the
- * enchantment glint.
- * Groups inside an armor part go with it, unless they are armor parts of their own.
+ * How a cosmetic's armor parts look on one wearer this frame, per unit (see {@link #unit}: a group, or an element
+ * that is an armor part of its own): hidden (the slot is empty), or drawn with the texture of the worn material,
+ * tinted (dyed leather), with the leather overlay, the armor trim and the enchantment glint.
+ * Groups inside an armor part go with it, unless they are armor parts of their own; so do its elements.
  */
 public final class ArmorDress {
 	private static final int WHITE = 0xFFFFFFFF;
 
-	/** Groups not drawn at all. */
+	/** The model's group count: units from there are elements. */
+	public final int bones;
+	/** Elements that are armor parts of their own (the others go with their group). */
+	private final boolean[] ownElement;
+
+	/** Units not drawn at all. */
 	public final boolean[] hidden;
 	/** Groups drawn as armor (whatever their own textures, with {@link #texture} when it is not -1). */
 	public final boolean[] armor;
@@ -33,7 +38,10 @@ public final class ArmorDress {
 	/** Minecraft's own pieces the cosmetic hides (bits of {@link ArmorSlot#bit}), among those worn. */
 	public final int hidesVanilla;
 
-	private ArmorDress(int bones, int hidesVanilla) {
+	private ArmorDress(int boneCount, int elementCount, int hidesVanilla) {
+		bones = boneCount;
+		ownElement = new boolean[elementCount];
+		int bones = boneCount + elementCount;
 		hidden = new boolean[bones];
 		armor = new boolean[bones];
 		texture = new int[bones];
@@ -56,19 +64,32 @@ public final class ArmorDress {
 			return null;
 		}
 		List<Bone> bones = model.bones();
+		int elements = model.elements().size();
 		ArmorSlot[] own = new ArmorSlot[bones.size()];
+		ArmorSlot[] ownElements = new ArmorSlot[elements];
 		int hides = 0;
 		for (ArmorPart part : parts) {
-			if (part.bone() >= 0 && part.bone() < own.length) {
-				own[part.bone()] = part.slot();
+			boolean element = part.element() >= 0;
+			if (element ? part.element() < elements : part.bone() >= 0 && part.bone() < own.length) {
+				if (element) {
+					ownElements[part.element()] = part.slot();
+				} else {
+					own[part.bone()] = part.slot();
+				}
 				if (part.hideVanilla()) {
 					hides |= part.slot().bit();
 				}
 			}
 		}
-		ArmorDress dress = new ArmorDress(bones.size(), hides & worn.filled());
-		for (int i = 0; i < bones.size(); i++) {
-			ArmorSlot slot = slotOf(bones, own, i);
+		ArmorDress dress = new ArmorDress(bones.size(), elements, hides & worn.filled());
+		for (int i = 0; i < bones.size() + elements; i++) {
+			ArmorSlot slot;
+			if (i < bones.size()) {
+				slot = slotOf(bones, own, i);
+			} else {
+				slot = ownElements[i - bones.size()];
+				dress.ownElement[i - bones.size()] = slot != null;
+			}
 			if (slot == null) {
 				continue;
 			}
@@ -111,8 +132,31 @@ public final class ArmorDress {
 		return null;
 	}
 
-	/** Whether a group is drawn the usual way (not armor, not hidden). */
-	public boolean plain(int bone) {
-		return !hidden[bone] && !armor[bone];
+	/** Whether a unit is drawn the usual way (not armor, not hidden). */
+	public boolean plain(int unit) {
+		return !hidden[unit] && !armor[unit];
+	}
+
+	/** The unit a face of a group belongs to: its element's when that is an armor part of its own, else the group's. */
+	public int unit(int bone, int element) {
+		return element >= 0 && element < ownElement.length && ownElement[element] ? bones + element : bone;
+	}
+
+	/** The units whose faces are in a group: the group, then its elements that are armor parts of their own. */
+	public int[] units(CosmeticModel model, int bone) {
+		int count = 1;
+		for (int e = 0; e < ownElement.length; e++) {
+			if (ownElement[e] && model.elements().get(e).bone() == bone) {
+				count++;
+			}
+		}
+		int[] result = new int[count];
+		result[0] = bone;
+		for (int e = 0, at = 1; e < ownElement.length; e++) {
+			if (ownElement[e] && model.elements().get(e).bone() == bone) {
+				result[at++] = bones + e;
+			}
+		}
+		return result;
 	}
 }

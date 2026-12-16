@@ -765,11 +765,14 @@ it live: set its speed forward, sideways and up under it, and the background mov
 **Copy to...** gives another group the same settings (pick it, then come back to pick the next); the Particles
 editor and each armor part have the same button.
 
-**Avoid blocks**, under the axes, makes a part bend away from blocks it would go into, up to the angle set: a tail
-lifts off the floor, a cape slides along a wall. The whole part is checked, groups inside it included, so for a stiff
-chain (a tendril made of segments) setting it on the first group is enough; groups inside can avoid blocks too, to
-curl along what they touch. The deepest parts bend first: in a chain the tip bends, and once it is as far as it goes
-the group before it, back to the first. Its resistance slows the bend. Only players within 32 blocks are checked.
+**Avoid blocks**, under the axes, keeps a part out of blocks, turning it about its pivot up to the angle set: a tail
+lies on the floor, wings fold along a wall. Every frame, before the part is drawn, it starts from its animated pose
+and turns by the smallest angle that takes the corners of its cubes out of the blocks, so the animation still plays as
+well as it can and nothing clips, even running along a wall; with nothing in the way it is as animated (easing back
+over a few frames). The whole part is checked, groups inside it included, so for a stiff chain (a tendril made of
+segments) setting it on the first group is enough; groups inside can avoid blocks too, to curl along what they touch.
+The deepest parts are solved first: in a chain the tip turns, and the groups before it only as much as the tip could
+not. Hidden armor parts are not checked. Only players within 32 blocks are checked.
 
 **Chain**, under it, gives the part's movement to every group inside it too, so a tail made of segments curls
 instead of turning in one piece: **Share it out** divides the settings along the chain (with 5 segments each turns a
@@ -829,7 +832,9 @@ Z to the back):
 
 Any group can be an armor part, as in Figura models: it (and every group inside it) only shows while the wearer
 wears something in its slot (helmet, chestplate, leggings, boots, or elytra), and is drawn with the texture named for
-what they wear. In game, open the cosmetic's **Armor** tab, click **Add armor part** and choose a group (up to 32);
+what they wear. In game, open the cosmetic's **Armor** tab, click **Add armor part** and choose a group (up to 64),
+or a single element (cube or mesh, marked ▪ under its group): then only that element is armor, and it moves with its
+group, so armor pieces need no groups of their own (extra groups inside a chain would move on their own);
 groups named like Figura's (`HelmetPivot`, `LeftBootPivot`, `elytra`...) get the right slot at once. Each part can
 also hide Minecraft's own piece in its slot (**Hide own**). The player next to the list wears a test outfit (any
 material, including copper and any modded material the cosmetic has a texture for, a leather dye, a trim, enchanted

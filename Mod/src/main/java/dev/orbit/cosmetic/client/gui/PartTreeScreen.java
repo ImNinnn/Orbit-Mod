@@ -27,24 +27,41 @@ import java.util.function.IntPredicate;
 
 /**
  * Shows the group hierarchy of a model, grouped by the body part it follows, and lets the user pick one. Groups that
- * already have settings of the kind being chosen (physics, particles) are ticked.
+ * already have settings of the kind being chosen (physics, particles) are ticked. With elements, each group's cubes
+ * and meshes are listed under it too and can be picked: their number is the group count plus the element's index
+ * (see {@link #unit}).
  */
 public final class PartTreeScreen extends OrbitScreen {
 	private final CosmeticModel model;
 	private final IntPredicate configured;
 	private final IntConsumer onChoose;
+	private final boolean elements;
 	private PartList list;
 	private FlatButton choose;
 
 	public PartTreeScreen(Screen parent, CosmeticModel model, IntPredicate configured, IntConsumer onChoose) {
-		super(Component.translatable("orbit_cosmetic.parts.title"), parent);
+		this(parent, model, configured, onChoose, false);
+	}
+
+	public PartTreeScreen(Screen parent, CosmeticModel model, IntPredicate configured, IntConsumer onChoose, boolean elements) {
+		super(Component.translatable(elements ? "orbit_cosmetic.parts.title.elements" : "orbit_cosmetic.parts.title"), parent);
 		this.model = model;
 		this.configured = configured;
 		this.onChoose = onChoose;
+		this.elements = elements;
 	}
 
-	/** "HEAD > hat > feather" for display. */
+	/** The number a pick stands for: a group's index, or for an element the group count plus its index. */
+	static int unit(CosmeticModel model, int bone, int element) {
+		return element < 0 ? bone : model.bones().size() + element;
+	}
+
+	/** "HEAD > hat > feather" for display (an element: its group's path, then its name). */
 	static String path(CosmeticModel model, int index) {
+		if (model != null && index >= model.bones().size() && index - model.bones().size() < model.elements().size()) {
+			CosmeticModel.Element element = model.elements().get(index - model.bones().size());
+			return path(model, element.bone()) + " > " + element.name();
+		}
 		if (model == null || index < 0 || index >= model.bones().size()) {
 			return "?";
 		}
@@ -83,7 +100,7 @@ public final class PartTreeScreen extends OrbitScreen {
 	private void choose() {
 		PartList.Entry selected = list.getSelected();
 		if (selected != null) {
-			onChoose.accept(selected.bone.index());
+			onChoose.accept(unit(model, selected.bone.index(), selected.element));
 		}
 	}
 
@@ -118,7 +135,14 @@ public final class PartTreeScreen extends OrbitScreen {
 		}
 
 		private void addSubtree(CosmeticModel model, Bone bone, int depth) {
-			addEntry(new Entry(bone, depth));
+			addEntry(new Entry(bone, depth, -1));
+			if (elements) {
+				for (int e = 0; e < model.elements().size(); e++) {
+					if (model.elements().get(e).bone() == bone.index()) {
+						addEntry(new Entry(bone, depth + 1, e));
+					}
+				}
+			}
 			for (Bone child : model.bones()) {
 				if (child.parent() == bone.index()) {
 					addSubtree(model, child, depth + 1);
@@ -142,10 +166,17 @@ public final class PartTreeScreen extends OrbitScreen {
 		final class Entry extends ObjectSelectionList.Entry<Entry> {
 			final Bone bone;
 			final int depth;
+			/** The element this row is (index in the model's elements), or -1 for the group. */
+			final int element;
 
-			Entry(Bone bone, int depth) {
+			Entry(Bone bone, int depth, int element) {
 				this.bone = bone;
 				this.depth = depth;
+				this.element = element;
+			}
+
+			private String name() {
+				return element < 0 ? bone.name() : model.elements().get(element).name();
 			}
 
 			//? if >=1.21.9 {
@@ -180,15 +211,17 @@ public final class PartTreeScreen extends OrbitScreen {
 			/** The row, its content starting at (left, top). */
 			private void draw(OrbitGraphics graphics, int left, int top) {
 				int x = left + 2 + depth * 12;
-				Component label = Component.literal((depth > 0 ? "└ " : "") + bone.name());
-				if (depth == 0) {
+				Component label = Component.literal((element >= 0 ? "▪ " : depth > 0 ? "└ " : "") + name());
+				if (element >= 0) {
+					label = label.copy().withStyle(ChatFormatting.GRAY);
+				} else if (depth == 0) {
 					boolean anchor = Anchor.fromGroupName(bone.name()) != null;
 					label = label.copy().withStyle(anchor ? ChatFormatting.AQUA : ChatFormatting.WHITE);
 					if (!anchor) {
 						label = label.copy().append(Component.literal("  ")).append(Component.translatable("orbit_cosmetic.parts.root").withStyle(ChatFormatting.DARK_GRAY));
 					}
 				}
-				if (configured.test(bone.index())) {
+				if (configured.test(unit(model, bone.index(), element))) {
 					label = label.copy().append(Component.literal("  ✔").withStyle(ChatFormatting.GREEN));
 				}
 				graphics.text(font, label, x, top + 2, Theme.TEXT);
@@ -204,7 +237,7 @@ public final class PartTreeScreen extends OrbitScreen {
 
 			@Override
 			public Component getNarration() {
-				return Component.translatable("narrator.select", bone.name());
+				return Component.translatable("narrator.select", name());
 			}
 		}
 	}

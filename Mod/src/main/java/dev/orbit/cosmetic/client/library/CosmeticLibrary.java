@@ -610,18 +610,20 @@ public final class CosmeticLibrary {
 	}
 
 	/**
-	 * Makes a group an armor part for {@code slot} (null: not armor any more), hiding Minecraft's own piece or not.
-	 * At most {@link dev.orbit.cosmetic.common.armor.ArmorPart#MAX_PER_COSMETIC} groups.
+	 * Makes a group, or an element ({@code unit}: see ArmorPart#unit), an armor part for {@code slot} (null: not armor
+	 * any more), hiding Minecraft's own piece or not. At most
+	 * {@link dev.orbit.cosmetic.common.armor.ArmorPart#MAX_PER_COSMETIC} parts.
 	 */
-	public void setArmor(LocalCosmetic entry, int bone, dev.orbit.cosmetic.common.armor.ArmorSlot slot, boolean hide) {
-		if (entry.model == null || bone < 0 || bone >= entry.model.bones().size()) {
+	public void setArmor(LocalCosmetic entry, int unit, dev.orbit.cosmetic.common.armor.ArmorSlot slot, boolean hide) {
+		if (entry.model == null || unit < 0 || unit >= entry.model.bones().size() + entry.model.elements().size()) {
 			return;
 		}
+		int bones = entry.model.bones().size();
 		List<dev.orbit.cosmetic.common.armor.ArmorPart> parts = entry.armorParts();
-		if (slot != null && parts.size() >= dev.orbit.cosmetic.common.armor.ArmorPart.MAX_PER_COSMETIC && parts.stream().noneMatch(p -> p.bone() == bone)) {
+		if (slot != null && parts.size() >= dev.orbit.cosmetic.common.armor.ArmorPart.MAX_PER_COSMETIC && parts.stream().noneMatch(p -> p.unit(bones) == unit)) {
 			return;
 		}
-		entry.settingsRoot = CosmeticSettingsFile.withArmor(entry.settingsRoot, entry.model, bone, slot, hide);
+		entry.settingsRoot = CosmeticSettingsFile.withArmor(entry.settingsRoot, entry.model, unit, slot, hide);
 		writeSettings(entry);
 		changed();
 	}

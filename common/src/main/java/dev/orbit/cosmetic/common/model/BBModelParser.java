@@ -437,6 +437,8 @@ public final class BBModelParser {
 			return;
 		}
 		String type = string(element, "type", "cube");
+		int quadsBefore = quadCount;
+		currentElement = elements.size();
 		switch (type) {
 			case "cube" -> addCube(element, bone);
 			case "mesh" -> addMesh(element, bone);
@@ -445,7 +447,17 @@ public final class BBModelParser {
 			}
 			default -> warnOnce("unsupported_" + type, "Elements of type \"" + type + "\" are not supported and were skipped");
 		}
+		if (quadCount > quadsBefore) {
+			// It draws something: it can be picked on its own (an armor part).
+			String uuid = string(element, "uuid", null);
+			elements.add(new CosmeticModel.Element(uuid == null ? "element-" + currentElement : uuid, string(element, "name", type), bone.index));
+		}
+		currentElement = -1;
 	}
+
+	/** The elements that draw something, in the file's order; {@link #currentElement}: the one being read, or -1. */
+	private final List<CosmeticModel.Element> elements = new ArrayList<>();
+	private int currentElement = -1;
 
 	private void addCube(JsonObject cube, BoneBuilder bone) throws InvalidModelException {
 		float[] from = vector(cube, "from", 0);
@@ -663,7 +675,7 @@ public final class BBModelParser {
 			return;
 		}
 		quadCount++;
-		bone.quads.add(new Quad(positions, uvs, normal, texture));
+		bone.quads.add(new Quad(positions, uvs, normal, texture, currentElement));
 	}
 
 	/** Converts an absolute Blockbench position to model space relative to the bone's pivot. */
@@ -936,7 +948,7 @@ public final class BBModelParser {
 			}
 			List<Quad> quads = new ArrayList<>(bone.quads.size());
 			for (Quad quad : bone.quads) {
-				quads.add(new Quad(quad.positions(), quad.uvs(), quad.normal(), remap.get(quad.texture())));
+				quads.add(new Quad(quad.positions(), quad.uvs(), quad.normal(), remap.get(quad.texture()), quad.element()));
 			}
 			result.add(new Bone(
 				bone.index,
@@ -959,7 +971,7 @@ public final class BBModelParser {
 			}
 			warn("no_geometry", "The model has no visible faces (faces without a texture are not rendered)");
 		}
-		return new CosmeticModel(name, List.copyOf(result), List.copyOf(textures), animations, quadCount);
+		return new CosmeticModel(name, List.copyOf(result), List.copyOf(textures), animations, quadCount, List.copyOf(elements));
 	}
 
 	// ---------------------------------------------------------------- helpers

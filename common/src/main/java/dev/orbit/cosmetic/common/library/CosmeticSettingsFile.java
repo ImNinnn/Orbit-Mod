@@ -51,7 +51,7 @@ import java.util.Map;
  *   "inside": { "<group uuid>": { "part": "tail", "mode": "split", "delay": 2 } },
  *             (or { "part": "rope", "mode": "ragdoll", "stiffness": 0.3, "gravity": 1, "damping": 0.3 })
  *   "particles": { "<group uuid>": { "part": "particle1", "enabled": true, "texture": "particle", "glow": false, "speedY": 0.5, ... } },
- *   "armor": { "<group uuid>": { "part": "chestplate", "slot": "chest", "hide": false } },
+ *   "armor": { "<group or element uuid>": { "part": "chestplate", "slot": "chest", "hide": false } },
  *   "gradient": ["#3B82F6"]
  * }
  * }</pre>
@@ -304,7 +304,7 @@ public final class CosmeticSettingsFile {
 
 	/**
 	 * The armor parts in a settings file's JSON ({@code "armor"}), for this model: groups that still exist, in model
-	 * order, at most {@link ArmorPart#MAX_PER_COSMETIC}.
+	 * order, then elements (keyed by their uuid), at most {@link ArmorPart#MAX_PER_COSMETIC}.
 	 */
 	public static List<ArmorPart> armorParts(CosmeticModel model, JsonObject root) {
 		JsonObject armor = object(root, "armor");
@@ -319,29 +319,39 @@ public final class CosmeticSettingsFile {
 				result.add(new ArmorPart(bone.index(), slot, bool(json, "hide")));
 			}
 		}
+		for (int e = 0; e < model.elements().size(); e++) {
+			CosmeticModel.Element element = model.elements().get(e);
+			JsonObject json = object(armor, element.uuid());
+			ArmorSlot slot = json == null ? null : ArmorSlot.byName(text(json, "slot"));
+			if (slot != null && result.size() < ArmorPart.MAX_PER_COSMETIC) {
+				result.add(new ArmorPart(element.bone(), slot, bool(json, "hide"), e));
+			}
+		}
 		return result;
 	}
 
 	/**
-	 * A copy of a settings file's JSON where a group is an armor part for {@code slot} (null: not armor any more),
-	 * hiding Minecraft's own piece or not.
+	 * A copy of a settings file's JSON where a group, or an element ({@code unit}: see {@link ArmorPart#unit}), is an
+	 * armor part for {@code slot} (null: not armor any more), hiding Minecraft's own piece or not.
 	 */
-	public static JsonObject withArmor(JsonObject root, CosmeticModel model, int bone, ArmorSlot slot, boolean hide) {
+	public static JsonObject withArmor(JsonObject root, CosmeticModel model, int unit, ArmorSlot slot, boolean hide) {
 		JsonObject out = root.deepCopy();
 		JsonObject armor = object(out, "armor");
 		if (armor == null) {
 			armor = new JsonObject();
 			out.add("armor", armor);
 		}
-		Bone b = model.bones().get(bone);
+		boolean element = unit >= model.bones().size();
+		String key = element ? model.elements().get(unit - model.bones().size()).uuid() : boneKey(model.bones().get(unit));
+		String name = element ? model.elements().get(unit - model.bones().size()).name() : model.bones().get(unit).name();
 		if (slot == null) {
-			armor.remove(boneKey(b));
+			armor.remove(key);
 		} else {
 			JsonObject json = new JsonObject();
-			json.addProperty("part", b.name());
+			json.addProperty("part", name);
 			json.addProperty("slot", slot.id());
 			json.addProperty("hide", hide);
-			armor.add(boneKey(b), json);
+			armor.add(key, json);
 		}
 		return out;
 	}

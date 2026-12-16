@@ -31,7 +31,9 @@ import java.util.List;
  * group (u16), how (u8: 1 shared out, 2 each as much) and the delay down the chain in ticks (u8) for each; see
  * {@link PhysicsLink#inside}); 5, the ragdoll movement parts ({@code [count: u8]} then group (u16), stiffness and
  * damping (u8 each, hundredths) and gravity (u8, hundredths, up to 2) for each; see {@link PhysicsLink.Ragdoll}).
- * Ragdolls are a block of their own so that versions without them read the part as a stiff one.
+ * Ragdolls are a block of their own so that versions without them read the part as a stiff one. 6, the armor parts
+ * that are single elements (as block 1, with the element's index in the model instead of the group's; versions
+ * without it draw those elements as usual).
  *
  * <p>Orbit Cloud stores it as sent and only reads the asset IDs, so every client decodes and validates what other
  * players publish with {@link #decode}.
@@ -60,6 +62,7 @@ public final class EquipCodec {
 	private static final int AVOID_BLOCKS = 3;
 	private static final int INSIDE = 4;
 	private static final int RAGDOLL = 5;
+	private static final int ELEMENT_ARMOR = 6;
 
 	private EquipCodec() {
 	}
@@ -110,14 +113,17 @@ public final class EquipCodec {
 				out.writeShort(animation.frameHeight());
 				out.writeByte(animation.frameTicks());
 			}
-			int armor = Math.min(cosmetic.armor().size(), ArmorPart.MAX_PER_COSMETIC);
-			if (armor > 0) {
-				out.writeByte(ARMOR);
-				out.writeShort(1 + armor * 4);
-				out.writeByte(armor);
-				for (int a = 0; a < armor; a++) {
-					ArmorPart part = cosmetic.armor().get(a);
-					out.writeShort(part.bone());
+			List<ArmorPart> allArmor = cosmetic.armor().subList(0, Math.min(cosmetic.armor().size(), ArmorPart.MAX_PER_COSMETIC));
+			for (int block : new int[] {ARMOR, ELEMENT_ARMOR}) {
+				List<ArmorPart> armor = allArmor.stream().filter(part -> (part.element() >= 0) == (block == ELEMENT_ARMOR)).toList();
+				if (armor.isEmpty()) {
+					continue;
+				}
+				out.writeByte(block);
+				out.writeShort(1 + armor.size() * 4);
+				out.writeByte(armor.size());
+				for (ArmorPart part : armor) {
+					out.writeShort(block == ELEMENT_ARMOR ? part.element() : part.bone());
 					out.writeByte(part.slot().ordinal());
 					out.writeByte(part.hideVanilla() ? 1 : 0);
 				}
@@ -257,7 +263,9 @@ public final class EquipCodec {
 				}
 				int length = in.readUnsignedShort();
 				if (tag == ARMOR) {
-					armor = readArmor(in, length);
+					armor = concat(armor, readArmor(in, length, false));
+				} else if (tag == ELEMENT_ARMOR) {
+					armor = concat(armor, readArmor(in, length, true));
 				} else if (tag == SCALE) {
 					if (length != 2) {
 						throw new ProtocolException("Bad scale");
@@ -346,7 +354,20 @@ public final class EquipCodec {
 		return result;
 	}
 
-	private static List<ArmorPart> readArmor(ByteReader in, int length) throws ProtocolException {
+	private static List<ArmorPart> concat(List<ArmorPart> a, List<ArmorPart> b) throws ProtocolException {
+		if (a.size() + b.size() > ArmorPart.MAX_PER_COSMETIC) {
+			throw new ProtocolException("Too many armor parts");
+		}
+		List<ArmorPart> result = new ArrayList<>(a);
+		result.addAll(b);
+		return result;
+	}
+
+	/**
+	 * Armor parts; for elements, the group is not known here (-1): {@link ArmorPart#bone} is filled in from the model
+	 * where it is drawn (see ArmorDress).
+	 */
+	private static List<ArmorPart> readArmor(ByteReader in, int length, boolean elements) throws ProtocolException {
 		int count = in.readUnsignedByte();
 		if (count > ArmorPart.MAX_PER_COSMETIC || length != 1 + count * 4) {
 			throw new ProtocolException("Bad armor parts");
@@ -359,7 +380,7 @@ public final class EquipCodec {
 			if (slot >= ArmorSlot.count() || (flags & ~1) != 0) {
 				throw new ProtocolException("Bad armor part");
 			}
-			parts.add(new ArmorPart(bone, ArmorSlot.byOrdinal(slot), (flags & 1) != 0));
+			parts.add(elements ? new ArmorPart(-1, ArmorSlot.byOrdinal(slot), (flags & 1) != 0, bone) : new ArmorPart(bone, ArmorSlot.byOrdinal(slot), (flags & 1) != 0));
 		}
 		return parts;
 	}

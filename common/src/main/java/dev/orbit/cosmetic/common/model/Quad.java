@@ -8,6 +8,11 @@ package dev.orbit.cosmetic.common.model;
  * @param uvs u,v for 4 vertices, normalized to 0..1 (8 floats)
  * @param normal unit normal x,y,z
  * @param texture index into {@link CosmeticModel#textures()}
+ * @param element the Blockbench element (cube or mesh) it belongs to, index into {@link CosmeticModel#elements()};
+ *                -1 when not from one
  */
-public record Quad(float[] positions, float[] uvs, float[] normal, int texture) {
+public record Quad(float[] positions, float[] uvs, float[] normal, int texture, int element) {
+	public Quad(float[] positions, float[] uvs, float[] normal, int texture) {
+		this(positions, uvs, normal, texture, -1);
+	}
 }

@@ -60,8 +60,9 @@ public final class CosmeticRenderer {
 		int[] bones = baked.bonesByAnchor.get(anchor);
 		Matrix4f[] matrices = boneMatrices(baked.model().bones(), bones, pose);
 		ArmorDress dress = piece.armor();
-		// Armor groups (and hidden ones) are left to drawArmor.
-		int[] plain = dress == null ? bones : java.util.Arrays.stream(bones).filter(dress::plain).toArray();
+		// Armor groups and elements (and hidden ones) are left to drawArmor.
+		int[] plain = bones;
+		Faces plainFaces = dress == null ? null : (bone, element) -> dress.plain(dress.unit(bone, element));
 		for (int texture = 0; texture < baked.textureCount(); texture++) {
 			if (!usesTexture(baked, plain, texture)) {
 				continue;
@@ -72,7 +73,7 @@ public final class CosmeticRenderer {
 			Identifier image = skin ? piece.skin() : baked.texture(texture, style);
 			OrbitCanvas.Look look = skin ? OrbitCanvas.Look.TRANSLUCENT : baked.look(texture, style);
 			float[] frame = piece.frames() == null || texture >= piece.frames().length ? null : piece.frames()[texture];
-			canvas.draw(poseStack, image, look, (posed, normal, out) -> emit(baked, plain, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), frame));
+			canvas.draw(poseStack, image, look, (posed, normal, out) -> emit(baked, plain, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), frame, plainFaces));
 		}
 		if (dress != null) {
 			drawArmor(baked, piece, dress, bones, matrices, poseStack, canvas, light);
@@ -86,13 +87,16 @@ public final class CosmeticRenderer {
 	 */
 	private static void drawArmor(BakedCosmetic baked, RenderPiece piece, ArmorDress dress, int[] bones, Matrix4f[] matrices, PoseStack poseStack, OrbitCanvas canvas, int light) {
 		int style = piece.style();
-		for (int bone : bones) {
+		for (int group : bones) {
+			for (int bone : dress.units(baked.model(), group)) {
 			if (!dress.armor[bone]) {
 				continue;
 			}
-			int[] one = {bone};
+			int[] one = {group};
+			int unit = bone;
+			Faces faces = (b, element) -> dress.unit(b, element) == unit;
 			for (int texture = 0; texture < baked.textureCount(); texture++) {
-				if (baked.meshes[bone][texture] == null) {
+				if (baked.meshes[group][texture] == null) {
 					continue;
 				}
 				int t = texture;
@@ -101,26 +105,32 @@ public final class CosmeticRenderer {
 				int color = multiply(piece.color(), dress.tint[bone]);
 				boolean glint = dress.glint[bone];
 				if (glint && OrbitCanvas.GLINT_DRAWS_TEXTURE) {
-					canvas.drawGlint(poseStack, image, 0, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), color, null));
+					canvas.drawGlint(poseStack, image, 0, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), color, null, faces));
 				} else {
-					canvas.draw(poseStack, image, OrbitCanvas.Look.ARMOR, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), color, null));
+					canvas.draw(poseStack, image, OrbitCanvas.Look.ARMOR, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), color, null, faces));
 				}
 				int overlay = dress.overlay[bone];
 				if (overlay >= 0) {
 					canvas.draw(poseStack, baked.texture(overlay, style), OrbitCanvas.Look.ARMOR, 1,
-						(posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), null));
+						(posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), null, faces));
 				}
 				int trim = dress.trim[bone];
 				if (trim >= 0) {
 					int trimColor = multiply(piece.color(), dress.trimTint[bone]);
 					canvas.draw(poseStack, baked.texture(trim, style), OrbitCanvas.Look.ARMOR, 2,
-						(posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), trimColor, null));
+						(posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), trimColor, null, faces));
 				}
 				if (glint && !OrbitCanvas.GLINT_DRAWS_TEXTURE) {
-					canvas.drawGlint(poseStack, image, 3, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), null));
+					canvas.drawGlint(poseStack, image, 3, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), null, faces));
 				}
 			}
+			}
 		}
+	}
+
+	/** Which faces of a group to draw, by the element they come from (-1: none). */
+	interface Faces {
+		boolean draws(int bone, int element);
 	}
 
 	/** Two ARGB colours multiplied channel by channel. */
@@ -239,7 +249,7 @@ public final class CosmeticRenderer {
 	 * draws them with another texture as they are.
 	 */
 	private static void emit(BakedCosmetic baked, int[] bones, Matrix4f[] matrices, int texture, Matrix4f pose, Matrix3f poseNormal, OrbitCanvas.Vertices out, int light,
-		int overlay, int color, float @org.jspecify.annotations.Nullable [] frame) {
+		int overlay, int color, float @org.jspecify.annotations.Nullable [] frame, @org.jspecify.annotations.Nullable Faces faces) {
 		Matrix4f position = new Matrix4f();
 		Matrix3f normal = new Matrix3f();
 		Matrix3f boneNormal = new Matrix3f();
@@ -252,7 +262,13 @@ public final class CosmeticRenderer {
 			}
 			position.set(pose).mul(matrices[bone]);
 			normal.set(poseNormal).mul(boneNormal.set(matrices[bone]));
+			int[] elements = baked.quadElements[bone][texture];
 			for (int i = 0; i < mesh.length; i += BakedCosmetic.STRIDE) {
+				if (faces != null && i % (4 * BakedCosmetic.STRIDE) == 0 && !faces.draws(bone, elements[i / (4 * BakedCosmetic.STRIDE)])) {
+					// The whole quad is left out.
+					i += 3 * BakedCosmetic.STRIDE;
+					continue;
+				}
 				position.transformPosition(mesh[i], mesh[i + 1], mesh[i + 2], p);
 				normal.transform(mesh[i + 5], mesh[i + 6], mesh[i + 7], n);
 				float length = n.lengthSquared();

@@ -44,15 +44,16 @@ public final class CosmeticDrawing {
 		ParticleSystem particles = frame.particles;
 		Matrix4f base = frame.base;
 		if (!frame.pieces.isEmpty()) {
+			// Out of the blocks first, so this frame is drawn clear of them.
+			if (!frame.preview && base != null) {
+				avoidBlocks(frame.pieces, body, poseStack, base, player);
+			}
 			CosmeticRenderer.submit(frame.pieces, body, poseStack, canvas, light, null);
 			if (frame.pick != null) {
 				CosmeticRenderer.record(frame.pieces, body, poseStack, frame.pick);
 			}
 			if (particles != null && base != null) {
 				emit(particles, frame.pieces, body, poseStack, base, player, light);
-			}
-			if (!frame.preview && base != null) {
-				avoidBlocks(frame.pieces, body, poseStack, base, player);
 			}
 		} else if (frame.pick != null) {
 			frame.pick.reset();
@@ -125,6 +126,12 @@ public final class CosmeticDrawing {
 					int[] anchorBones = baked.bonesByAnchor.get(bones.get(index).anchor());
 					Matrix4f[] own = matrices.computeIfAbsent(bones.get(index).anchor(), a -> CosmeticRenderer.boneMatrices(bones, anchorBones, piece.pose()));
 					return own[index] == null ? null : avoidPoints(bones, anchorBones, own, index, baked);
+				}
+
+				@Override
+				public Vector3f[] hull(int index) {
+					dev.orbit.cosmetic.common.armor.ArmorDress dress = piece.armor();
+					return dress != null && index < dress.hidden.length && dress.hidden[index] ? new Vector3f[0] : baked.hull(index);
 				}
 			}, level, player.x(), player.y(), player.z());
 		}

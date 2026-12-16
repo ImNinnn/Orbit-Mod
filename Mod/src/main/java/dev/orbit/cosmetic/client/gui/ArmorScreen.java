@@ -165,55 +165,66 @@ public final class ArmorScreen extends OrbitScreen {
 		rows.start(TOP, height - 36, parts.size());
 		for (int row = 0; row < parts.size(); row++) {
 			ArmorPart part = parts.get(row);
+			int unit = part.unit(bones());
 			int r = row;
 			int y = rows.y(row);
 			addRenderableWidget(rows.add(r, FlatCycle.of(left + rowWidth - 304, y, 76, 20, Component.empty(), List.of(ArmorSlot.values()), part.slot(),
 				slot -> Component.translatable("orbit_cosmetic.armor.slot." + slot.id()), slot -> Component.translatable("orbit_cosmetic.armor.slot.tooltip"),
-				slot -> OrbitClient.get().library().setArmor(cosmetic, part.bone(), slot, current(part.bone()).hideVanilla()))));
+				slot -> OrbitClient.get().library().setArmor(cosmetic, unit, slot, current(unit).hideVanilla()))));
 			addRenderableWidget(rows.add(r, FlatCycle.onOff(left + rowWidth - 224, y, 110, 20, Component.translatable("orbit_cosmetic.armor.hide"), part.hideVanilla(),
-				Component.translatable("orbit_cosmetic.armor.hide.tooltip"), v -> OrbitClient.get().library().setArmor(cosmetic, part.bone(), current(part.bone()).slot(), v))));
+				Component.translatable("orbit_cosmetic.armor.hide.tooltip"), v -> OrbitClient.get().library().setArmor(cosmetic, unit, current(unit).slot(), v))));
 			// The same slot and choice on another group.
 			FlatButton copy = addRenderableWidget(rows.add(r, new FlatButton(left + rowWidth - 110, y, 46, 20, Component.translatable("orbit_cosmetic.copy"), null, FlatButton.Style.SECONDARY,
 				b -> Compat.setScreen(new PartTreeScreen(this, cosmetic.model(), other -> slotOf(other) != null, other -> {
-					ArmorPart now = current(part.bone());
-					boolean copied = now != null && other != part.bone() && (slotOf(other) != null || cosmetic.armorParts().size() < ArmorPart.MAX_PER_COSMETIC);
+					ArmorPart now = current(unit);
+					boolean copied = now != null && other != unit && (slotOf(other) != null || cosmetic.armorParts().size() < ArmorPart.MAX_PER_COSMETIC);
 					if (copied) {
 						OrbitClient.get().library().setArmor(cosmetic, other, now.slot(), now.hideVanilla());
 					}
 					CopyTo.report(copied, cosmetic.model(), other);
 					Compat.setScreen(this);
-				})))));
+				}, true)))));
 			copy.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.copy_to.armor")));
 			addRenderableWidget(rows.add(r, new FlatButton(left + rowWidth - 60, y, 60, 20, Component.translatable("orbit_cosmetic.physics.remove"), null, FlatButton.Style.SECONDARY, b -> {
-				OrbitClient.get().library().setArmor(cosmetic, part.bone(), null, false);
+				OrbitClient.get().library().setArmor(cosmetic, unit, null, false);
 				rebuildWidgets();
 			})));
 		}
 
 		int footerY = height - 28;
 		FlatButton add = addRenderableWidget(new FlatButton(width / 2 - 154, footerY, 150, 20, Component.translatable("orbit_cosmetic.armor.add"), "plus", FlatButton.Style.PRIMARY, b ->
-			Compat.setScreen(new PartTreeScreen(this, cosmetic.model(), bone -> slotOf(bone) != null, bone -> {
-				OrbitClient.get().library().setArmor(cosmetic, bone, guessSlot(cosmetic.model().bones().get(bone).name()), false);
+			Compat.setScreen(new PartTreeScreen(this, cosmetic.model(), unit -> slotOf(unit) != null, unit -> {
+				OrbitClient.get().library().setArmor(cosmetic, unit, guessSlot(lastName(PartTreeScreen.path(cosmetic.model(), unit))), false);
 				Compat.setScreen(this);
-			}))));
+			}, true))));
 		add.active = cosmetic.model() != null && parts.size() < ArmorPart.MAX_PER_COSMETIC;
 		addRenderableWidget(new FlatButton(width / 2 + 4, footerY, 150, 20, CommonComponents.GUI_DONE, null, FlatButton.Style.SECONDARY, b -> onClose()));
 	}
 
-	/** The slot a group is armor for, or null. */
-	private ArmorSlot slotOf(int bone) {
-		ArmorPart part = current(bone);
+	/** The slot a group or element (see ArmorPart#unit) is armor for, or null. */
+	private ArmorSlot slotOf(int unit) {
+		ArmorPart part = current(unit);
 		return part == null ? null : part.slot();
 	}
 
-	/** A group's armor part as saved now, or null. */
-	private ArmorPart current(int bone) {
+	/** A group's or element's armor part as saved now, or null. */
+	private ArmorPart current(int unit) {
 		for (ArmorPart part : cosmetic.armorParts()) {
-			if (part.bone() == bone) {
+			if (part.unit(bones()) == unit) {
 				return part;
 			}
 		}
 		return null;
+	}
+
+	private int bones() {
+		return cosmetic.model() == null ? 0 : cosmetic.model().bones().size();
+	}
+
+	/** The last name of a path ("BODY > chest > plate" gives "plate"). */
+	private static String lastName(String path) {
+		int at = path.lastIndexOf(" > ");
+		return at < 0 ? path : path.substring(at + 3);
 	}
 
 	/** A first slot for a group from its name (Figura models name them HelmetPivot, LeftBootPivot...); chest otherwise. */
@@ -286,7 +297,7 @@ public final class ArmorScreen extends OrbitScreen {
 		}
 		for (int row = 0; row < parts.size(); row++) {
 			if (rows.shown(row)) {
-				graphics.text(font, ScrollRows.tail(font, PartTreeScreen.path(cosmetic.model(), parts.get(row).bone()), rowWidth - 310), left, rows.y(row) + 6, Theme.TEXT);
+				graphics.text(font, ScrollRows.tail(font, PartTreeScreen.path(cosmetic.model(), parts.get(row).unit(bones())), rowWidth - 310), left, rows.y(row) + 6, Theme.TEXT);
 			}
 		}
 		rows.drawBar(graphics, left + rowWidth + 4);
