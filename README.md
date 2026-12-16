@@ -766,10 +766,12 @@ it live: set its speed forward, sideways and up under it, and the background mov
 editor and each armor part have the same button.
 
 **Avoid blocks**, under the axes, keeps a part out of blocks, turning it about its pivot up to the angle set: a tail
-lies on the floor, wings fold along a wall. Every frame, before the part is drawn, it starts from its animated pose
-and turns by the smallest angle that takes the corners of its cubes out of the blocks, so the animation still plays as
-well as it can and nothing clips, even running along a wall; with nothing in the way it is as animated (easing back
-over a few frames). The whole part is checked, groups inside it included, so for a stiff chain (a tendril made of
+lies on the floor, wings fold along a wall, a tendril slides around a corner like a rope. The part keeps a turn on top
+of its animation from frame to frame: when a block comes into the corners of its cubes, the turn grows from where it
+is by the smallest angle that takes them out (only if that leaves it less deep in blocks, so in a tight space it stays
+still); when it is clear, it eases back toward the animation only as far as stays clear, resting against what it
+touches and sliding along it. Turns change smoothly (at most 720° a second) and in the frame they are drawn, so the
+animation still plays as well as it can and nothing clips, even running along a wall. The whole part is checked, groups inside it included, so for a stiff chain (a tendril made of
 segments) setting it on the first group is enough; groups inside can avoid blocks too, to curl along what they touch.
 The deepest parts are solved first: in a chain the tip turns, and the groups before it only as much as the tip could
 not. Hidden armor parts are not checked. Only players within 32 blocks are checked.

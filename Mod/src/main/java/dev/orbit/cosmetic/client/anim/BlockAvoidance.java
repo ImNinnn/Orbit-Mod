@@ -18,24 +18,33 @@ import java.util.List;
 
 /**
  * Keeps a worn cosmetic's movement parts out of blocks (PhysicsLink#avoidBlocks): a tail lies on the floor, wings
- * fold along a wall. Every frame, before the cosmetic is drawn, each part starts from its animated pose; when corners
- * of it (or of the groups inside it) are inside a block's collision shape, it turns about its pivot by the smallest
- * angle that takes them out, up to its limit, so the animation still plays as well as it can and nothing clips even
- * when running along a wall. With no block in the way it is as animated (easing back over a few frames, so it does
- * not snap). The deepest parts are solved first: in a chain the tip turns, and the groups before it only as much as
- * the tip could not.
+ * fold along a wall, a tendril slides around a corner like a rope. Each part keeps a turn about its pivot on top of
+ * its animated pose, carried from frame to frame. Every frame, before the cosmetic is drawn:
+ * <ul>
+ *   <li>when corners of it (or of the groups inside it) are inside a block's collision shape, the turn grows from
+ *   where it is by the smallest angle that takes them out, kept only if it leaves the part less deep in blocks (so in
+ *   a tight space it stays still rather than jumping between ways out);</li>
+ *   <li>when it is clear, the turn eases back toward the animation, only as far as stays clear: the part rests
+ *   against what it touches and slides along it as the wearer or the animation moves.</li>
+ * </ul>
+ * The turn changes by at most {@link #SPEED} a second and stays within the part's limit. The deepest parts are
+ * solved first: in a chain the tip turns, and the groups before it only as much as the tip could not.
  * <p>
  * Ragdoll parts (PhysicsLink.Inside#RAGDOLL) are simulated here too ({@link RagdollChains}).
  */
 public final class BlockAvoidance {
-	/** How quickly a turn that is no longer needed goes back to the animated pose, per second. */
-	private static final float RELEASE = 20;
+	/** How quickly a part goes back to its animation when nothing is in the way, per second. */
+	private static final float RELEASE = 12;
+	/** How fast the turn may change, in radians per second (fast enough for wings when running along a wall). */
+	private static final float SPEED = (float) Math.toRadians(720);
 	/** How far outside a block's face points are put (blocks). */
 	private static final float OUTSIDE = 0.01F;
 	/** Turns tried per part and frame (each takes out the point that needs the most). */
 	private static final int PASSES = 4;
 	/** At most this many points are checked for a part (its own corners first, then the groups inside it). */
 	private static final int MAX_POINTS = 48;
+	/** Points closer to the pivot than this (blocks) are not checked: turning hardly moves them. */
+	private static final float NEAR_PIVOT = 1 / 16F;
 
 	private int[] bones = new int[0];
 	private float[] limits = new float[0];
@@ -118,8 +127,8 @@ public final class BlockAvoidance {
 	}
 
 	/**
-	 * Turns the parts out of the blocks where they are about to be drawn, in {@code pose} itself (a pose drawn twice
-	 * is solved again from the animated pose).
+	 * Moves each part's turn for this frame and puts it in {@code pose} itself, just before the pose is drawn (a pose
+	 * drawn twice gets the same turns again).
 	 *
 	 * @param x where the wearer stands in the world (Placement's space is from there)
 	 */
@@ -127,55 +136,180 @@ public final class BlockAvoidance {
 		long now = System.nanoTime();
 		float seconds = lastNanos == 0 ? 0 : Math.min(0.1F, (now - lastNanos) / 1.0e9F);
 		lastNanos = now;
-		// Back to the animated pose before anything is placed.
+		// The turns as they were, in the pose, before anything is placed: groups are placed inside turned parents.
 		for (int i = 0; i < bones.length; i++) {
-			pose.add(bones[i], PoseBuffer.ROTATION, -applied[i][0], -applied[i][1], -applied[i][2]);
-			java.util.Arrays.fill(applied[i], 0);
+			setTurn(allBones.get(bones[i]), i, turns[i], pose);
 		}
 		if (seconds > 0) {
 			ragdolls.update(allBones, pose, placement, level, x, y, z, seconds);
 		}
+		if (seconds <= 0) {
+			return;
+		}
 		Where where = new Where(level, x, y, z);
-		float release = seconds <= 0 ? 0 : 1 - (float) Math.exp(-RELEASE * seconds);
-		// Deepest first (bones come after their parents): the parents' placements stay as animated until their turn.
+		float release = 1 - (float) Math.exp(-RELEASE * seconds);
+		float maxStep = SPEED * seconds;
+		// Deepest first (bones come after their parents): a parent's placement does not change until its own turn.
 		for (int i = bones.length - 1; i >= 0; i--) {
 			Bone bone = allBones.get(bones[i]);
 			Matrix4f parent = placement.parent(bones[i]);
 			if (parent == null) {
-				turns[i].identity();
 				continue;
 			}
-			int o = bone.index() * 3;
-			float rx = bone.rotX() + pose.rotation[o];
-			float ry = bone.rotY() + pose.rotation[o + 1];
-			float rz = bone.rotZ() + pose.rotation[o + 2];
-			Matrix4f joint = new Matrix4f(parent).translate((bone.pivotX() + pose.position[o]) / 16F, (bone.pivotY() + pose.position[o + 1]) / 16F,
-				(bone.pivotZ() + pose.position[o + 2]) / 16F);
-			Matrix4f posed = new Matrix4f(joint).rotate(new Quaternionf().rotationZYX(rz, ry, rx)).scale(pose.scale[o], pose.scale[o + 1], pose.scale[o + 2]);
-			List<Vector3f> points = points(allBones, bone.index(), posed, pose, placement);
-			Vector3f pivot = joint.transformPosition(new Vector3f());
-			Quaternionf needed = solve(where, pivot, points, limits[i]);
-			// The turn in the parent's own axes (the parent's transform may be mirrored, as entity models are).
-			Matrix3f axes = new Matrix3f();
-			parent.get3x3(axes);
-			Matrix3f local = new Matrix3f(axes).invert().mul(new Matrix3f().set(needed)).mul(axes);
-			Quaternionf target = local.getNormalizedRotation(new Quaternionf());
-			// More turn is taken at once; less eases back.
-			Quaternionf turn = turns[i];
-			if (angle(target) >= angle(turn) - 1.0e-4F || release <= 0) {
-				turn.set(target);
-			} else {
-				turn.slerp(target, release);
+			Part part = new Part(where, bone, parent, pose, applied[i], points(allBones, bone.index(), new Matrix4f(), pose, placement));
+			Quaternionf turn = new Quaternionf(turns[i]);
+			float depth = part.depth(turn);
+			if (depth > 0) {
+				// Out of what it went into, from where it is.
+				Quaternionf out = part.local(solve(where, part.pivot(), part.world(turn), Float.MAX_VALUE)).mul(turn);
+				out = limit(turn, out, maxStep, limits[i]);
+				for (int tries = 0; tries < 2; tries++) {
+					float outDepth = part.depth(out);
+					if (outDepth < depth - 1.0e-4F) {
+						turn.set(out);
+						depth = outDepth;
+						break;
+					}
+					out = new Quaternionf(turn).slerp(out, 0.5F);
+				}
 			}
-			if (angle(turn) < 1.0e-4F) {
-				turn.identity();
-				continue;
+			if (depth <= 0 && angle(turn) > 0) {
+				// Back toward the animation, as far as stays clear.
+				float t = release;
+				for (int tries = 0; tries < 4; tries++, t /= 2) {
+					Quaternionf back = limit(turn, new Quaternionf(turn).slerp(new Quaternionf(), t), maxStep, limits[i]);
+					if (part.depth(back) <= 0) {
+						turn.set(back);
+						break;
+					}
+				}
+				if (angle(turn) < 1.0e-3F) {
+					turn.identity();
+				}
 			}
-			Vector3f angles = new Quaternionf(turn).mul(new Quaternionf().rotationZYX(rz, ry, rx)).getEulerAnglesZYX(new Vector3f());
-			float[] add = {wrap(angles.x - rx), wrap(angles.y - ry), wrap(angles.z - rz)};
-			pose.add(bone.index(), PoseBuffer.ROTATION, add[0], add[1], add[2]);
-			applied[i] = add;
+			turns[i].set(turn);
+			setTurn(bone, i, turn, pose);
 		}
+	}
+
+	/** At most {@code step} away from {@code from}, and at most {@code limit} from the animation. */
+	private static Quaternionf limit(Quaternionf from, Quaternionf to, float step, float limit) {
+		Quaternionf result = new Quaternionf(to);
+		float total = angle(result);
+		if (total > limit) {
+			result = new Quaternionf().slerp(result, limit / total);
+		}
+		float moved = angle(new Quaternionf(from).conjugate().mul(result));
+		if (moved > step) {
+			result = new Quaternionf(from).slerp(result, step / moved);
+		}
+		return result;
+	}
+
+	/** Puts a part's turn in the pose in place of the one there. */
+	private void setTurn(Bone bone, int i, Quaternionf turn, PoseBuffer pose) {
+		int o = bone.index() * 3;
+		float[] was = applied[i];
+		float rx = bone.rotX() + pose.rotation[o] - was[0];
+		float ry = bone.rotY() + pose.rotation[o + 1] - was[1];
+		float rz = bone.rotZ() + pose.rotation[o + 2] - was[2];
+		float[] add = {0, 0, 0};
+		if (angle(turn) > 0) {
+			Vector3f angles = new Quaternionf(turn).mul(new Quaternionf().rotationZYX(rz, ry, rx)).getEulerAnglesZYX(new Vector3f());
+			add = new float[] {wrap(angles.x - rx), wrap(angles.y - ry), wrap(angles.z - rz)};
+		}
+		pose.add(bone.index(), PoseBuffer.ROTATION, add[0] - was[0], add[1] - was[1], add[2] - was[2]);
+		applied[i] = add;
+	}
+
+	/**
+	 * One part this frame: where its joint is, its animated rotation, and its points (and those of the groups inside
+	 * it) in its own space, to try turns with.
+	 */
+	private static final class Part {
+		private final Where where;
+		private final Matrix4f joint;
+		private final Matrix3f axes = new Matrix3f();
+		private final Matrix3f back;
+		private final Quaternionf animated;
+		private final Vector3f scale;
+		private final List<Vector3f> points;
+
+		Part(Where where, Bone bone, Matrix4f parent, PoseBuffer pose, float[] applied, List<Vector3f> points) {
+			this.where = where;
+			int o = bone.index() * 3;
+			joint = new Matrix4f(parent).translate((bone.pivotX() + pose.position[o]) / 16F, (bone.pivotY() + pose.position[o + 1]) / 16F,
+				(bone.pivotZ() + pose.position[o + 2]) / 16F);
+			animated = new Quaternionf().rotationZYX(bone.rotZ() + pose.rotation[o + 2] - applied[2], bone.rotY() + pose.rotation[o + 1] - applied[1],
+				bone.rotX() + pose.rotation[o] - applied[0]);
+			scale = new Vector3f(pose.scale[o], pose.scale[o + 1], pose.scale[o + 2]);
+			parent.get3x3(axes);
+			back = new Matrix3f(axes).invert();
+			List<Vector3f> far = new ArrayList<>();
+			for (Vector3f point : points) {
+				if (point.length() * Math.max(scale.x, Math.max(scale.y, scale.z)) >= NEAR_PIVOT) {
+					far.add(point);
+				}
+			}
+			this.points = far;
+		}
+
+		Vector3f pivot() {
+			return joint.transformPosition(new Vector3f());
+		}
+
+		/** The points in the wearer's space with a turn (in the parent's space). */
+		List<Vector3f> world(Quaternionf turn) {
+			Matrix4f posed = new Matrix4f(joint).rotate(new Quaternionf(turn).mul(animated)).scale(scale);
+			List<Vector3f> result = new ArrayList<>(points.size());
+			for (Vector3f point : points) {
+				result.add(posed.transformPosition(new Vector3f(point)));
+			}
+			return result;
+		}
+
+		/** How deep the points are in blocks altogether with a turn (0: clear). */
+		float depth(Quaternionf turn) {
+			float total = 0;
+			for (Vector3f point : world(turn)) {
+				total += BlockAvoidance.depth(where, point);
+			}
+			return total;
+		}
+
+		/** A turn in world axes as a turn in the parent's space (its transform may be mirrored, as entity models are). */
+		Quaternionf local(Quaternionf world) {
+			return new Matrix3f(back).mul(new Matrix3f().set(world)).mul(axes).getNormalizedRotation(new Quaternionf());
+		}
+	}
+
+	/** How far a point (the wearer's space) is inside a block: to the nearest face that opens onto free space. */
+	private static float depth(Where where, Vector3f point) {
+		double px = where.x + point.x;
+		double py = where.y + point.y;
+		double pz = where.z + point.z;
+		BlockPos pos = BlockPos.containing(px, py, pz);
+		AABB box = boxAt(where.level, pos, px, py, pz);
+		if (box == null) {
+			return 0;
+		}
+		double lx = px - pos.getX();
+		double ly = py - pos.getY();
+		double lz = pz - pos.getZ();
+		double[] depth = {lx - box.minX, box.maxX - lx, ly - box.minY, box.maxY - ly, lz - box.minZ, box.maxZ - lz};
+		double best = Double.MAX_VALUE;
+		double any = Double.MAX_VALUE;
+		for (int face = 0; face < 6; face++) {
+			any = Math.min(any, depth[face]);
+			double out = depth[face] + OUTSIDE;
+			double ox = px + (face == 0 ? -out : face == 1 ? out : 0);
+			double oy = py + (face == 2 ? -out : face == 3 ? out : 0);
+			double oz = pz + (face == 4 ? -out : face == 5 ? out : 0);
+			if (depth[face] < best && boxAt(where.level, BlockPos.containing(ox, oy, oz), ox, oy, oz) == null) {
+				best = depth[face];
+			}
+		}
+		return (float) (best == Double.MAX_VALUE ? any + 1 : best) + OUTSIDE;
 	}
 
 	/**

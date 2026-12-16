@@ -52,7 +52,7 @@
 	"orbit_cosmetic.physics.avoid_blocks": "Avoid blocks",
 	"orbit_cosmetic.physics.avoid_blocks.off": "Off: goes through blocks",
 	"orbit_cosmetic.physics.avoid_blocks.max": "Bends up to %s°",
-	"orbit_cosmetic.physics.avoid_blocks.tooltip": "Keeps the part (a tail, wings, a cape) out of blocks: every frame it turns just enough to get out, up to this angle, while its animation keeps playing as well as it can. Groups inside it are checked too; the deepest turn first: in a chain the tip, then the groups before it only as much as needed.",
+	"orbit_cosmetic.physics.avoid_blocks.tooltip": "Keeps the part (a tail, wings, a cape) out of blocks, up to this angle: it turns just enough to get out and slides along what it touches, easing back to its animation when clear, while the animation keeps playing as well as it can. Groups inside it are checked too; the deepest turn first: in a chain the tip, then the groups before it only as much as needed.",
 	"orbit_cosmetic.physics.inside": "Chain",
 	"orbit_cosmetic.physics.inside.off": "Stiff",
 	"orbit_cosmetic.physics.inside.off.tooltip": "Only this group moves; the groups inside it go along, stiffly. Share it out or Each as much move every group inside too, so a tail made of segments curls.",
