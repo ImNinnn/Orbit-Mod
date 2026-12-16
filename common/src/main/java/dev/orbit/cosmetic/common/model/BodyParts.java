@@ -21,8 +21,8 @@ public final class BodyParts {
 	/** How much bigger than the vanilla part the box a cosmetic must draw something in to hide it is, on every axis. */
 	public static final float MAX_GROWTH = 1.5F;
 	/** How much a cosmetic may scale the player's look. */
-	public static final float MIN_SCALE = 0.25F;
-	public static final float MAX_SCALE = 2.0F;
+	public static final float MIN_SCALE = 0.75F;
+	public static final float MAX_SCALE = 1.5F;
 
 	/** Whether a part can be hidden, and if not, why. */
 	public enum Check {
@@ -111,7 +111,7 @@ public final class BodyParts {
 		float[][] result = new float[Anchor.values().length][];
 		for (Bone bone : model.bones()) {
 			Anchor anchor = bone.anchor();
-			if (bone.parent() >= 0 || anchor == Anchor.ROOT || result[anchor.ordinal()] != null) {
+			if (bone.parent() >= 0 || !anchor.isBodyPart() || result[anchor.ordinal()] != null) {
 				continue;
 			}
 			if (Math.abs(bone.pivotX()) + Math.abs(bone.pivotY()) + Math.abs(bone.pivotZ()) > 0.001F) {

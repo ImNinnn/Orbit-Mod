@@ -79,7 +79,7 @@ public final class EmotePoser {
 	/** Hides the player's parts cosmetics hide (bits of {@link Anchor#ordinal()}); shown ones stay as they are. */
 	public static void hide(PlayerBody model, int parts) {
 		for (Anchor anchor : Anchor.values()) {
-			if (anchor != Anchor.ROOT && (parts & 1 << anchor.ordinal()) != 0) {
+			if (anchor.isBodyPart() && (parts & 1 << anchor.ordinal()) != 0) {
 				model.setVisible(anchor, false);
 			}
 		}

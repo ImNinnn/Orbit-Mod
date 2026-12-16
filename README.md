@@ -671,7 +671,10 @@ already in your User Catalog, so just edit it (and rename the folder and file to
 * `example_top_hat` under `HEAD`, with Export turned off so the template itself renders nothing.
 * An example `idle` animation and a blank `cosmetic_texture.png`.
 
-Geometry outside the anchor groups follows only the player's position and body rotation.
+Geometry outside the anchor groups follows only the player's position: it keeps its direction in the world when the
+player turns (a planet circling the player). Put it in a group named `ROTATION` to have it turn with the player's body
+too (an emote's props always do). A group animated with Blockbench's **Rotate in global space** ignores its parent
+groups' turns while the animation plays (a planet's ring keeps its tilt while the planet spins).
 
 A texture named `player` or `skin` (any case, with or without `.png`) is drawn with the skin of whoever wears it, on
 every kind of cosmetic: map faces onto it like a skin to show the player's own skin on your model (an extra arm with

@@ -43,6 +43,7 @@ public final class CosmeticDrawing {
 	public static void draw(PlayerState player, PlayerFrame frame, PlayerBody body, PoseStack poseStack, OrbitCanvas canvas, int light) {
 		ParticleSystem particles = frame.particles;
 		Matrix4f base = frame.base;
+		body.turnedBy(player.bodyRot());
 		if (!frame.pieces.isEmpty()) {
 			// Out of the blocks first, so this frame is drawn clear of them.
 			if (!frame.preview && base != null) {
@@ -108,8 +109,7 @@ public final class CosmeticDrawing {
 					}
 					Matrix4f part = parts.computeIfAbsent(anchor, a -> {
 						poseStack.pushPose();
-						model.moveTo(a, poseStack);
-						piece.unshift(a, poseStack);
+						CosmeticRenderer.place(model, piece, a, poseStack);
 						Matrix4f m = new Matrix4f(toWearer).mul(poseStack.last().pose());
 						poseStack.popPose();
 						return m;
@@ -205,8 +205,7 @@ public final class CosmeticDrawing {
 					continue;
 				}
 				poseStack.pushPose();
-				model.moveTo(bone.anchor(), poseStack);
-				piece.unshift(bone.anchor(), poseStack);
+				CosmeticRenderer.place(model, piece, bone.anchor(), poseStack);
 				Vector3f at = poseStack.last().pose().transformPosition(matrices[bone.index()].transformPosition(new Vector3f()));
 				poseStack.popPose();
 				if (toPlayer == null) {

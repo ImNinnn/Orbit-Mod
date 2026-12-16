@@ -25,12 +25,12 @@ import java.util.List;
  */
 public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<ParticleSettings> particles, int overlay, int color, int anchors,
 	int hides, @Nullable Identifier skin, float @Nullable [][] frames, @Nullable ArmorDress armor, @Nullable BlockAvoidance avoid,
-	List<dev.orbit.cosmetic.common.anim.TextureAnimation> animations) {
+	List<dev.orbit.cosmetic.common.anim.TextureAnimation> animations, boolean emote) {
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int ALL_ANCHORS = (1 << Anchor.values().length) - 1;
 
 	public RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<ParticleSettings> particles) {
-		this(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, WHITE, ALL_ANCHORS, 0, null, null, null, null, List.of());
+		this(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, WHITE, ALL_ANCHORS, 0, null, null, null, null, List.of(), false);
 	}
 
 	public RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style) {
@@ -49,12 +49,12 @@ public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<
 
 	/** Hovered in a menu: slightly whitened. */
 	public RenderPiece hovered() {
-		return new RenderPiece(baked, pose, style, particles, OverlayTexture.pack(OverlayTexture.u(0.3F), OverlayTexture.v(false)), WHITE, anchors, hides, skin, frames, armor, avoid, animations);
+		return new RenderPiece(baked, pose, style, particles, OverlayTexture.pack(OverlayTexture.u(0.3F), OverlayTexture.v(false)), WHITE, anchors, hides, skin, frames, armor, avoid, animations, emote);
 	}
 
 	/** Selected in a menu: slightly reddened. */
 	public RenderPiece selected() {
-		return new RenderPiece(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, 0xFFFFC4C4, anchors, hides, skin, frames, armor, avoid, animations);
+		return new RenderPiece(baked, pose, style, particles, OverlayTexture.NO_OVERLAY, 0xFFFFC4C4, anchors, hides, skin, frames, armor, avoid, animations, emote);
 	}
 
 	/**
@@ -94,7 +94,7 @@ public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<
 
 	/** Hiding these parts of the player (bits of {@link Anchor#ordinal()}), its own drawn in their place. */
 	public RenderPiece hiding(int parts) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, parts, skin, frames, armor, avoid, animations);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, parts, skin, frames, armor, avoid, animations, emote);
 	}
 
 	/**
@@ -102,12 +102,12 @@ public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<
 	 * texture of the model, or null.
 	 */
 	public RenderPiece withFrames(float @Nullable [][] value) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, hides, skin, value, armor, avoid, animations);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, hides, skin, value, armor, avoid, animations, emote);
 	}
 
 	/** The animated textures, which particles showing one of them play from their own start (see #frames for faces). */
 	public RenderPiece withAnimations(List<dev.orbit.cosmetic.common.anim.TextureAnimation> value) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, hides, skin, frames, armor, avoid, value);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, hides, skin, frames, armor, avoid, value, emote);
 	}
 
 	/**
@@ -119,16 +119,24 @@ public record RenderPiece(BakedCosmetic baked, PoseBuffer pose, int style, List<
 		return animation == null || texture < 0 || texture >= baked.model().textures().size() ? null : animation.sheet(baked.model().textures().get(texture));
 	}
 
+	/**
+	 * An emote's props: their groups outside the body parts turn with the player (in a cosmetic, those keep their
+	 * direction in the world unless they are in a ROTATION group).
+	 */
+	public RenderPiece asEmote() {
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, hides, skin, frames, armor, avoid, animations, true);
+	}
+
 	public RenderPiece withSkin(@Nullable Identifier value) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, hides, value, frames, armor, avoid, animations);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, hides, value, frames, armor, avoid, animations, emote);
 	}
 
 	public RenderPiece withAvoid(@Nullable BlockAvoidance value) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, hides, skin, frames, armor, value, animations);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, hides, skin, frames, armor, value, animations, emote);
 	}
 
 	public RenderPiece withArmor(@Nullable ArmorDress value) {
-		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, hides, skin, frames, value, avoid, animations);
+		return new RenderPiece(baked, pose, style, particles, overlay, color, anchors, hides, skin, frames, value, avoid, animations, emote);
 	}
 
 	/** Minecraft's own armor pieces this cosmetic hides on its wearer (bits of ArmorSlot#bit). */

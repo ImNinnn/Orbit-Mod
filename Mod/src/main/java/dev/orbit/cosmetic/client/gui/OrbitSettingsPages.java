@@ -67,7 +67,6 @@ public final class OrbitSettingsPages {
 					page.action("update_now", () -> Component.translatable("orbit_cosmetic.settings.update_now.button", dev.orbit.cosmetic.client.Updates.available()),
 						() -> Compat.setScreen(new UpdatePromptScreen(page.screen())));
 				}
-				page.action("setup", () -> Component.translatable("orbit_cosmetic.settings.setup.open"), () -> Compat.setScreen(new SetupScreen(page.screen())));
 				page.action("tutorial", () -> Component.translatable("orbit_cosmetic.settings.tutorial.open"), () -> Compat.setScreen(new TutorialScreen(page.screen())));
 				page.action("hud", () -> Component.translatable("orbit_cosmetic.settings.hud.open"),
 					() -> dev.orbit.cosmetic.client.hud.HudEditorScreen.open(page.screen()));

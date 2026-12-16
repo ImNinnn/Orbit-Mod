@@ -85,6 +85,31 @@ public final class PlayerBody {
 		//?}
 	}
 
+	/** The body rotation the player is drawn with (degrees), which ROOT groups undo; NaN: not known. */
+	private float bodyRot = Float.NaN;
+
+	/** The body rotation the player is drawn with, in degrees (see {@link #unturn}). */
+	public PlayerBody turnedBy(float degrees) {
+		bodyRot = degrees;
+		return this;
+	}
+
+	/**
+	 * Undoes the player's body rotation on a pose stack moved to the {@link Anchor#ROOT} part, so what hangs from it
+	 * keeps one direction in the world: the one it has when the player faces south. The model's space is upside
+	 * down (scaled by -1 on X and Y), which turns the rotation's direction round.
+	 */
+	public void unturn(PoseStack poseStack) {
+		if (!Float.isNaN(bodyRot)) {
+			// A matrix: PoseStack's quaternion method is named differently in each version.
+			//? if >=1.20.2 {
+			poseStack.mulPose(new org.joml.Matrix4f().rotationY((float) Math.toRadians(-bodyRot)));
+			//?} else {
+			/*poseStack.mulPoseMatrix(new org.joml.Matrix4f().rotationY((float) Math.toRadians(-bodyRot)));
+			*///?}
+		}
+	}
+
 	/** Moves a pose stack by a body part's own transform only (first-person arms, drawn without the rest of the body). */
 	public void moveToAlone(Anchor anchor, PoseStack poseStack) {
 		part(anchor).translateAndRotate(poseStack);
@@ -271,7 +296,7 @@ public final class PlayerBody {
 			case RIGHT_ARM -> model.rightArm;
 			case LEFT_LEG -> model.leftLeg;
 			case RIGHT_LEG -> model.rightLeg;
-			case ROOT -> root();
+			case ROOT, ROTATION -> root();
 		};
 	}
 

@@ -81,7 +81,8 @@
 						<tr><td><code>LEFT_ARM</code></td><td>Left arm</td><td>-5, 22, 0</td></tr>
 						<tr><td><code>RIGHT_LEG</code></td><td>Right leg</td><td>1.9, 12, 0</td></tr>
 						<tr><td><code>LEFT_LEG</code></td><td>Left leg</td><td>-1.9, 12, 0</td></tr>
-						<tr><td>anything else</td><td>The player's position and body turn only</td><td>0, 0, 0 (between the feet)</td></tr>
+						<tr><td><code>ROTATION</code></td><td>The player's position and body turn only</td><td>0, 24, 0</td></tr>
+						<tr><td>anything else</td><td>The player's position only: it keeps its direction in the world when the player turns (a planet circling the player)</td><td>0, 0, 0 (between the feet)</td></tr>
 					</tbody>
 				</table>
 			</div>
@@ -90,6 +91,7 @@
 
 			<h2 id="animations">Animations</h2>
 			<p>Make animations in Blockbench's Animate tab as usual: rotation, position and scale keyframes with linear, step, smooth or bezier curves, and Molang expressions. Then select the cosmetic in the Orbit menu and click <strong>Animations</strong>.</p>
+			<p>A group animated with <strong>Rotate in global space</strong> (Blockbench's animator option) ignores its parent groups' turns while the animation plays, as in Blockbench: a planet's ring keeps its tilt while the planet spins.</p>
 			<div class="table-wrap">
 				<table>
 					<thead><tr><th>Setting</th><th>What it does</th></tr></thead>
@@ -136,7 +138,7 @@
 
 			<h2 id="body-parts">Hiding the player's parts</h2>
 			<p>Any cosmetic can hide parts of the player and draw its own in their place: a pirate arm instead of yours, a robot head, or a whole new body. It works in the world, in menus, in first person (a hidden arm is drawn by the cosmetic as your hand), during emotes and with model mods such as Entity Model Features and Fresh Animations.</p>
-			<p>A cosmetic's <strong>Settings</strong> → <strong>Player</strong> tab has a <strong>Hide</strong> switch for each of the six parts, and the player's size (0.25× to 2×, only the look). In its settings file: <code>"player": {"hide": {"RIGHT_ARM": true}, "scale": 1.5}</code>.</p>
+			<p>A cosmetic's <strong>Settings</strong> → <strong>Player</strong> tab has a <strong>Hide</strong> switch for each of the six parts, and the player's size (0.75× to 1.5×, only the look). In its settings file: <code>"player": {"hide": {"RIGHT_ARM": true}, "scale": 1.5}</code>.</p>
 			<ul>
 				<li>A part can only be hidden when the cosmetic draws something where the player's own part is; otherwise the player's own part shows.</li>
 				<li>Where a part is hidden, its group's origin is the joint the part turns around: move it to make the part turn somewhere else. Held items and armor follow.</li>

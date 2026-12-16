@@ -108,7 +108,7 @@ public abstract class PlayerModelMixin {
 		float[] pose = new float[9];
 		for (Anchor anchor : Anchor.values()) {
 			int o = anchor.ordinal() * 3;
-			if (anchor == Anchor.ROOT || shifts[o] == 0 && shifts[o + 1] == 0 && shifts[o + 2] == 0) {
+			if (!anchor.isBodyPart() || shifts[o] == 0 && shifts[o + 1] == 0 && shifts[o + 2] == 0) {
 				continue;
 			}
 			model.transform(anchor, pose);

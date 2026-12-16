@@ -53,16 +53,17 @@ public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Insid
 	 *
 	 * @param stiffness 0 hangs loose like a rope, 1 springs back to the modelled pose almost at once
 	 * @param gravity how strongly it falls, 1 as things fall in the game, up to {@link #MAX_GRAVITY}
-	 * @param damping 0 swings on and on, 1 settles at once
+	 * @param damping 0 swings on and on, 1 settles quickly, up to {@link #MAX_DAMPING} (stiff as if in honey)
 	 */
 	public record Ragdoll(float stiffness, float gravity, float damping) {
 		public static final float MAX_GRAVITY = 2;
+		public static final float MAX_DAMPING = 3;
 		public static final Ragdoll DEFAULT = new Ragdoll(0.3F, 1, 0.3F);
 
 		public Ragdoll {
 			stiffness = clamp01(stiffness, 0.3F);
 			gravity = Float.isFinite(gravity) ? Math.max(0, Math.min(MAX_GRAVITY, gravity)) : 1;
-			damping = clamp01(damping, 0.3F);
+			damping = Float.isFinite(damping) ? Math.max(0, Math.min(MAX_DAMPING, damping)) : 0.3F;
 		}
 
 		private static float clamp01(float value, float fallback) {

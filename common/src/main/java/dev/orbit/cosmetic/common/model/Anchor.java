@@ -2,7 +2,8 @@ package dev.orbit.cosmetic.common.model;
 
 /**
  * Body parts a cosmetic can attach to. The exact, case-sensitive Blockbench group names are the enum names
- * (except {@link #ROOT}, which is used for geometry outside every anchor group).
+ * (except {@link #ROOT}, which is used for geometry outside every anchor group). {@link #ROTATION} is not a body
+ * part: a group that follows the player's position and body rotation.
  *
  * <p>The pivot of each anchor is given in Blockbench coordinates (pixels, Y up, origin at the feet, player
  * facing north / -Z) and matches the vanilla wide-arm player model. See docs/COORDINATES.md.
@@ -14,8 +15,13 @@ public enum Anchor {
 	RIGHT_ARM(5, 22, 0),
 	LEFT_LEG(-1.9f, 12, 0),
 	RIGHT_LEG(1.9f, 12, 0),
-	/** Player-root geometry: follows the player's position and body rotation only. */
-	ROOT(0, 24, 0);
+	/**
+	 * Geometry outside every anchor group: in a cosmetic it follows the player's position but keeps its direction in
+	 * the world (a planet's ring does not swing round when the player turns); emote props also turn with the player.
+	 */
+	ROOT(0, 24, 0),
+	/** A ROTATION group: follows the player's position and body rotation, without a body part's movement. */
+	ROTATION(0, 24, 0);
 
 	private static final Anchor[] VALUES = values();
 
@@ -43,7 +49,7 @@ public enum Anchor {
 	}
 
 	public boolean isBodyPart() {
-		return this != ROOT;
+		return this != ROOT && this != ROTATION;
 	}
 
 	/** @return the anchor for an exact group name, or null. {@code ROOT} is not a valid group name. */

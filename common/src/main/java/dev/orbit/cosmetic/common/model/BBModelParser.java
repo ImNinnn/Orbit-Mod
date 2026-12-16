@@ -184,6 +184,9 @@ public final class BBModelParser {
 
 	// ---------------------------------------------------------------- textures
 
+	/** Groups an animation turns in global space (Blockbench's "Rotate in global space"), by index. */
+	private final java.util.Set<Integer> globalRotation = new java.util.HashSet<>();
+
 	private record TextureSlot(String name, String uuid, byte[] png, PngInfo info, float uvWidth, float uvHeight, int frameTime, String problem) {
 	}
 
@@ -789,6 +792,10 @@ public final class BBModelParser {
 						}
 						continue;
 					}
+					// Blockbench applies it even to a group with no rotation keyframes.
+					if (bool(animator, "rotation_global", false)) {
+						globalRotation.add(boneIndex);
+					}
 					JsonArray keyframes = array(animator, "keyframes");
 					if (keyframes == null) {
 						continue;
@@ -962,7 +969,8 @@ public final class BBModelParser {
 				(float) Math.toRadians(-bone.rotationBb[0]),
 				(float) Math.toRadians(-bone.rotationBb[1]),
 				(float) Math.toRadians(bone.rotationBb[2]),
-				List.copyOf(quads)
+				List.copyOf(quads),
+				globalRotation.contains(bone.index)
 			));
 		}
 		if (quadCount == 0) {

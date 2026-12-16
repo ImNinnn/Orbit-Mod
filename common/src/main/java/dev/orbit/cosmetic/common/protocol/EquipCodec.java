@@ -30,7 +30,8 @@ import java.util.List;
  * {@link PhysicsLink#avoidBlocks}); 4, the movement parts that move the groups inside them too ({@code [count: u8]} then
  * group (u16), how (u8: 1 shared out, 2 each as much) and the delay down the chain in ticks (u8) for each; see
  * {@link PhysicsLink#inside}); 5, the ragdoll movement parts ({@code [count: u8]} then group (u16), stiffness and
- * damping (u8 each, hundredths) and gravity (u8, hundredths, up to 2) for each; see {@link PhysicsLink.Ragdoll}).
+ * damping (u8 each, hundredths; damping in hundredths of its most, 3) and gravity (u8, hundredths, up to 2) for each; see
+ * {@link PhysicsLink.Ragdoll}).
  * Ragdolls are a block of their own so that versions without them read the part as a stiff one. 6, the armor parts
  * that are single elements (as block 1, with the element's index in the model instead of the group's; versions
  * without it draw those elements as usual). 7, conditions ({@code [count: u8]} then for each: what (u8: 0 a movement
@@ -161,7 +162,8 @@ public final class EquipCodec {
 				for (PhysicsLink link : ragdolls) {
 					out.writeShort(link.bone());
 					out.writeByte(Math.round(link.ragdoll().stiffness() * 100));
-					out.writeByte(Math.round(link.ragdoll().damping() * 100));
+					// Hundredths of the most damping, so the byte stays within 0 to 100 as older versions check.
+					out.writeByte(Math.round(link.ragdoll().damping() / PhysicsLink.Ragdoll.MAX_DAMPING * 100));
 					out.writeByte(Math.round(link.ragdoll().gravity() * 100));
 				}
 			}
@@ -400,7 +402,7 @@ public final class EquipCodec {
 			}
 			for (int l = 0; l < result.size(); l++) {
 				if (result.get(l).bone() == bone) {
-					result.set(l, result.get(l).withRagdoll(new PhysicsLink.Ragdoll(stiffness / 100F, gravity / 100F, damping / 100F)));
+					result.set(l, result.get(l).withRagdoll(new PhysicsLink.Ragdoll(stiffness / 100F, gravity / 100F, damping / 100F * PhysicsLink.Ragdoll.MAX_DAMPING)));
 				}
 			}
 		}

@@ -149,7 +149,7 @@ public final class PhysicsPartScreen extends OrbitScreen {
 		for (int i = 0; i < names.length; i++) {
 			int which = i;
 			String key = "orbit_cosmetic.physics.ragdoll." + names[i];
-			ValueSlider slider = addRenderableWidget(new ValueSlider(x + (column + 4) * i, y, column, 0, i == 1 ? PhysicsLink.Ragdoll.MAX_GRAVITY : 1, 0.05,
+			ValueSlider slider = addRenderableWidget(new ValueSlider(x + (column + 4) * i, y, column, 0, i == 1 ? PhysicsLink.Ragdoll.MAX_GRAVITY : i == 2 ? PhysicsLink.Ragdoll.MAX_DAMPING : 1, 0.05,
 				values[i], value -> Component.translatable(key, String.format(Locale.ROOT, "%.2f", value)), value -> {
 					PhysicsLink.Ragdoll now = cosmetic.insideFor(bone).ragdoll();
 					float v = (float) value;

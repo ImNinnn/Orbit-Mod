@@ -566,6 +566,9 @@ public final class MenuPlayer {
 			x = 4;
 			y = 4;
 		}
+		int[] at = AnnouncementGlide.at(x, y);
+		x = at[0];
+		y = at[1];
 		Theme.panel(graphics, x, y, width, height);
 		graphics.fill(x, y, x + 2, y + height, Theme.RED);
 		int lineY = y + 5;

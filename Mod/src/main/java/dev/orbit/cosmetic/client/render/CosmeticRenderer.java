@@ -46,8 +46,7 @@ public final class CosmeticRenderer {
 					continue;
 				}
 				poseStack.pushPose();
-				model.moveTo(anchor, poseStack);
-				piece.unshift(anchor, poseStack);
+				place(model, piece, anchor, poseStack);
 				submitAnchor(baked, piece, anchor, poseStack, canvas, light);
 				poseStack.popPose();
 			}
@@ -172,8 +171,7 @@ public final class CosmeticRenderer {
 					continue;
 				}
 				poseStack.pushPose();
-				model.moveTo(anchor, poseStack);
-				piece.unshift(anchor, poseStack);
+				place(model, piece, anchor, poseStack);
 				int[] bones = baked.bonesByAnchor.get(anchor);
 				Matrix4f[] matrices = boneMatrices(baked.model().bones(), bones, piece.pose());
 				for (int bone : bones) {
@@ -190,6 +188,18 @@ public final class CosmeticRenderer {
 				poseStack.popPose();
 			}
 		}
+	}
+
+	/**
+	 * Moves a pose stack to where a piece's groups of {@code anchor} hang: the body part (shifted back where the
+	 * cosmetic moved it); a cosmetic's groups outside every body part keep their direction in the world.
+	 */
+	static void place(PlayerBody model, RenderPiece piece, Anchor anchor, PoseStack poseStack) {
+		model.moveTo(anchor, poseStack);
+		if (anchor == Anchor.ROOT && !piece.emote()) {
+			model.unturn(poseStack);
+		}
+		piece.unshift(anchor, poseStack);
 	}
 
 	/** How often an emitter group emits this frame, from its animated size (see {@link ParticleEmitters#rate}). */
@@ -233,7 +243,12 @@ public final class CosmeticRenderer {
 				sz = pose.scale[o + 2];
 			}
 			matrix.translate(px / 16f, py / 16f, pz / 16f);
-			if (rx != 0 || ry != 0 || rz != 0) {
+			if (animated && bone.globalRotation() && bone.parent() >= 0) {
+				// "Rotate in global space": the parent groups' turns are undone, so its own turn is all it has
+				// (relative to the body part, as in Blockbench, where the body part is a group of the model).
+				Quaternionf parents = matrix.getNormalizedRotation(new Quaternionf());
+				matrix.rotate(parents.conjugate().mul(rotation.rotationZYX(rz, ry, rx)));
+			} else if (rx != 0 || ry != 0 || rz != 0) {
 				matrix.rotate(rotation.rotationZYX(rz, ry, rx));
 			}
 			if (sx != 1 || sy != 1 || sz != 1) {

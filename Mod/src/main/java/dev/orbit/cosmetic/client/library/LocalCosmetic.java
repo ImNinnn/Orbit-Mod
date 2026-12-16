@@ -185,7 +185,7 @@ public final class LocalCosmetic {
 				case HEAD -> Category.HEAD;
 				case LEFT_ARM, RIGHT_ARM -> Category.ARMS;
 				case LEFT_LEG, RIGHT_LEG -> Category.LEGS;
-				case BODY, ROOT -> Category.BODY;
+				case BODY, ROOT, ROTATION -> Category.BODY;
 			});
 		}
 		return categories;

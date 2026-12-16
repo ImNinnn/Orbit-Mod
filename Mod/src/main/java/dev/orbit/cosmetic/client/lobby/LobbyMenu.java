@@ -466,11 +466,13 @@ public final class LobbyMenu {
 		lines = lines.subList(0, Math.min(3, lines.size()));
 		int w = lines.stream().mapToInt(font::width).max().orElse(0) + 14;
 		int h = lines.size() * 10 + 8;
-		int x = (screen.width - w) / 2;
-		Theme.panel(graphics, x, 84 + TITLE_DOWN, w, h);
-		graphics.fill(x, 84 + TITLE_DOWN, x + 2, 84 + TITLE_DOWN + h, Theme.RED);
+		int[] at = dev.orbit.cosmetic.client.gui.AnnouncementGlide.at((screen.width - w) / 2, 84 + TITLE_DOWN);
+		int x = at[0];
+		int y = at[1];
+		Theme.panel(graphics, x, y, w, h);
+		graphics.fill(x, y, x + 2, y + h, Theme.RED);
 		for (int i = 0; i < lines.size(); i++) {
-			graphics.centeredText(font, lines.get(i), x + 1 + w / 2, 89 + TITLE_DOWN + i * 10, Theme.TEXT);
+			graphics.centeredText(font, lines.get(i), x + 1 + w / 2, y + 5 + i * 10, Theme.TEXT);
 		}
 	}
 

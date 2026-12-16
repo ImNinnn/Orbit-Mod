@@ -501,7 +501,7 @@ public final class Wearer {
 				current.resolved.evaluate(elapsed, current.states, time, molang, current.props, body);
 				// Its props (if it has any) and its particles.
 				faces += current.boundTo.model().quadCount();
-				pieces.add(new RenderPiece(current.boundTo, current.props, 0, spawning(current.particles))
+				pieces.add(new RenderPiece(current.boundTo, current.props, 0, spawning(current.particles)).asEmote()
 					.withSkin(skin));
 			}
 		}
