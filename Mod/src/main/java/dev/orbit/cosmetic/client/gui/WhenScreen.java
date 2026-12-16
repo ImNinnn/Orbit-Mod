@@ -26,12 +26,16 @@ public final class WhenScreen extends OrbitScreen {
 	private static final int TOP = 40;
 	private static final int ROW_HEIGHT = 24;
 
-	private final Supplier<ActionCondition> current;
 	private final Consumer<ActionCondition> set;
+	/**
+	 * What the screen shows. Kept here rather than read back, because "only while" with nothing ticked yet plays
+	 * always and is saved as always: read back, the mode would jump back to Always before an action can be ticked.
+	 */
+	private ActionCondition draft;
 
 	public WhenScreen(Screen parent, Supplier<ActionCondition> current, Consumer<ActionCondition> set) {
 		super(Component.translatable("orbit_cosmetic.when.title"), parent);
-		this.current = current;
+		this.draft = current.get();
 		this.set = set;
 	}
 
@@ -64,11 +68,11 @@ public final class WhenScreen extends OrbitScreen {
 	protected void init() {
 		int left = (width - panelWidth()) / 2;
 		int column = (panelWidth() - 4) / 2;
-		ActionCondition condition = current.get();
+		ActionCondition condition = draft;
 		addRenderableWidget(FlatCycle.of(left, TOP, panelWidth(), 20, Component.translatable("orbit_cosmetic.when.mode"), List.of(ActionCondition.Mode.values()),
 			condition.mode(), mode -> Component.translatable("orbit_cosmetic.when.mode." + mode.name().toLowerCase(Locale.ROOT)),
 			mode -> Component.translatable("orbit_cosmetic.when.mode.tooltip"), mode -> {
-				set.accept(current.get().withMode(mode));
+				change(draft.withMode(mode));
 				rebuildWidgets();
 			}));
 		ActionCondition.Action[] actions = ActionCondition.Action.values();
@@ -77,10 +81,15 @@ public final class WhenScreen extends OrbitScreen {
 			int x = left + (i % 2) * (column + 4);
 			int y = TOP + ROW_HEIGHT + 6 + (i / 2) * ROW_HEIGHT;
 			FlatButton toggle = addRenderableWidget(FlatCycle.onOff(x, y, column, 20, Component.translatable(key(action)), condition.actionSet().contains(action),
-				Component.translatable(key(action) + ".tooltip"), on -> set.accept(current.get().with(action, on))));
+				Component.translatable(key(action) + ".tooltip"), on -> change(draft.with(action, on))));
 			toggle.active = condition.mode() != ActionCondition.Mode.ALWAYS;
 		}
 		addRenderableWidget(new FlatButton(width / 2 - 75, height - 28, 150, 20, CommonComponents.GUI_DONE, null, FlatButton.Style.SECONDARY, b -> onClose()));
+	}
+
+	private void change(ActionCondition condition) {
+		draft = condition;
+		set.accept(condition);
 	}
 
 	@Override
