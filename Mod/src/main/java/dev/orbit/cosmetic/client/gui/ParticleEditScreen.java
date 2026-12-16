@@ -191,6 +191,11 @@ final class ParticleEditScreen extends OrbitScreen {
 		y += ROW_HEIGHT;
 		addRenderableWidget(slider(left, y, column, SPAWN_MIN, 1, 200, 1, values, "spawn_min"));
 		addRenderableWidget(slider(left + (column + 4), y, column, SPAWN_MAX, 1, 200, 1, values, "spawn_max"));
+
+		// When it spawns: always, or only / except while the wearer does some actions (contrails while gliding).
+		y += ROW_HEIGHT;
+		FlatButton when = addRenderableWidget(WhenScreen.button(this, left, y, rowWidth, () -> current().when(), condition -> target.set(current().withWhen(condition))));
+		when.active = target.editable();
 	}
 
 	/** One row per kind, X, Y and Z side by side after the row's name. */
@@ -285,7 +290,7 @@ final class ParticleEditScreen extends OrbitScreen {
 				y += ROW_HEIGHT;
 			}
 		} else {
-			y += 5 * ROW_HEIGHT;
+			y += 6 * ROW_HEIGHT;
 		}
 		y += 2;
 		// Only as many help lines as fit above the footer buttons.

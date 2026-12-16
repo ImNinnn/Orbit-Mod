@@ -212,17 +212,25 @@ public final class LocalCosmetic {
 		List<PhysicsLink> links = new ArrayList<>();
 		Map<Integer, Integer> avoid = CosmeticSettingsFile.avoidBlocks(model, settingsRoot);
 		Map<Integer, CosmeticSettingsFile.InsideSetting> inside = CosmeticSettingsFile.inside(model, settingsRoot);
+		Map<Integer, dev.orbit.cosmetic.common.anim.ActionCondition> when = CosmeticSettingsFile.when(model, settingsRoot);
 		for (Map.Entry<String, List<AxisDrive>> entry : savedPhysics.entrySet()) {
 			for (Bone bone : model.bones()) {
 				String key = bone.uuid() != null ? bone.uuid() : "name:" + bone.name();
 				if (key.equals(entry.getKey())) {
 					CosmeticSettingsFile.InsideSetting setting = inside.getOrDefault(bone.index(), CosmeticSettingsFile.InsideSetting.OFF);
-					links.add(new PhysicsLink(bone.index(), entry.getValue(), avoid.getOrDefault(bone.index(), 0), setting.mode(), setting.delay(), 0, setting.ragdoll()));
+					links.add(new PhysicsLink(bone.index(), entry.getValue(), avoid.getOrDefault(bone.index(), 0), setting.mode(), setting.delay(), 0, setting.ragdoll(),
+						when.getOrDefault(bone.index(), dev.orbit.cosmetic.common.anim.ActionCondition.ALWAYS)));
 					break;
 				}
 			}
 		}
 		return links;
+	}
+
+	/** When a movement part moves (always, or only / except while the wearer does some actions). */
+	public dev.orbit.cosmetic.common.anim.ActionCondition whenFor(int bone) {
+		return model == null ? dev.orbit.cosmetic.common.anim.ActionCondition.ALWAYS
+			: CosmeticSettingsFile.when(model, settingsRoot).getOrDefault(bone, dev.orbit.cosmetic.common.anim.ActionCondition.ALWAYS);
 	}
 
 	/** How far a part bends away from blocks, in degrees (0: it goes through them). */

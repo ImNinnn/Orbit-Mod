@@ -21,8 +21,9 @@ import java.util.Set;
  * @param lag how many ticks behind the wearer's movement this part reacts: set by {@link #expand} on the groups a
  *            part's movement is passed to, 0 in what is saved and sent
  * @param ragdoll with {@code inside} {@link Inside#RAGDOLL}: how the chain hangs and springs back
+ * @param when while the axes move the part (the groups of its chain too); otherwise it eases back to rest
  */
-public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Inside inside, int followDelay, int lag, Ragdoll ragdoll) {
+public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Inside inside, int followDelay, int lag, Ragdoll ragdoll, ActionCondition when) {
 	public static final int AXES = 6;
 	/** The most a part bends away from blocks, in degrees. */
 	public static final int MAX_AVOID_BLOCKS = 90;
@@ -89,6 +90,9 @@ public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Insid
 		if (ragdoll == null) {
 			ragdoll = Ragdoll.DEFAULT;
 		}
+		if (when == null) {
+			when = ActionCondition.ALWAYS;
+		}
 	}
 
 	public PhysicsLink(int bone, List<AxisDrive> axes) {
@@ -96,19 +100,27 @@ public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Insid
 	}
 
 	public PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks) {
-		this(bone, axes, avoidBlocks, Inside.OFF, 0, 0, Ragdoll.DEFAULT);
+		this(bone, axes, avoidBlocks, Inside.OFF, 0, 0, Ragdoll.DEFAULT, ActionCondition.ALWAYS);
+	}
+
+	public PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Inside inside, int followDelay, int lag, Ragdoll ragdoll) {
+		this(bone, axes, avoidBlocks, inside, followDelay, lag, ragdoll, ActionCondition.ALWAYS);
 	}
 
 	public PhysicsLink withAvoidBlocks(int degrees) {
-		return new PhysicsLink(bone, axes, degrees, inside, followDelay, lag, ragdoll);
+		return new PhysicsLink(bone, axes, degrees, inside, followDelay, lag, ragdoll, when);
 	}
 
 	public PhysicsLink withInside(Inside value, int delay) {
-		return new PhysicsLink(bone, axes, avoidBlocks, value, delay, lag, ragdoll);
+		return new PhysicsLink(bone, axes, avoidBlocks, value, delay, lag, ragdoll, when);
 	}
 
 	public PhysicsLink withRagdoll(Ragdoll value) {
-		return new PhysicsLink(bone, axes, avoidBlocks, Inside.RAGDOLL, followDelay, lag, value);
+		return new PhysicsLink(bone, axes, avoidBlocks, Inside.RAGDOLL, followDelay, lag, value, when);
+	}
+
+	public PhysicsLink withWhen(ActionCondition value) {
+		return new PhysicsLink(bone, axes, avoidBlocks, inside, followDelay, lag, ragdoll, value);
 	}
 
 	public static PhysicsLink empty(int bone) {
@@ -118,7 +130,7 @@ public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Insid
 	public PhysicsLink withAxis(int axis, AxisDrive drive) {
 		AxisDrive[] copy = axes.toArray(new AxisDrive[0]);
 		copy[axis] = drive;
-		return new PhysicsLink(bone, List.of(copy), avoidBlocks, inside, followDelay, lag, ragdoll);
+		return new PhysicsLink(bone, List.of(copy), avoidBlocks, inside, followDelay, lag, ragdoll, when);
 	}
 
 	/** Whether the part moves at all: with the wearer's movement, or away from blocks. */
@@ -158,7 +170,7 @@ public record PhysicsLink(int bone, List<AxisDrive> axes, int avoidBlocks, Insid
 			}
 			for (int b = link.bone; b < bones.size(); b++) {
 				if (depth[b] >= 0) {
-					result.add(new PhysicsLink(b, axes, link.avoidBlocks, Inside.OFF, 0, depth[b] * link.followDelay, Ragdoll.DEFAULT));
+					result.add(new PhysicsLink(b, axes, link.avoidBlocks, Inside.OFF, 0, depth[b] * link.followDelay, Ragdoll.DEFAULT, link.when));
 				}
 			}
 		}

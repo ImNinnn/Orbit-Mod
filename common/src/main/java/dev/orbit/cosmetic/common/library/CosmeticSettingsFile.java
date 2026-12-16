@@ -50,7 +50,9 @@ import java.util.Map;
  *   "avoid_blocks": { "<group uuid>": { "part": "tail", "max": 45 } },
  *   "inside": { "<group uuid>": { "part": "tail", "mode": "split", "delay": 2 } },
  *             (or { "part": "rope", "mode": "ragdoll", "stiffness": 0.3, "gravity": 1, "damping": 0.3 })
- *   "particles": { "<group uuid>": { "part": "particle1", "enabled": true, "texture": "particle", "glow": false, "speedY": 0.5, ... } },
+ *   "when": { "<group uuid>": { "part": "wing", "mode": "except", "actions": ["gliding"] } },
+ *   "particles": { "<group uuid>": { "part": "particle1", "enabled": true, "texture": "particle", "glow": false, "speedY": 0.5,
+ *                  "when": { "mode": "only", "actions": ["gliding"] }, ... } },
  *   "armor": { "<group or element uuid>": { "part": "chestplate", "slot": "chest", "hide": false } },
  *   "gradient": ["#3B82F6"]
  * }
@@ -216,7 +218,8 @@ public final class CosmeticSettingsFile {
 			JsonElement enabled = json.get("enabled");
 			ParticleSettings settings = defaults.withValues(values)
 				.withEnabled(enabled == null || !enabled.isJsonPrimitive() || !enabled.getAsJsonPrimitive().isBoolean() || enabled.getAsBoolean())
-				.withGlow(bool(json, "glow"));
+				.withGlow(bool(json, "glow"))
+				.withWhen(dev.orbit.cosmetic.common.anim.ActionCondition.fromJson(json.get("when")));
 			result.put(entry.getKey(), new SavedParticles(text(json, "texture"), settings));
 		}
 		return result;
@@ -237,6 +240,10 @@ public final class CosmeticSettingsFile {
 				json.addProperty("texture", entry.getValue().texture());
 			}
 			json.addProperty("glow", settings.glow());
+			JsonObject when = settings.when().toJson();
+			if (when != null) {
+				json.add("when", when);
+			}
 			float[] values = settings.values();
 			for (int i = 0; i < values.length; i++) {
 				json.addProperty(ParticleSettings.VALUE_NAMES[i], values[i]);
@@ -374,6 +381,47 @@ public final class CosmeticSettingsFile {
 			}
 		}
 		return result;
+	}
+
+	/**
+	 * When each movement part moves ({@code "when": {"<group key>": {"part", "mode": "only"|"except", "actions": [...]}}}),
+	 * by group index; parts that always move are left out.
+	 */
+	public static Map<Integer, dev.orbit.cosmetic.common.anim.ActionCondition> when(CosmeticModel model, JsonObject root) {
+		JsonObject when = object(root, "when");
+		Map<Integer, dev.orbit.cosmetic.common.anim.ActionCondition> result = new LinkedHashMap<>();
+		if (when == null) {
+			return result;
+		}
+		for (Bone bone : model.bones()) {
+			dev.orbit.cosmetic.common.anim.ActionCondition condition = dev.orbit.cosmetic.common.anim.ActionCondition.fromJson(when.get(boneKey(bone)));
+			if (!condition.isAlways()) {
+				result.put(bone.index(), condition);
+			}
+		}
+		return result;
+	}
+
+	/** A copy of a settings file's JSON where a movement part moves only (or except) while... ({@code always}: removed). */
+	public static JsonObject withWhen(JsonObject root, CosmeticModel model, int bone, dev.orbit.cosmetic.common.anim.ActionCondition condition) {
+		JsonObject out = root.deepCopy();
+		JsonObject when = object(out, "when");
+		if (when == null) {
+			when = new JsonObject();
+			out.add("when", when);
+		}
+		Bone b = model.bones().get(bone);
+		JsonObject json = condition.toJson();
+		if (json == null) {
+			when.remove(boneKey(b));
+		} else {
+			JsonObject entry = new JsonObject();
+			entry.addProperty("part", b.name());
+			entry.add("mode", json.get("mode"));
+			entry.add("actions", json.get("actions"));
+			when.add(boneKey(b), entry);
+		}
+		return out;
 	}
 
 	/** A copy of a settings file's JSON where a group bends up to {@code degrees} away from blocks (0: not at all). */

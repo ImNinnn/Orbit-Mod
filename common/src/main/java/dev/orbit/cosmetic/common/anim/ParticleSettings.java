@@ -31,6 +31,7 @@ import dev.orbit.cosmetic.common.util.Clamp;
  * @param offsetX how far from the group a particle may appear, in pixels either way, picked at random (likewise Y and Z)
  * @param rotation how far a particle may be turned on itself when it appears, in degrees either way, picked at random
  * @param glow drawn at full brightness, ignoring the light around it
+ * @param when while the emitter spawns particles (always, only or except while the wearer does some actions)
  */
 public record ParticleSettings(
 	int bone,
@@ -48,7 +49,8 @@ public record ParticleSettings(
 	float opacity,
 	float offsetX, float offsetY, float offsetZ,
 	float rotation,
-	boolean glow
+	boolean glow,
+	ActionCondition when
 ) {
 	/** At most this many particles per player at once, all emitters together. */
 	public static final int MAX_PER_PLAYER = 20;
@@ -94,11 +96,14 @@ public record ParticleSettings(
 		offsetY = spread(offsetY, MAX_OFFSET);
 		offsetZ = spread(offsetZ, MAX_OFFSET);
 		rotation = spread(rotation, MAX_ROTATION);
+		if (when == null) {
+			when = ActionCondition.ALWAYS;
+		}
 	}
 
 	/** What a newly added emitter does: small particles drifting up, drawn with {@code texture} (-1: none yet). */
 	public static ParticleSettings defaults(int bone, int texture) {
-		return new ParticleSettings(bone, texture >= 0, texture, 0, 0, 0, 0.5F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 20, 3, 1, 2, 0.5F, 1, 0, 0, 0, 0, false);
+		return new ParticleSettings(bone, texture >= 0, texture, 0, 0, 0, 0.5F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 20, 3, 1, 2, 0.5F, 1, 0, 0, 0, 0, false, ActionCondition.ALWAYS);
 	}
 
 	private static float clamp(float value, float limit) {
@@ -124,7 +129,7 @@ public record ParticleSettings(
 	/** These settings with the numeric values replaced (same order as {@link #values()}). */
 	public ParticleSettings withValues(float[] v) {
 		return new ParticleSettings(bone, enabled, texture, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13],
-			Math.round(v[14]), Math.round(v[15]), v[16], v[17], v[18], v[19], v[20], v[21], v[22], v[23], v[24], glow);
+			Math.round(v[14]), Math.round(v[15]), v[16], v[17], v[18], v[19], v[20], v[21], v[22], v[23], v[24], glow, when);
 	}
 
 	/** These settings with one numeric value replaced (index into {@link #values()}). */
@@ -136,21 +141,26 @@ public record ParticleSettings(
 
 	public ParticleSettings withBone(int value) {
 		return new ParticleSettings(value, enabled, texture, spinMin, spinMax, speedX, speedY, speedZ, turnX, turnY, turnZ, speedChangeX, speedChangeY, speedChangeZ,
-			turnChangeX, turnChangeY, turnChangeZ, spawnMin, spawnMax, sizeStart, sizeEnd, lifetime, fadeOut, opacity, offsetX, offsetY, offsetZ, rotation, glow);
+			turnChangeX, turnChangeY, turnChangeZ, spawnMin, spawnMax, sizeStart, sizeEnd, lifetime, fadeOut, opacity, offsetX, offsetY, offsetZ, rotation, glow, when);
 	}
 
 	public ParticleSettings withEnabled(boolean value) {
 		return new ParticleSettings(bone, value, texture, spinMin, spinMax, speedX, speedY, speedZ, turnX, turnY, turnZ, speedChangeX, speedChangeY, speedChangeZ,
-			turnChangeX, turnChangeY, turnChangeZ, spawnMin, spawnMax, sizeStart, sizeEnd, lifetime, fadeOut, opacity, offsetX, offsetY, offsetZ, rotation, glow);
+			turnChangeX, turnChangeY, turnChangeZ, spawnMin, spawnMax, sizeStart, sizeEnd, lifetime, fadeOut, opacity, offsetX, offsetY, offsetZ, rotation, glow, when);
 	}
 
 	public ParticleSettings withTexture(int value) {
 		return new ParticleSettings(bone, enabled, value, spinMin, spinMax, speedX, speedY, speedZ, turnX, turnY, turnZ, speedChangeX, speedChangeY, speedChangeZ,
-			turnChangeX, turnChangeY, turnChangeZ, spawnMin, spawnMax, sizeStart, sizeEnd, lifetime, fadeOut, opacity, offsetX, offsetY, offsetZ, rotation, glow);
+			turnChangeX, turnChangeY, turnChangeZ, spawnMin, spawnMax, sizeStart, sizeEnd, lifetime, fadeOut, opacity, offsetX, offsetY, offsetZ, rotation, glow, when);
 	}
 
 	public ParticleSettings withGlow(boolean value) {
 		return new ParticleSettings(bone, enabled, texture, spinMin, spinMax, speedX, speedY, speedZ, turnX, turnY, turnZ, speedChangeX, speedChangeY, speedChangeZ,
-			turnChangeX, turnChangeY, turnChangeZ, spawnMin, spawnMax, sizeStart, sizeEnd, lifetime, fadeOut, opacity, offsetX, offsetY, offsetZ, rotation, value);
+			turnChangeX, turnChangeY, turnChangeZ, spawnMin, spawnMax, sizeStart, sizeEnd, lifetime, fadeOut, opacity, offsetX, offsetY, offsetZ, rotation, value, when);
+	}
+
+	public ParticleSettings withWhen(ActionCondition value) {
+		return new ParticleSettings(bone, enabled, texture, spinMin, spinMax, speedX, speedY, speedZ, turnX, turnY, turnZ, speedChangeX, speedChangeY, speedChangeZ,
+			turnChangeX, turnChangeY, turnChangeZ, spawnMin, spawnMax, sizeStart, sizeEnd, lifetime, fadeOut, opacity, offsetX, offsetY, offsetZ, rotation, glow, value);
 	}
 }

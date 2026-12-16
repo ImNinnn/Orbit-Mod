@@ -762,6 +762,12 @@ when turning). Pick a group, then set any of position X/Y/Z and rotation X/Y/Z: 
 resistance (0 reacts instantly; close to 1 settles smoothly). A minimum of 0 keeps a part from going the other way,
 like a chest lid that opens but never sinks into the chest. Up to 32 parts per cosmetic. A player on the left shows
 it live: set its speed forward, sideways and up under it, and the background moves to show how fast it goes.
+**When** sets when the part moves: always, only while the wearer does one of some actions (standing still, walking, sprinting, crouching, in the air, flying, gliding, swimming, in water, crawling, climbing, riding, sleeping or Riptide), or except while
+they do (wings that only spread when gliding). A part that does not play eases back to rest at its resistance. Saved
+as `"when": {"<group key>": {"part", "mode": "only"|"except", "actions": ["gliding", ...]}}`. Emitters have the same
+setting (`"when"` in their particle entry): contrails only while gliding. Every client works the actions out from what
+it sees the wearer do, so everyone sees the same (emote particles: only on your own game for now).
+
 **Copy to...** gives another group the same settings (pick it, then come back to pick the next); the Particles
 editor and each armor part have the same button.
 

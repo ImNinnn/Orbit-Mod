@@ -286,7 +286,7 @@ public final class Wearer {
 				}
 				w.player.tick(time, motion);
 			}
-			w.physics.tick(movement);
+			w.physics.tick(movement, motion.active());
 		}
 		tickEmote(time, newTimeline, lookup);
 	}
@@ -421,7 +421,7 @@ public final class Wearer {
 			if (w.player != null) {
 				w.player.tick(time, motion);
 			}
-			w.physics.tick(movement);
+			w.physics.tick(movement, motion.active());
 		}
 		tickEmote(time, false, lookup);
 	}
@@ -501,7 +501,7 @@ public final class Wearer {
 				current.resolved.evaluate(elapsed, current.states, time, molang, current.props, body);
 				// Its props (if it has any) and its particles.
 				faces += current.boundTo.model().quadCount();
-				pieces.add(new RenderPiece(current.boundTo, current.props, 0, current.particles)
+				pieces.add(new RenderPiece(current.boundTo, current.props, 0, spawning(current.particles))
 					.withSkin(skin));
 			}
 		}
@@ -537,7 +537,7 @@ public final class Wearer {
 				}
 				pose = w.pose;
 			}
-			RenderPiece piece = new RenderPiece(baked, pose, w.style, w.particles).withSkin(skin)
+			RenderPiece piece = new RenderPiece(baked, pose, w.style, spawning(w.particles)).withSkin(skin)
 				.withFrames(w.textures.isEmpty() ? null : dev.orbit.cosmetic.common.anim.TextureAnimation.transforms(baked.model().textures(), w.textures, time))
 				.withArmor(equipment == null ? null : ArmorDress.of(baked.model(), w.armor, equipment))
 				.withAvoid(pose == null || w.avoid.isEmpty() ? null : w.avoid);
@@ -550,6 +550,18 @@ public final class Wearer {
 		}
 		bodyScale = scale;
 		return pieces;
+	}
+
+	/** Emitters as they spawn now: those whose condition does not hold with what the wearer does are quiet. */
+	private List<ParticleSettings> spawning(List<ParticleSettings> particles) {
+		if (particles.stream().allMatch(p -> p.when().isAlways())) {
+			return particles;
+		}
+		List<ParticleSettings> result = new java.util.ArrayList<>(particles.size());
+		for (ParticleSettings p : particles) {
+			result.add(p.enabled() && !p.when().holds(motion.active()) ? p.withEnabled(false) : p);
+		}
+		return result;
 	}
 
 	private void fillContext(@Nullable PlayerMotion moving, double time) {

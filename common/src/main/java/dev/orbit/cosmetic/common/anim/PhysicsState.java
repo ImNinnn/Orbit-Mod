@@ -56,6 +56,14 @@ public final class PhysicsState {
 	}
 
 	public void tick(Input input) {
+		tick(input, null);
+	}
+
+	/**
+	 * One game tick of the wearer's movement; parts whose condition does not hold with these triggers (null: all
+	 * hold) ease back to rest.
+	 */
+	public void tick(Input input, TriggerSet active) {
 		System.arraycopy(current, 0, previous, 0, current.length);
 		newest = (newest + 1) % history.length;
 		history[newest] = input;
@@ -67,6 +75,9 @@ public final class PhysicsState {
 				input = then != null ? then : Input.REST;
 			} else {
 				input = history[newest];
+			}
+			if (!links.get(l).when().holds(active)) {
+				input = Input.REST;
 			}
 			for (int a = 0; a < PhysicsLink.AXES; a++) {
 				AxisDrive drive = axes.get(a);

@@ -679,14 +679,15 @@ public final class CosmeticLibrary {
 		if (entry.model != null) {
 			entry.settingsRoot = CosmeticSettingsFile.withAvoidBlocks(entry.settingsRoot, entry.model, bone, 0);
 			entry.settingsRoot = CosmeticSettingsFile.withInside(entry.settingsRoot, entry.model, bone, CosmeticSettingsFile.InsideSetting.OFF);
+			entry.settingsRoot = CosmeticSettingsFile.withWhen(entry.settingsRoot, entry.model, bone, dev.orbit.cosmetic.common.anim.ActionCondition.ALWAYS);
 		}
 		writeSettings(entry);
 		changed();
 	}
 
 	/**
-	 * Gives another group the same movement settings as {@code from} (its axes, how far it avoids blocks and whether
-	 * the groups inside it move too).
+	 * Gives another group the same movement settings as {@code from} (its axes, how far it avoids blocks, whether
+	 * the groups inside it move too and when it moves).
 	 *
 	 * @return false when {@code to} cannot have them (the cosmetic already has the most movement parts)
 	 */
@@ -702,7 +703,18 @@ public final class CosmeticLibrary {
 		}
 		setAvoidBlocks(entry, to, entry.avoidBlocksFor(from));
 		setInside(entry, to, entry.insideFor(from));
+		setWhen(entry, to, entry.whenFor(from));
 		return true;
+	}
+
+	/** When a movement part moves: always, or only / except while the wearer does some actions. */
+	public void setWhen(LocalCosmetic entry, int bone, dev.orbit.cosmetic.common.anim.ActionCondition condition) {
+		if (entry.model == null || bone < 0 || bone >= entry.model.bones().size()) {
+			return;
+		}
+		entry.settingsRoot = CosmeticSettingsFile.withWhen(entry.settingsRoot, entry.model, bone, condition);
+		writeSettings(entry);
+		changed();
 	}
 
 	/** How far a movement part bends away from blocks, in degrees (0: it goes through them). */

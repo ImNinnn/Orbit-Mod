@@ -33,7 +33,9 @@ import java.util.List;
  * damping (u8 each, hundredths) and gravity (u8, hundredths, up to 2) for each; see {@link PhysicsLink.Ragdoll}).
  * Ragdolls are a block of their own so that versions without them read the part as a stiff one. 6, the armor parts
  * that are single elements (as block 1, with the element's index in the model instead of the group's; versions
- * without it draw those elements as usual).
+ * without it draw those elements as usual). 7, conditions ({@code [count: u8]} then for each: what (u8: 0 a movement
+ * part, 1 an emitter), its group (u16) or emitter index (u16), the mode (u8) and the actions (u16 bits); see
+ * {@link dev.orbit.cosmetic.common.anim.ActionCondition}; versions without it move and spawn always).
  *
  * <p>Orbit Cloud stores it as sent and only reads the asset IDs, so every client decodes and validates what other
  * players publish with {@link #decode}.
@@ -63,6 +65,7 @@ public final class EquipCodec {
 	private static final int INSIDE = 4;
 	private static final int RAGDOLL = 5;
 	private static final int ELEMENT_ARMOR = 6;
+	private static final int WHEN = 7;
 
 	private EquipCodec() {
 	}
@@ -160,6 +163,29 @@ public final class EquipCodec {
 					out.writeByte(Math.round(link.ragdoll().stiffness() * 100));
 					out.writeByte(Math.round(link.ragdoll().damping() * 100));
 					out.writeByte(Math.round(link.ragdoll().gravity() * 100));
+				}
+			}
+			List<int[]> conditions = new ArrayList<>();
+			for (PhysicsLink link : cosmetic.physics().subList(0, links)) {
+				if (!link.when().isAlways()) {
+					conditions.add(new int[] {0, link.bone(), link.when().mode().ordinal(), link.when().actions()});
+				}
+			}
+			for (int p = 0; p < Math.min(cosmetic.particles().size(), ParticleSettings.MAX_EMITTERS); p++) {
+				dev.orbit.cosmetic.common.anim.ActionCondition when = cosmetic.particles().get(p).when();
+				if (!when.isAlways()) {
+					conditions.add(new int[] {1, p, when.mode().ordinal(), when.actions()});
+				}
+			}
+			if (!conditions.isEmpty()) {
+				out.writeByte(WHEN);
+				out.writeShort(1 + conditions.size() * 6);
+				out.writeByte(conditions.size());
+				for (int[] c : conditions) {
+					out.writeByte(c[0]);
+					out.writeShort(c[1]);
+					out.writeByte(c[2]);
+					out.writeShort(c[3]);
 				}
 			}
 			int scale = Math.round(cosmetic.scale() * 100);
@@ -277,6 +303,33 @@ public final class EquipCodec {
 					physics = readInside(in, length, physics);
 				} else if (tag == RAGDOLL) {
 					physics = readRagdolls(in, length, physics);
+				} else if (tag == WHEN) {
+					int conditions = in.readUnsignedByte();
+					if (conditions > MAX_PHYSICS_LINKS + ParticleSettings.MAX_EMITTERS || length != 1 + conditions * 6) {
+						throw new ProtocolException("Bad conditions");
+					}
+					physics = new ArrayList<>(physics);
+					particles = new ArrayList<>(particles);
+					for (int c = 0; c < conditions; c++) {
+						int what = in.readUnsignedByte();
+						int index = in.readUnsignedShort();
+						int mode = in.readUnsignedByte();
+						int actions = in.readUnsignedShort();
+						if (what > 1 || mode >= dev.orbit.cosmetic.common.anim.ActionCondition.Mode.values().length) {
+							throw new ProtocolException("Bad condition");
+						}
+						dev.orbit.cosmetic.common.anim.ActionCondition when =
+							new dev.orbit.cosmetic.common.anim.ActionCondition(dev.orbit.cosmetic.common.anim.ActionCondition.Mode.values()[mode], actions);
+						if (what == 0) {
+							for (int l = 0; l < physics.size(); l++) {
+								if (physics.get(l).bone() == index) {
+									physics.set(l, physics.get(l).withWhen(when));
+								}
+							}
+						} else if (index < particles.size()) {
+							particles.set(index, particles.get(index).withWhen(when));
+						}
+					}
 				} else {
 					// Skipped, as from a newer version.
 					in.readFixed(length);

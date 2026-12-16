@@ -111,6 +111,9 @@ public final class PhysicsPartScreen extends OrbitScreen {
 				: Component.translatable("orbit_cosmetic.physics.avoid_blocks.max", Math.round(value)),
 			value -> OrbitClient.get().library().setAvoidBlocks(cosmetic, bone, (int) Math.round(value))));
 		avoid.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.physics.avoid_blocks.tooltip")));
+		// When it moves: always, or only / except while the wearer does some actions.
+		addRenderableWidget(WhenScreen.button(this, left() + labelWidth(), TOP + (PhysicsLink.AXES + 2) * ROW_HEIGHT, column * 5 + 16,
+			() -> cosmetic.whenFor(bone), condition -> OrbitClient.get().library().setWhen(cosmetic, bone, condition)));
 		// The groups inside: whether they move too (shared out or each as much), and how much later each one follows.
 		int insideY = TOP + (PhysicsLink.AXES + 1) * ROW_HEIGHT;
 		dev.orbit.cosmetic.common.library.CosmeticSettingsFile.InsideSetting inside = cosmetic.insideFor(bone);
@@ -230,7 +233,9 @@ public final class PhysicsPartScreen extends OrbitScreen {
 			left, TOP + PhysicsLink.AXES * ROW_HEIGHT + 6, Theme.TEXT);
 		graphics.text(font, Theme.clip(font, Component.translatable("orbit_cosmetic.physics.inside"), labelWidth() - 3),
 			left, TOP + (PhysicsLink.AXES + 1) * ROW_HEIGHT + 6, Theme.TEXT);
-		int y = TOP + (PhysicsLink.AXES + 2) * ROW_HEIGHT + 6;
+		graphics.text(font, Theme.clip(font, Component.translatable("orbit_cosmetic.when"), labelWidth() - 3),
+			left, TOP + (PhysicsLink.AXES + 2) * ROW_HEIGHT + 6, Theme.TEXT);
+		int y = TOP + (PhysicsLink.AXES + 3) * ROW_HEIGHT + 6;
 		// Only as many help lines as fit above the footer buttons.
 		for (FormattedCharSequence line : font.split(Component.translatable("orbit_cosmetic.physics.help").withStyle(ChatFormatting.GRAY), rowWidth)) {
 			if (y + 9 > height - 32) {
