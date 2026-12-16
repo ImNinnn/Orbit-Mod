@@ -540,7 +540,8 @@ public final class Wearer {
 			RenderPiece piece = new RenderPiece(baked, pose, w.style, spawning(w.particles)).withSkin(skin)
 				.withFrames(w.textures.isEmpty() ? null : dev.orbit.cosmetic.common.anim.TextureAnimation.transforms(baked.model().textures(), w.textures, time))
 				.withArmor(equipment == null ? null : ArmorDress.of(baked.model(), w.armor, equipment))
-				.withAvoid(pose == null || w.avoid.isEmpty() ? null : w.avoid);
+				.withAvoid(pose == null || w.avoid.isEmpty() ? null : w.avoid)
+				.withAnimations(w.textures);
 			// The player's parts it hides: only those it draws something in place of (every client checks that).
 			int hides = w.replaces & baked.hideableParts();
 			pieces.add(hides != 0 ? piece.hiding(hides) : piece);

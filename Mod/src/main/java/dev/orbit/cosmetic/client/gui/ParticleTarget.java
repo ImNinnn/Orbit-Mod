@@ -41,8 +41,17 @@ interface ParticleTarget {
 		return null;
 	}
 
+	/** The animated textures, which particles play over their life (emotes' textures do not animate). */
+	default List<dev.orbit.cosmetic.common.anim.TextureAnimation> textureAnimations() {
+		return List.of();
+	}
+
 	static ParticleTarget of(LocalCosmetic cosmetic) {
 		return new ParticleTarget() {
+			public List<dev.orbit.cosmetic.common.anim.TextureAnimation> textureAnimations() {
+				return cosmetic.textureAnimations();
+			}
+
 			public String name() {
 				return cosmetic.displayName();
 			}

@@ -41,10 +41,13 @@ public final class ParticleSystem {
 		public final Identifier texture;
 		/** The cosmetic or emote whose texture it shows; once that is released, the particle is not drawn. */
 		public final BakedCosmetic source;
+		/** An animated texture's frames (see TextureAnimation#sheet), or null: the whole texture. */
+		final float[] sheet;
 		public final int light;
 
 		Particle(double x, double y, double z, Quaternionf heading, ParticleSettings settings, float spin, float spinSpeed, BakedCosmetic source,
-			Identifier texture, int light) {
+			Identifier texture, float[] sheet, int light) {
+			this.sheet = sheet;
 			this.x = x;
 			this.y = y;
 			this.z = z;
@@ -76,11 +79,24 @@ public final class ParticleSystem {
 			return settings.opacity() * fade;
 		}
 
+		/**
+		 * The part of the texture showing now, {u width, v top, v height}: the frame of an animated texture its age
+		 * has reached (from the first, looping), else the whole texture.
+		 */
+		public float[] uv() {
+			if (sheet == null) {
+				return WHOLE;
+			}
+			int frame = (int) Math.floorMod((long) Math.floor(age * 20 / sheet[1]), (long) sheet[0]);
+			return new float[] {sheet[2], frame * sheet[3], sheet[3]};
+		}
+
 		public boolean glow() {
 			return settings.glow();
 		}
 	}
 
+	private static final float[] WHOLE = {1, 0, 1};
 	private final List<Particle> particles = new ArrayList<>();
 	/** When each emitter may spawn next, by emitter key. */
 	private final Map<String, Double> nextSpawn = new HashMap<>();
@@ -149,10 +165,11 @@ public final class ParticleSystem {
 	 * @param bodyYaw the player's body rotation in degrees, which turns the particle's directions
 	 * @param rate 0 to 1, from the emitter group's size: at 1 every wait ends with a particle, at less only that share
 	 *             of them, and at 0 none
+	 * @param sheet the frames of an animated texture (see TextureAnimation#sheet), or null
 	 * @param offset where the emitter is relative to the player and their facing, remembered for first person (may be null)
 	 */
-	public void emit(String key, ParticleSettings settings, double x, double y, double z, float bodyYaw, BakedCosmetic source, Identifier texture, int light,
-		float rate, Vector3f offset) {
+	public void emit(String key, ParticleSettings settings, double x, double y, double z, float bodyYaw, BakedCosmetic source, Identifier texture, float[] sheet,
+		int light, float rate, Vector3f offset) {
 		if (offset != null) {
 			lastOffset.put(key, offset);
 			lastLight = light;
@@ -176,7 +193,7 @@ public final class ParticleSystem {
 		Vector3f shift = heading.transform(new Vector3f(spread(settings.offsetX()), spread(settings.offsetY()), spread(settings.offsetZ())).div(16));
 		float spin = (float) Math.toRadians(spread(settings.rotation()));
 		float spinSpeed = (float) Math.toRadians(settings.spinMin() + random.nextFloat() * (settings.spinMax() - settings.spinMin()));
-		particles.add(new Particle(x + shift.x, y + shift.y, z + shift.z, heading, settings, spin, spinSpeed, source, texture, light));
+		particles.add(new Particle(x + shift.x, y + shift.y, z + shift.z, heading, settings, spin, spinSpeed, source, texture, sheet, light));
 	}
 
 	/** A random value from {@code -range} to {@code range}. */

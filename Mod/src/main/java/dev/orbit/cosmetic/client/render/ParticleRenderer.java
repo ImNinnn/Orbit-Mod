@@ -14,7 +14,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Draws particles as flat squares facing the viewer, each showing its whole texture, turned by its spin. Glowing
+ * Draws particles as flat squares facing the viewer, each showing its whole texture (or, animated, the frame its age
+ * has reached), turned by its spin. Glowing
  * particles are drawn at full brightness.
  */
 public final class ParticleRenderer {
@@ -60,6 +61,7 @@ public final class ParticleRenderer {
 			float sin = (float) Math.sin(p.spin);
 			side.set(right).mul(cos * half).add(up.x * sin * half, up.y * sin * half, up.z * sin * half);
 			top.set(up).mul(cos * half).sub(right.x * sin * half, right.y * sin * half, right.z * sin * half);
+			float[] uv = p.uv();
 			float[] quad = new float[4 * STRIDE];
 			for (int i = 0; i < 4; i++) {
 				float[] c = CORNERS[i];
@@ -69,8 +71,8 @@ public final class ParticleRenderer {
 				quad[o] = corner.x;
 				quad[o + 1] = corner.y;
 				quad[o + 2] = corner.z;
-				quad[o + 3] = c[2];
-				quad[o + 4] = c[3];
+				quad[o + 3] = c[2] * uv[0];
+				quad[o + 4] = uv[1] + c[3] * uv[2];
 			}
 			quads.computeIfAbsent(batch, b -> new ArrayList<>()).add(new Quad(quad, alpha << 24 | 0xFFFFFF, p.glow() ? FULL_BRIGHT : p.light));
 		}

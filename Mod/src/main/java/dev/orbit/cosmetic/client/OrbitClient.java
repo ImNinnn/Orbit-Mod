@@ -634,7 +634,8 @@ public final class OrbitClient {
 				String key = baked.id().hex() + ":" + settings.bone();
 				Vector3f offset = system.lastOffset(key);
 				Vector3f at = turn.transform(offset != null ? new Vector3f(offset) : restOffset(baked.model().bones(), settings.bone()));
-				system.emit(key, settings, x + at.x, y + at.y, z + at.z, bodyRot, baked, baked.texture(settings.texture(), piece.style()), system.lastLight(),
+				system.emit(key, settings, x + at.x, y + at.y, z + at.z, bodyRot, baked, baked.texture(settings.texture(), piece.style()),
+					piece.sheet(settings.texture()), system.lastLight(),
 					CosmeticRenderer.emitterRate(baked, piece.pose(), settings.bone()), null);
 			}
 		}

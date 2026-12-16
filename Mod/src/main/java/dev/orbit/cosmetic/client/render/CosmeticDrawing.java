@@ -217,8 +217,8 @@ public final class CosmeticDrawing {
 				Identifier texture = baked.texture(settings.texture(), piece.style());
 				// The group's size (animated scale) sets how often it emits.
 				Vector3f size = matrices[bone.index()].getScale(new Vector3f());
-				system.emit(baked.id().hex() + ":" + bone.index(), settings, player.x() + at.x, player.y() + at.y, player.z() + at.z, player.bodyRot(), baked, texture, light,
-					ParticleEmitters.rate(size.x, size.y, size.z), unturn.transform(new Vector3f(at)));
+				system.emit(baked.id().hex() + ":" + bone.index(), settings, player.x() + at.x, player.y() + at.y, player.z() + at.z, player.bodyRot(), baked, texture, piece.sheet(settings.texture()),
+					light, ParticleEmitters.rate(size.x, size.y, size.z), unturn.transform(new Vector3f(at)));
 			}
 		}
 	}

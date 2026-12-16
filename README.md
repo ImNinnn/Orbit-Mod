@@ -810,7 +810,8 @@ simulates them itself. At most 20 particles per player at a time.
 A particle is a flat square, always facing you, showing one texture of the model (every texture in the file can be
 used, not only the ones faces use). A new emitter uses the first texture with "particle" in its name, else the
 first one. With alternate textures, a particle drawn with `particle_t1` uses `particle_t2` in the second style, and
-so on.
+so on. An animated texture (set in the Animations tab) plays in each particle from its first frame as the particle
+ages, looping; **Life = animation** sets the life to the animation's length, so each particle plays it exactly once.
 
 **Edit** shows a player wearing the cosmetic (or playing the emote) on the left, so you see the particles change as
 you edit them; drag it to turn it. It has two tabs.

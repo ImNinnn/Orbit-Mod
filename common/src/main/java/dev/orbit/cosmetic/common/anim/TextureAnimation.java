@@ -54,6 +54,34 @@ public record TextureAnimation(int texture, int frameWidth, int frameHeight, int
 	}
 
 	/**
+	 * A particle showing this texture: {frames, ticks per frame, u scale, v scale} (the whole of one frame, the first
+	 * at the top), or null when the image holds a single frame.
+	 */
+	public float[] sheet(TextureData image) {
+		int frames = frames(image);
+		if (frames <= 1) {
+			return null;
+		}
+		return new float[] {frames, frameTicks, Math.min(1, frameWidth / (float) image.width()), frameHeight / (float) image.height()};
+	}
+
+	/** Seconds the animation takes to show every frame once (0 when the image holds a single frame). */
+	public float seconds(TextureData image) {
+		int frames = frames(image);
+		return frames <= 1 ? 0 : frames * frameTicks / 20F;
+	}
+
+	/** The animation of a texture among a cosmetic's, or null. */
+	public static TextureAnimation of(List<TextureAnimation> animations, int texture) {
+		for (TextureAnimation animation : animations) {
+			if (animation.texture() == texture) {
+				return animation;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * The animations a model's file sets: its textures Blockbench saved as animated (a frame time, and frames the
 	 * shape of the texture's UV size stacked in the image).
 	 */

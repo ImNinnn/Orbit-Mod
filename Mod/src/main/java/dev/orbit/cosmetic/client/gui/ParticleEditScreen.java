@@ -191,6 +191,17 @@ final class ParticleEditScreen extends OrbitScreen {
 		y += ROW_HEIGHT;
 		addRenderableWidget(slider(left, y, column, SPAWN_MIN, 1, 200, 1, values, "spawn_min"));
 		addRenderableWidget(slider(left + (column + 4), y, column, SPAWN_MAX, 1, 200, 1, values, "spawn_max"));
+		// An animated texture: a life as long as the animation, so each particle plays it once, start to end.
+		float animation = animationSeconds();
+		FlatButton sync = addRenderableWidget(new FlatButton(left + (column + 4) * 2, y, column, 20, Component.translatable("orbit_cosmetic.particles.sync_life"), null,
+			FlatButton.Style.SECONDARY, b -> {
+				set(LIFETIME, animationSeconds());
+				rebuildWidgets();
+			}));
+		sync.setTooltip(Tooltip.create(animation > 0
+			? Component.translatable("orbit_cosmetic.particles.sync_life.tooltip", number(animation))
+			: Component.translatable("orbit_cosmetic.particles.sync_life.none")));
+		sync.active = target.editable() && animation > 0;
 
 		// When it spawns: always, or only / except while the wearer does some actions (contrails while gliding).
 		y += ROW_HEIGHT;
@@ -217,6 +228,16 @@ final class ParticleEditScreen extends OrbitScreen {
 			}
 			y += ROW_HEIGHT;
 		}
+	}
+
+	/** How long the particles' texture animation takes to play once, in seconds (0: not animated). */
+	private float animationSeconds() {
+		int texture = current().texture();
+		dev.orbit.cosmetic.common.anim.TextureAnimation animation = dev.orbit.cosmetic.common.anim.TextureAnimation.of(target.textureAnimations(), texture);
+		if (animation == null || texture < 0 || texture >= target.model().textures().size()) {
+			return 0;
+		}
+		return Math.min(ParticleSettings.MAX_LIFETIME, animation.seconds(target.model().textures().get(texture)));
 	}
 
 	private ValueSlider slider(int x, int y, int width, int value, double min, double max, double step, float[] values, String key) {
