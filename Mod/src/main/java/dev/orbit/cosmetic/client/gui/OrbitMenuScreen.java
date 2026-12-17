@@ -1018,7 +1018,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 				List<ParticleSettings> particles = catalogParticles(item, baked);
 				worn.add(new EquippedCosmetic(asset, item.name(), defaults(baked), List.of(), catalogStyle(item), particles,
 					catalogHidden.getOrDefault(item.sha256(), 0) & baked.hideableParts(),
-					dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures())));
+					dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures())).withArms(dev.orbit.cosmetic.common.model.ArmsPart.defaults(baked.model())));
 			}
 		}
 		playInTurn(model, emotes);
@@ -1715,7 +1715,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (Theme.inside(mouseX, mouseY, gridX, gridY, gridW + 4, gridH)) {
 			smooth.by(-scrollY * (cellH / 2.0), contentHeight - gridH);
 			return true;
@@ -1724,7 +1724,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			switchWheel(scrollY > 0 ? -1 : 1);
 			return true;
 		}
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+		return super.wheelScrolled(mouseX, mouseY, scrollX, scrollY);
 	}
 
 	@Override
@@ -2274,9 +2274,8 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			List.of(panelPreview.entryIn(4, 4, rightW - 9, bottom - previewTop - 8, panelYaw, 0, partialTick)));
 		hoveredAsset = section != Section.EMOTES && Theme.inside(mouseX, mouseY, rightX, previewTop, rightW - 1, bottom - previewTop)
 			? pickAt(mouseX - rightX, mouseY - previewTop) : null;
-		// The Featured Catalog shows the item itself on the player: no tint or outline marks it as selected.
+		// The Featured Catalog shows the item itself on the player: no outline marks it as selected.
 		AssetId selectedAsset = section == Section.FEATURED ? null : selectedAsset();
-		panelPreview.setHighlight(hoveredAsset, selectedAsset);
 		outline(graphics, rightX, previewTop, rightW - 1, bottom - previewTop, selectedAsset, hoveredAsset);
 		drawDetails(graphics, bottom);
 		if (section == Section.EMOTES) {

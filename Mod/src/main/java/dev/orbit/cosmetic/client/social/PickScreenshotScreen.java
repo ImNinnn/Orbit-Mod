@@ -93,7 +93,7 @@ final class PickScreenshotScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		smooth.by(-scrollY * 30, Double.MAX_VALUE);
 		return true;
 	}

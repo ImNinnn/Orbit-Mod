@@ -131,7 +131,8 @@ public final class Profile {
 			int style = item.has("style") ? item.get("style").getAsInt() : 0;
 			int hide = item.get("hide") instanceof com.google.gson.JsonPrimitive value && value.isNumber() ? value.getAsInt() : 0;
 			var textures = dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures());
-			worn.add(new EquippedCosmetic(asset, "", defaults(baked), List.of(), style, List.of(), hide & baked.hideableParts(), textures));
+			worn.add(new EquippedCosmetic(asset, "", defaults(baked), List.of(), style, List.of(), hide & baked.hideableParts(), textures)
+				.withArms(dev.orbit.cosmetic.common.model.ArmsPart.defaults(baked.model())));
 		}
 		return worn;
 	}

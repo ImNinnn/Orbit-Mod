@@ -178,6 +178,18 @@ public final class TemplateGenerator {
 		return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
 	}
 
+	/** Where a skin's outer layer (hat, jacket, sleeves, trousers) is for a part: the corner of its box in the texture. */
+	private static int[] layerUv(Anchor anchor) {
+		return switch (anchor) {
+			case HEAD -> new int[] {32, 0};
+			case BODY -> new int[] {16, 32};
+			case RIGHT_ARM -> new int[] {40, 32};
+			case LEFT_ARM -> new int[] {48, 48};
+			case RIGHT_LEG -> new int[] {0, 32};
+			default -> new int[] {0, 48};
+		};
+	}
+
 	private static Part part(Anchor anchor) {
 		for (Part part : PARTS) {
 			if (part.anchor() == anchor) {
@@ -190,7 +202,8 @@ public final class TemplateGenerator {
 	/** Human-readable guide written next to generated emote templates. */
 	/**
 	 * The starting point for a player model (a cosmetic that hides the player's parts and draws its own): the six
-	 * parts of the player as real geometry, mapped like a skin onto an empty 64x64 texture named {@code PLAYER},
+	 * parts of the player as real geometry with the skin's outer layer over them, the arms both classic and slim (the
+	 * slim ones hidden in Blockbench at first), mapped like a skin onto an empty 64x64 texture named {@code PLAYER},
 	 * which Orbit replaces with the wearer's skin. Unchanged, it looks exactly like the player; reshape and repaint
 	 * any part. Its settings (see {@link #playerModelSettings}) hide the player's own parts.
 	 */
@@ -214,10 +227,38 @@ public final class TemplateGenerator {
 		for (Anchor anchor : BodyParts.PARTS) {
 			Part part = part(anchor);
 			JsonObject partGroup = group(anchor.name(), new float[] {anchor.pivotX(), anchor.pivotY(), anchor.pivotZ()});
-			JsonObject cube = boxCube(anchor.name().toLowerCase(java.util.Locale.ROOT), part.from(), part.to(), part.u(), part.v(), 0);
-			cube.addProperty("export", true);
-			elements.add(cube);
-			partGroup.getAsJsonArray("children").add(cube.get("uuid").getAsString());
+			boolean arm = anchor == Anchor.RIGHT_ARM || anchor == Anchor.LEFT_ARM;
+			for (boolean slim : arm ? new boolean[] {false, true} : new boolean[] {false}) {
+				// Arms are there twice: Orbit shows the pair the wearer's skin is for (see ArmsPart).
+				String suffix = !arm ? "" : slim ? "_SLIM" : "_CLASSIC";
+				JsonObject holder = arm ? group(anchor.name() + suffix, new float[] {anchor.pivotX(), anchor.pivotY(), anchor.pivotZ()}) : partGroup;
+				float[] from = part.from().clone();
+				float[] to = part.to().clone();
+				if (slim) {
+					// One pixel narrower, on the outside.
+					if (anchor == Anchor.RIGHT_ARM) {
+						to[0] -= 1;
+					} else {
+						from[0] += 1;
+					}
+				}
+				String name = (anchor.name() + suffix).toLowerCase(java.util.Locale.ROOT);
+				int[] layer = layerUv(anchor);
+				JsonObject cube = boxCube(name, from, to, part.u(), part.v(), 0);
+				JsonObject outer = boxCube(name + "_layer", from, to, layer[0], layer[1], 0);
+				outer.addProperty("inflate", anchor == Anchor.HEAD ? 0.5 : 0.25);
+				for (JsonObject each : new JsonObject[] {cube, outer}) {
+					each.addProperty("export", true);
+					each.addProperty("visibility", !slim);
+					elements.add(each);
+					holder.getAsJsonArray("children").add(each.get("uuid").getAsString());
+				}
+				if (arm) {
+					holder.addProperty("visibility", !slim);
+					holder.addProperty("isOpen", !slim);
+					partGroup.getAsJsonArray("children").add(holder);
+				}
+			}
 			outliner.add(partGroup);
 		}
 		root.add("elements", elements);
@@ -262,9 +303,18 @@ public final class TemplateGenerator {
 			LEFT_LEG
 
 			Hiding             In game, the cosmetic's Player tab chooses which of the player's parts it
-			                   hides (this template starts with all six) and how big the player looks (0.25x
-			                   to 2x). A part can only be hidden when the cosmetic draws something where it
+			                   hides (this template starts with all six) and how big the player looks (0.75x
+			                   to 1.5x). A part can only be hidden when the cosmetic draws something where it
 			                   is: otherwise the player's own part shows.
+
+			Outer layer        Each part has the skin's outer layer over it (the _layer cubes): hat, jacket,
+			                   sleeves and trousers. Delete those you do not want.
+
+			Slim arms          Both arms are there twice: RIGHT_ARM_CLASSIC and RIGHT_ARM_SLIM (one pixel
+			                   narrower). Orbit shows the pair that fits the wearer's skin. The slim ones are
+			                   hidden in Blockbench at first: click the eye next to them to see them. Any
+			                   group whose name starts or ends with SLIM or CLASSIC works like this, and the
+			                   Player tab in game can do it for any other part.
 
 			PLAYER texture     The template is mapped onto a 64x64 texture named PLAYER (skin, any case, works
 			                   too), which Orbit replaces with the skin of whoever wears it: unchanged, the

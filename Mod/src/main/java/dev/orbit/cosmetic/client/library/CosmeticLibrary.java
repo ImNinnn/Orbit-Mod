@@ -20,6 +20,7 @@ import dev.orbit.cosmetic.common.model.BodyParts;
 import dev.orbit.cosmetic.common.model.CosmeticModel;
 import dev.orbit.cosmetic.common.model.Issue;
 import dev.orbit.cosmetic.common.model.ModelLimits;
+import dev.orbit.cosmetic.common.model.ModelNames;
 import dev.orbit.cosmetic.common.model.TemplateGenerator;
 import dev.orbit.cosmetic.common.model.TextureEmbedder;
 import dev.orbit.cosmetic.common.model.TextureStyles;
@@ -597,14 +598,7 @@ public final class CosmeticLibrary {
 		if (entry.model == null || texture < 0 || texture >= entry.model.textures().size()) {
 			return;
 		}
-		JsonObject textures = entry.settingsRoot.get("textures") instanceof JsonObject object ? object.deepCopy() : new JsonObject();
-		JsonObject json = new JsonObject();
-		json.addProperty("frame_width", frameWidth);
-		json.addProperty("frame_height", frameHeight);
-		json.addProperty("frame_ticks", ticks);
-		textures.add(entry.model.textures().get(texture).name(), json);
-		entry.settingsRoot = entry.settingsRoot.deepCopy();
-		entry.settingsRoot.add("textures", textures);
+		entry.settingsRoot = CosmeticSettingsFile.withTextureAnimation(entry.settingsRoot, entry.model.textures().get(texture).name(), frameWidth, frameHeight, ticks);
 		writeSettings(entry);
 		changed();
 	}
@@ -640,6 +634,91 @@ public final class CosmeticLibrary {
 		}
 		putPlayer(root, player);
 		entry.settingsRoot = root;
+		writeSettings(entry);
+		changed();
+	}
+
+	/** Renames a group in a cosmetic's model file; it is read again right after. False when it could not be. */
+	public boolean renameGroup(LocalCosmetic entry, int bone, String name) {
+		String clean = BBModelParser.sanitizeName(name);
+		if (entry.isFeatured() || entry.model == null || entry.bytes == null || bone < 0 || bone >= entry.model.bones().size() || clean.isEmpty()) {
+			return false;
+		}
+		try {
+			return writeModel(entry, ModelNames.renameGroup(entry.bytes, entry.model.bones().get(bone), clean));
+		} catch (BBModelParser.InvalidModelException e) {
+			return false;
+		}
+	}
+
+	/** The same for a texture, with what the settings file says about it. */
+	public boolean renameTexture(LocalCosmetic entry, int texture, String name) {
+		String clean = BBModelParser.sanitizeName(name);
+		if (entry.isFeatured() || entry.model == null || entry.bytes == null || texture < 0 || texture >= entry.model.textures().size() || clean.isEmpty()) {
+			return false;
+		}
+		String before = entry.model.textures().get(texture).name();
+		try {
+			if (!writeModel(entry, ModelNames.renameTexture(entry.bytes, entry.model.textures().get(texture), clean))) {
+				return false;
+			}
+		} catch (BBModelParser.InvalidModelException e) {
+			return false;
+		}
+		JsonObject root = entry.settingsRoot.deepCopy();
+		if (root.get("textures") instanceof JsonObject textures && textures.has(before)) {
+			textures.add(clean, textures.remove(before));
+		}
+		entry.settingsRoot = root;
+		Map<String, CosmeticSettingsFile.SavedParticles> particles = new LinkedHashMap<>();
+		entry.savedParticles.forEach((key, saved) -> particles.put(key, before.equals(saved.texture()) ? new CosmeticSettingsFile.SavedParticles(clean, saved.settings()) : saved));
+		entry.savedParticles = particles;
+		writeSettings(entry);
+		return true;
+	}
+
+	/** Puts new content in a cosmetic's model file (null: nothing to change) and reads it again. */
+	private boolean writeModel(LocalCosmetic entry, byte[] content) {
+		if (content == null) {
+			return false;
+		}
+		Path next = entry.path.resolveSibling(entry.path.getFileName() + ".tmp");
+		try {
+			Files.write(next, content);
+			Files.move(next, entry.path, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		} catch (IOException e) {
+			OrbitClient.LOGGER.warn("Could not save {}", entry.path, e);
+			return false;
+		}
+		reload();
+		return true;
+	}
+
+	/** Sets how much the wearer's cape swings with a cosmetic (1 removes it from the settings file). */
+	public void setCapeMovement(LocalCosmetic entry, float amount) {
+		JsonObject root = entry.settingsRoot.deepCopy();
+		JsonObject player = root.get("player") instanceof JsonObject object ? object : new JsonObject();
+		if (amount > 0.995F) {
+			player.remove("cape_movement");
+		} else {
+			player.addProperty("cape_movement", Math.round(Math.max(0, amount) * 100) / 100F);
+		}
+		putPlayer(root, player);
+		entry.settingsRoot = root;
+		writeSettings(entry);
+		changed();
+	}
+
+	/** Shows a part ({@code unit}: see ArmorPart#unit) with slim arms (TRUE), with classic ones (FALSE) or with both (null). */
+	public void setArms(LocalCosmetic entry, int unit, Boolean slim) {
+		if (entry.model == null || unit < 0 || unit >= entry.model.bones().size() + entry.model.elements().size()) {
+			return;
+		}
+		if (slim != null && entry.armsParts().size() >= dev.orbit.cosmetic.common.model.ArmsPart.MAX_PER_COSMETIC
+			&& entry.armsParts().stream().noneMatch(part -> part.unit() == unit)) {
+			return;
+		}
+		entry.settingsRoot = CosmeticSettingsFile.withArms(entry.settingsRoot, entry.model, unit, slim);
 		writeSettings(entry);
 		changed();
 	}

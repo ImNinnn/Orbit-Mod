@@ -3,8 +3,7 @@ package dev.orbit.cosmetic.client;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import com.google.gson.JsonObject;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.gui.AnimationSettingsScreen;
-import dev.orbit.cosmetic.client.gui.PlayerPartsScreen;
+import dev.orbit.cosmetic.client.gui.EditorScreen;
 import dev.orbit.cosmetic.client.gui.OrbitMenuScreen;
 import dev.orbit.cosmetic.client.gui.OrbitSettingsScreen;
 import dev.orbit.cosmetic.client.gui.ScreenshotEditScreen;
@@ -102,8 +101,7 @@ public final class DiscordPresence {
 		if (screen instanceof SocialScreen || screen != null && screen.getClass().getPackageName().endsWith(".social")) {
 			return new String[] {"chatting", ""};
 		}
-		if (screen instanceof OrbitMenuScreen || screen instanceof AnimationSettingsScreen || screen instanceof PlayerPartsScreen
-			|| screen != null && screen.getClass().getSimpleName().matches("(Particle|Physics).*Screen")) {
+		if (screen instanceof OrbitMenuScreen || screen instanceof EditorScreen) {
 			return new String[] {"cosmetics", ""};
 		}
 		if (screen instanceof OrbitSettingsScreen || screen != null && screen.getClass().getPackageName().equals("net.minecraft.client.gui.screens.options")) {

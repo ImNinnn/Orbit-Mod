@@ -5,12 +5,14 @@ import dev.orbit.cosmetic.client.gui.preview.PreviewModel;
 import dev.orbit.cosmetic.client.library.EmoteLibrary;
 import dev.orbit.cosmetic.client.library.LocalCosmetic;
 import dev.orbit.cosmetic.common.anim.ParticleSettings;
+import dev.orbit.cosmetic.common.anim.TextureAnimation;
 import dev.orbit.cosmetic.common.model.CosmeticModel;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/** What the particle screens edit: a cosmetic of the player's or an emote. */
-interface ParticleTarget {
+/** What the editor edits: a cosmetic of the player's or an emote. */
+interface EditorTarget {
 	String name();
 
 	CosmeticModel model();
@@ -41,15 +43,41 @@ interface ParticleTarget {
 		return null;
 	}
 
-	/** The animated textures, which particles play over their life (emotes' textures do not animate). */
-	default List<dev.orbit.cosmetic.common.anim.TextureAnimation> textureAnimations() {
-		return List.of();
+	/** The animated textures (its model's, and those its particles play over their life). */
+	List<TextureAnimation> textureAnimations();
+
+	/** Sets how a texture animates: one frame's size in pixels (the whole image: not animated) and ticks per frame. */
+	void setTextureAnimation(int texture, int frameWidth, int frameHeight, int ticks);
+
+	/** Back to the texture animations the model file has. */
+	void resetTextureAnimations();
+
+	/** The cosmetic it is, or null for an emote. */
+	default @Nullable LocalCosmetic cosmetic() {
+		return null;
 	}
 
-	static ParticleTarget of(LocalCosmetic cosmetic) {
-		return new ParticleTarget() {
-			public List<dev.orbit.cosmetic.common.anim.TextureAnimation> textureAnimations() {
+	/** The emote it is, or null for a cosmetic. */
+	default EmoteLibrary.@Nullable LocalEmote emote() {
+		return null;
+	}
+
+	static EditorTarget of(LocalCosmetic cosmetic) {
+		return new EditorTarget() {
+			public LocalCosmetic cosmetic() {
+				return cosmetic;
+			}
+
+			public List<TextureAnimation> textureAnimations() {
 				return cosmetic.textureAnimations();
+			}
+
+			public void setTextureAnimation(int texture, int frameWidth, int frameHeight, int ticks) {
+				OrbitClient.get().library().setTextureAnimation(cosmetic, texture, frameWidth, frameHeight, ticks);
+			}
+
+			public void resetTextureAnimations() {
+				OrbitClient.get().library().resetTextureAnimations(cosmetic);
 			}
 
 			public String name() {
@@ -86,8 +114,24 @@ interface ParticleTarget {
 		};
 	}
 
-	static ParticleTarget of(EmoteLibrary.LocalEmote emote) {
-		return new ParticleTarget() {
+	static EditorTarget of(EmoteLibrary.LocalEmote emote) {
+		return new EditorTarget() {
+			public EmoteLibrary.LocalEmote emote() {
+				return emote;
+			}
+
+			public List<TextureAnimation> textureAnimations() {
+				return emote.file().textureAnimations();
+			}
+
+			public void setTextureAnimation(int texture, int frameWidth, int frameHeight, int ticks) {
+				OrbitClient.get().emotes().setTextureAnimation(emote, texture, frameWidth, frameHeight, ticks);
+			}
+
+			public void resetTextureAnimations() {
+				OrbitClient.get().emotes().resetTextureAnimations(emote);
+			}
+
 			public String name() {
 				return emote.displayName();
 			}

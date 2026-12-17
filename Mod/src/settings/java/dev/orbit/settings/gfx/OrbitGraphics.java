@@ -469,10 +469,29 @@ public final class OrbitGraphics {
 	/** Only what is drawn inside the rectangle shows, until {@link #disableScissor} (they nest). */
 	public void enableScissor(int x0, int y0, int x1, int y1) {
 		graphics.enableScissor(x0, y0, x1, y1);
+		int dx = Math.round(originX());
+		int dy = Math.round(originY());
+		int[] in = clip();
+		CLIPS.push(in == null ? new int[] {x0 + dx, y0 + dy, x1 + dx, y1 + dy}
+			: new int[] {Math.max(in[0], x0 + dx), Math.max(in[1], y0 + dy), Math.max(in[0], Math.min(in[2], x1 + dx)), Math.max(in[1], Math.min(in[3], y1 + dy))});
 	}
 
 	public void disableScissor() {
 		graphics.disableScissor();
+		CLIPS.poll();
+	}
+
+	/** The rectangles {@link #enableScissor} opened and that are not closed yet, on the screen, the innermost first. */
+	private static final java.util.ArrayDeque<int[]> CLIPS = new java.util.ArrayDeque<>();
+
+	/** A new frame of a screen: nothing is clipped (were a clip left open by an error, pictures would stay hidden). */
+	public static void forgetClips() {
+		CLIPS.clear();
+	}
+
+	/** What drawing is clipped to now, on the screen (x0, y0, x1, y1), or null: for pictures drawn apart from the GUI. */
+	public int @Nullable [] clip() {
+		return CLIPS.peek();
 	}
 
 	/**

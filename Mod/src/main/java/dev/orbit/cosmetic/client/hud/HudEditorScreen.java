@@ -1563,7 +1563,7 @@ public final class HudEditorScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (mode == Mode.ADD) {
 			setFocused(getFocused() instanceof EditBox box ? box : null);
 			addSmooth.by(-scrollY * 24, maxAddScroll());
@@ -1574,7 +1574,7 @@ public final class HudEditorScreen extends OrbitScreen {
 			rebuildWidgets();
 			return true;
 		}
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+		return super.wheelScrolled(mouseX, mouseY, scrollX, scrollY);
 	}
 
 	@Override

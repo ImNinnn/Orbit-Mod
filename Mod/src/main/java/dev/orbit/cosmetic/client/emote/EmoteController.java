@@ -79,7 +79,7 @@ public final class EmoteController {
 		seq = (seq + 1) & 0x7FFFFFFF;
 		grace = 5;
 		orbit.registry().prepare(emote.asset(), emote.file().model());
-		wearer.setEmote(new Wearer.Emote(emote.asset(), mode == EmoteMode.MOBILE, seq, emote.file().particles(), orbit.clockTime(), 0));
+		wearer.setEmote(new Wearer.Emote(emote.asset(), mode == EmoteMode.MOBILE, seq, emote.file().particles(), orbit.clockTime(), 0).withTextures(emote.file().textureAnimations()));
 		if (minecraft.options.getCameraType().isFirstPerson()) {
 			cameraBefore = minecraft.options.getCameraType();
 			minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
@@ -191,7 +191,8 @@ public final class EmoteController {
 
 	/** What other players should see, or null. */
 	public EmoteSignal signal() {
-		return playing == null || playing.asset() == null ? null : new EmoteSignal(playing.asset().hex(), mode == EmoteMode.MOBILE, seq, playing.file().particles());
+		return playing == null || playing.asset() == null ? null : new EmoteSignal(playing.asset().hex(), mode == EmoteMode.MOBILE, seq, playing.file().particles(),
+			playing.file().changedTextures());
 	}
 
 	/** The playing emote's file, for uploading it to Orbit Cloud. */

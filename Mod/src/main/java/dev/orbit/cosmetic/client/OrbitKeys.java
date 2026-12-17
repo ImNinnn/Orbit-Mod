@@ -85,7 +85,7 @@ public final class OrbitKeys {
 		}
 		while (host.consumeClick()) {
 			if (free) {
-				Compat.setScreen(new HostScreen(null));
+				HostScreen.open(null);
 			}
 		}
 		while (social.consumeClick()) {

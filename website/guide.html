@@ -42,10 +42,11 @@
 			<a href="#parts">Body parts</a>
 			<a href="#animations">Animations</a>
 			<a href="#physics">Movement physics</a>
-			<a href="#body-parts">Hiding parts</a>
+			<a href="#body-parts">The player's parts</a>
 			<a href="#particles">Particles</a>
 			<a href="#armor">Armor parts</a>
 			<a href="#pivots">Figura pivots</a>
+			<a href="#names">Names</a>
 			<a href="#animated-textures">Animated textures</a>
 			<a href="#styles">Alternate textures</a>
 			<a href="#sharing">Sharing your cosmetic</a>
@@ -68,6 +69,8 @@
 				<li>Open the Orbit menu again, select your cosmetic and click <strong>Equip</strong>.</li>
 			</ol>
 			<div class="note"><strong>Editing?</strong> Just save in Blockbench: Orbit notices new and changed files right away. You don't need to restart the game. A texture can also be edited in any image editor: a PNG next to the model that changed after the model was saved is used instead of the copy inside it.</div>
+
+			<p>The cosmetic's <strong>Settings</strong> open its editor. Every tab has the same layout: a player wearing the cosmetic on the left, the settings in one list on the right. Drag the player to turn it, scroll over it to zoom in, and use the sliders under it to make it move. <strong>Wiki</strong>, at the bottom right, opens the part of this guide about the tab you are in.</p>
 
 			<h2 id="parts">Body parts</h2>
 			<p>Put geometry inside groups with these exact names (capital letters). Each one follows that part of the player, including when they nod, swing their arms or sneak.</p>
@@ -138,19 +141,20 @@
 
 			<h2 id="body-parts">Hiding the player's parts</h2>
 			<p>Any cosmetic can hide parts of the player and draw its own in their place: a pirate arm instead of yours, a robot head, or a whole new body. It works in the world, in menus, in first person (a hidden arm is drawn by the cosmetic as your hand), during emotes and with model mods such as Entity Model Features and Fresh Animations.</p>
-			<p>A cosmetic's <strong>Settings</strong> → <strong>Player</strong> tab has a <strong>Hide</strong> switch for each of the six parts, and the player's size (0.75× to 1.5×, only the look). In its settings file: <code>"player": {"hide": {"RIGHT_ARM": true}, "scale": 1.5}</code>.</p>
+			<p>A cosmetic's <strong>Settings</strong> → <strong>Player</strong> tab has a <strong>Hide</strong> switch for each of the six parts, the player's size (0.75× to 1.5×, only the look) and <strong>Cape movement</strong>: how far the wearer's cape swings, down to 0% (it hangs still), so it does not clip into a backpack. In its settings file: <code>"player": {"hide": {"RIGHT_ARM": true}, "scale": 1.5, "cape_movement": 0.2}</code>.</p>
+			<p><strong>Slim and classic arms</strong>, in the same tab: a part can show only on players with slim (Alex) arms, or only with classic (Steve) arms. A group whose name starts or ends with <code>SLIM</code> or <code>CLASSIC</code> (<code>RIGHT_ARM_SLIM</code>) does it by itself; add any other group or element with <strong>Add part…</strong>. The list next to that button chooses the arms of the player on the left.</p>
 			<ul>
 				<li>A part can only be hidden when the cosmetic draws something where the player's own part is; otherwise the player's own part shows.</li>
 				<li>Where a part is hidden, its group's origin is the joint the part turns around: move it to make the part turn somewhere else. Held items and armor follow.</li>
 				<li>Groups inside a part's group go with it: extra arms or legs, a tail, wings.</li>
-				<li>The player-shaped button next to <strong>+</strong> in the Orbit menu makes a <strong>player model</strong> template: the six parts of the player in the groups <code>HEAD</code>, <code>BODY</code>, <code>RIGHT_ARM</code>, <code>LEFT_ARM</code>, <code>RIGHT_LEG</code> and <code>LEFT_LEG</code>, mapped onto an empty <code>PLAYER</code> texture so it looks exactly like you, hiding all six. A Figura avatar becomes one cosmetic this way.</li>
+				<li>The player-shaped button next to <strong>+</strong> in the Orbit menu makes a <strong>player model</strong> template: the six parts of the player in the groups <code>HEAD</code>, <code>BODY</code>, <code>RIGHT_ARM</code>, <code>LEFT_ARM</code>, <code>RIGHT_LEG</code> and <code>LEFT_LEG</code>, mapped onto an empty <code>PLAYER</code> texture so it looks exactly like you, hiding all six. Each part has its second skin layer, and the arms are there twice, classic and slim (the slim ones are hidden in Blockbench: click their eye), so the model fits both kinds of skins. A Figura avatar becomes one cosmetic this way.</li>
 			</ul>
 			<p>Any cosmetic can show the wearer's skin: a texture named <code>player</code> or <code>skin</code> (any case) is drawn with the skin of whoever wears it, even when something is painted on it (a Figura model's <code>Skin.png</code> works as it is). Map faces onto it like a skin, for example for an extra arm with the wearer's own arm.</p>
 
 			<h2 id="particles">Particles</h2>
 			<p>Any group can emit particles. In game, open the cosmetic's <strong>Particles</strong> tab (for an emote, its <strong>Settings</strong>), click <strong>Add emitter</strong> and choose a group, up to 16. Particles appear where the group is, so animating the group moves where they appear. An empty group makes a good emitter.</p>
 			<p>The group's size sets how many particles it makes: at its normal size it emits normally, scaled down in an animation it emits less and less often, and at size 0 it stops. That is how you turn particles on and off during an animation. <strong>When</strong>, at the bottom of the Look settings, turns them on or off by what the wearer does: only while gliding (contrails), except while crouching... An emitter that does not play stops spawning; its particles finish their life.</p>
-			<p>Add a texture for them, such as <code>particle.png</code> (any texture in the file can be used; new emitters pick one with "particle" in its name). With alternate textures, <code>particle_t1</code> becomes <code>particle_t2</code> in the second style. An animated texture plays in each particle from its first frame as the particle ages (a puff that grows and fades, sparks that flicker); <strong>Life = animation</strong> sets the particles' life to the animation's length, so each plays it exactly once. Then click <strong>Edit</strong>. A player on the left wears it (or plays the emote) so you see the particles change as you edit them; the settings are split into <strong>Look</strong> and <strong>Motion</strong>:</p>
+			<p>Add a texture for them, such as <code>particle.png</code> (any texture in the file can be used; new emitters pick one with "particle" in its name). With alternate textures, <code>particle_t1</code> becomes <code>particle_t2</code> in the second style. An animated texture plays in each particle from its first frame as the particle ages (a puff that grows and fades, sparks that flicker); <strong>Life = animation</strong> sets the particles' life to the animation's length, so each plays it exactly once. Then click <strong>Edit</strong>. A player on the left wears it (or plays the emote) so you see the particles change as you edit them; the settings are in two parts, <strong>Look</strong> and <strong>Motion</strong>:</p>
 			<div class="table-wrap">
 				<table>
 					<thead><tr><th>Setting</th><th>What it does</th></tr></thead>
@@ -171,7 +175,7 @@
 			<p>Particles live in the world once they appear, so a moving player leaves a trail. Every Orbit player sees them, up to 20 per player at a time.</p>
 
 			<h2 id="armor">Armor parts</h2>
-			<p>Any group can be an armor part, as in Figura models: it only shows while the wearer wears something in its slot (helmet, chestplate, leggings, boots or elytra), drawn with the texture named for what they wear. Open the cosmetic's <strong>Armor</strong> tab, click <strong>Add armor part</strong> and choose a group (up to 64), or a single element of one (a cube or mesh, marked ▪ under its group): then only that element is armor and it moves with its group, so armor pieces need no groups of their own. <strong>Hide own</strong> hides Minecraft's piece in that slot. The player next to the list wears a test outfit (any material, a leather dye, enchanted or not) to check your textures.</p>
+			<p>Any group can be an armor part, as in Figura models: it only shows while the wearer wears something in its slot (helmet, chestplate, leggings, boots or elytra), drawn with the texture named for what they wear. Open the cosmetic's <strong>Armor</strong> tab, click <strong>Add armor part</strong> and choose a group (up to 64), or a single element of one (a cube or mesh, marked ▪ under its group): then only that element is armor and it moves with its group, so armor pieces need no groups of their own. <strong>Hide own</strong> hides Minecraft's piece in that slot. The player next to the list wears a test outfit (any material, a leather dye, a trim, enchanted or not) to check your textures: <strong>All</strong> sets the four slots at once; <strong>Helmet</strong>, <strong>Chestplate</strong>, <strong>Leggings</strong> and <strong>Boots</strong> set each on its own.</p>
 			<p>Name the textures <code>armor_&lt;material&gt;</code> or <code>&lt;material&gt;_armor</code> (<code>armor_diamond</code>, <code>gold_armor</code>...), with <code>armor_default</code> for anything else and <code>elytra</code> for elytra parts. Modded armor uses its own material's name, and copper is <code>armor_copper</code>. Dyed leather tints the part, then <code>armor_leather_overlay</code> is drawn over it untinted; enchanted armor shimmers.</p>
 			<p>Armor trims: <code>trim_&lt;pattern&gt;</code> with the pattern as the game names it (<code>trim_sentry</code>, <code>trim_coast</code>...) is drawn over the part, tinted with the trim material's colour; <code>trim_sentry_gold</code> is drawn as painted for gold. A pattern no texture is named for uses the first trim texture.</p>
 			<h2 id="pivots">Figura pivots</h2>
@@ -184,8 +188,11 @@
 				<li><code>Cape</code>: the group swings like Minecraft's cape.</li>
 			</ul>
 			<p>Figura's player template has every pivot in place. Turn a pivot to turn its piece.</p>
+			<h2 id="names">Names</h2>
+			<p>The <strong>Names</strong> tab lists the groups and textures that do something because of their name, under what they do: follow the head, turn with the player (<code>ROTATION</code>), show the wearer's skin (<code>SKIN</code>), armor textures, Figura pivots, slim and classic parts. The list next to each one gives it another role, or none; <strong>Rename…</strong> gives it any name, and <strong>Rename a group…</strong> gives a role to a group that has none.</p>
+			<div class="note"><strong>Open in Blockbench?</strong> This tab changes the <code>.bbmodel</code> file itself. Open the file again in Blockbench before you go on, or saving it there puts the old names back.</div>
 			<h2 id="animated-textures">Animated textures</h2>
-			<p>Textures can be animated like Minecraft's: the frames stacked one under the other in the image (a 16 × 64 image holds four 16 × 16 frames). Blockbench's animated textures work as they are, their frame time too. Otherwise, in the cosmetic's <strong>Animations</strong> tab, under its animations, each texture has a row: <strong>Frame width</strong>, <strong>Frame height</strong> (the whole image when it is not animated) and <strong>Frame time</strong> in ticks (20 a second). Up to 32 animated textures per cosmetic, each frame shown up to 10 seconds.</p>
+			<p>Textures can be animated like Minecraft's: the frames stacked one under the other in the image (a 16 × 64 image holds four 16 × 16 frames). Blockbench's animated textures work as they are, their frame time too. Otherwise, in the cosmetic's <strong>Animations</strong> tab, under its animations, each texture has a row: <strong>Frame width</strong>, <strong>Frame height</strong> (the whole image when it is not animated) and <strong>Frame time</strong> in ticks (20 a second). Up to 32 animated textures per cosmetic, each frame shown up to 10 seconds. An emote's textures are in its <strong>Settings</strong>, in the <strong>Textures</strong> tab; they play on the emote and on its particles.</p>
 
 			<h2 id="styles">Alternate textures</h2>
 			<p>A cosmetic can come in several styles, such as a backpack in different colours. Name its texture <code>backpack_t1</code> and add the other styles as <code>backpack_t2</code>, <code>backpack_t3</code> and so on, up to <code>_t5</code>, all the same size. Paint your faces with the <code>_t1</code> texture; the others only need to exist in the file.</p>

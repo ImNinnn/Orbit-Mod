@@ -513,10 +513,10 @@ public final class ConfigFileScreen extends OrbitScreen {
 				boolean buttonHot = inList && mouseX >= cx && mouseX < cx + CONTROL - 4 && mouseY >= y + 3 && mouseY < y + 19;
 				Theme.panel(graphics, cx, y + 3, CONTROL - 4, 16, buttonHot ? Theme.PANEL_HOVER : Theme.PANEL_2);
 				graphics.centeredText(font, Component.literal(font.plainSubstrByWidth(entry.value(), CONTROL - 24)), cx + (CONTROL - 4) / 2, y + 7, Theme.TEXT);
-				Theme.icon(graphics, "chevron_right", cx + CONTROL - 16, y + 7, Theme.FAINT);
+				Theme.icon(graphics, "chevron_down", cx + CONTROL - 16, y + 7, Theme.FAINT);
 				hits.add(new Hit(cx, y + 3, CONTROL - 4, 16, () -> {
-					int index = entry.choices.indexOf(entry.value());
-					change(entry, entry.choices.get((index + 1) % entry.choices.size()));
+					openDropdown(cx, y + 3, CONTROL - 4, 16, entry.choices.stream().map(value -> (Component) Component.literal(value)).toList(), entry.choices.indexOf(entry.value()), null,
+						index -> change(entry, entry.choices.get(index)));
 				}));
 			}
 			default -> {
@@ -572,9 +572,9 @@ public final class ConfigFileScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (textMode) {
-			return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+			return super.wheelScrolled(mouseX, mouseY, scrollX, scrollY);
 		}
 		smooth.by(-scrollY * 30, contentHeight - (listBottom() - listTop()));
 		return true;

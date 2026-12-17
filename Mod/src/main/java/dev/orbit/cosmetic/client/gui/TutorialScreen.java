@@ -29,8 +29,6 @@ import java.util.List;
 public final class TutorialScreen extends OrbitScreen {
 	private static final int WIDTH = 380;
 	private static final int HEIGHT = 232;
-	/** How long a page takes to slide in, in seconds. */
-	private static final float TURN_SECONDS = 0.22f;
 
 	/** A page: its name in the language file, its icon, and the keys its text names. */
 	private record Page(String key, String icon, Component... keys) {
@@ -186,9 +184,7 @@ public final class TutorialScreen extends OrbitScreen {
 		if (turned == 0 || !OrbitClient.get().config().menuAnimations) {
 			return 1;
 		}
-		float t = Math.min(1, (System.nanoTime() - turnedAt) / 1e9f / TURN_SECONDS);
-		float out = 1 - t;
-		return 1 - out * out * out;
+		return dev.orbit.settings.ui.Motion.at((System.nanoTime() - turnedAt) / 1e9f);
 	}
 
 	@Override

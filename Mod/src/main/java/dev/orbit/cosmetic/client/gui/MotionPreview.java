@@ -6,7 +6,6 @@ import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.gui.preview.PreviewBatch;
 import dev.orbit.cosmetic.client.gui.preview.PreviewModel;
 import dev.orbit.settings.ui.Theme;
-import dev.orbit.cosmetic.client.library.LocalCosmetic;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 
@@ -14,9 +13,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The player of the Velocity screens: it wears the cosmetic and moves at the speed set with the sliders under it,
- * so its movement physics react; the grid behind it scrolls the other way, a block per square, to show how fast
- * it goes. Drag it to turn it. The speeds are kept while the game runs, from one screen to the next.
+ * The player beside every tab of the editor: it wears the cosmetic (or plays the emote) and moves at the speed set
+ * with the sliders under it, so movement physics and animations react; the grid behind it scrolls the other way, a
+ * block per square, to show how fast it goes. Drag it to turn it, use the mouse wheel over it to zoom in on a place
+ * (and drag up and down to move there). The speeds and the view are kept while the game runs, from one screen to the
+ * next.
  */
 final class MotionPreview {
 	private static final int SLIDER_HEIGHT = 22;
@@ -28,9 +29,13 @@ final class MotionPreview {
 	private static final String[] KEYS = {"forward", "sideways", "up"};
 	private static final double[] RANGES = {12, 8, 12};
 
-	private final LocalCosmetic cosmetic;
+	private final EditorTarget target;
 	private final PreviewModel model = new PreviewModel();
-	private float yaw = 60;
+	/** The view: how far the player is turned, how many times bigger it is, and how far down it is moved. */
+	private static float yaw = 60;
+	private static double zoom = 1;
+	private static double panY;
+	private static final double MOST_ZOOM = 8;
 	private boolean dragging;
 	/** How far the grid has scrolled (GUI pixels), and when it last did (menu time, ticks). */
 	private double scrollX;
@@ -41,13 +46,18 @@ final class MotionPreview {
 	private int width;
 	private int height;
 
-	MotionPreview(LocalCosmetic cosmetic) {
-		this.cosmetic = cosmetic;
+	MotionPreview(EditorTarget target) {
+		this.target = target;
 	}
 
 	/** What the player wears for armor parts (the Armor tab's test outfit); null draws them as modelled. */
 	void setEquipment(dev.orbit.cosmetic.common.armor.ArmorWorn value) {
 		model.setEquipment(value);
+	}
+
+	/** The skin it has (null: the player's own). */
+	void setSkin(dev.orbit.cosmetic.client.gfx.OrbitSkin skin) {
+		model.setSkin(skin);
 	}
 
 	/** Width of the column for a screen this wide. */
@@ -74,9 +84,14 @@ final class MotionPreview {
 
 	void extract(OrbitGraphics graphics, float partialTick) {
 		Theme.panel(graphics, x, y, width, height);
-		model.setWorn(cosmetic.isUsable() ? List.of(cosmetic.toEquipped()) : List.of());
+		target.preview(model);
 		model.setMoving(speeds[0], speeds[1], speeds[2]);
-		PreviewBatch.Entry entry = model.entryIn(6, 6, width - 12, height - 12, yaw, 0, partialTick, true);
+		// Zoomed in, the player is fitted in a bigger box around the same middle; what reaches out is cut off.
+		float boxW = width - 12;
+		float boxH = height - 12;
+		panY = Clamp.clamp(panY, -boxH * (zoom - 1) / 2 - boxH * 0.3, boxH * (zoom - 1) / 2 + boxH * 0.3);
+		PreviewBatch.Entry entry = model.entryIn(6 - (float) (boxW * (zoom - 1) / 2), 6 - (float) (boxH * (zoom - 1) / 2) + (zoom > 1 ? (float) panY : 0),
+			(float) (boxW * zoom), (float) (boxH * zoom), yaw, 0, partialTick, true);
 
 		// The ground goes by the other way: the player's movement as seen on screen, in blocks of entry.size() pixels.
 		double time = OrbitClient.get().menuTime();
@@ -113,9 +128,24 @@ final class MotionPreview {
 		return dragging;
 	}
 
-	boolean mouseDragged(double dx) {
+	/** Zooms in or out with the mouse wheel, keeping what is under the mouse there; false when it is not over the player. */
+	boolean wheel(double mouseX, double mouseY, double amount) {
+		if (!Theme.inside(mouseX, mouseY, x, y, width, height)) {
+			return false;
+		}
+		double next = Clamp.clamp(zoom * Math.pow(1.2, amount), 1, MOST_ZOOM);
+		double from = mouseY - (y + height / 2.0);
+		panY = next == 1 ? 0 : from - (from - panY) * next / zoom;
+		zoom = next;
+		return true;
+	}
+
+	boolean mouseDragged(double dx, double dy) {
 		if (dragging) {
 			yaw = (yaw - (float) dx * 2.5F) % 360;
+			if (zoom > 1) {
+				panY += dy;
+			}
 		}
 		return dragging;
 	}

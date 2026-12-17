@@ -69,6 +69,7 @@ public abstract class OrbitBaseScreen extends Screen {
 
 	private void drawScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		stepScrolls();
+		OrbitGraphics.forgetClips();
 		//? if <1.21.6 {
 		/*// Before 1.21.6 the game asks a screen for its background from within its own drawing, before the widgets (and
 		// before 1.20.2 not at all): it is drawn first here instead, as later versions do.
@@ -76,10 +77,16 @@ public abstract class OrbitBaseScreen extends Screen {
 		*///?}
 		OrbitGraphics orbit = OrbitGraphics.of(graphics);
 		float moved = beginMoving(orbit);
+		// (Nothing under an open list lights up.)
+		int seenX = dropdown != null ? -1 : mouseX;
+		int seenY = dropdown != null ? -1 : mouseY;
 		try {
-			draw(orbit, mouseX, mouseY, partialTick);
+			draw(orbit, seenX, seenY, partialTick);
 		} finally {
 			endMoving(orbit, moved);
+		}
+		if (dropdown != null) {
+			dropdown.draw(orbit, width, height, mouseX, mouseY);
 		}
 		lastDrawn = getClass();
 		lastAnimated = animatesOpening();
@@ -96,12 +103,8 @@ public abstract class OrbitBaseScreen extends Screen {
 		NONE, OPEN, FORWARD, BACK
 	}
 
-	/** How long opening and switching take, in seconds. */
-	private static final float OPEN_SECONDS = 0.34f;
-	private static final float SWITCH_SECONDS = 0.26f;
-	/** How long the buttons' wave lasts, from the first to the last, and each one's coming. */
+	/** How long the buttons' wave lasts, from the first to the last one's start (each then comes as Motion says). */
 	private static final float WAVE_SECONDS = 0.18f;
-	private static final float WIDGET_SECONDS = 0.22f;
 
 	/** The kind of Orbit screen drawn last, whether it moved as it opened, and when: what a new screen came from. */
 	private static @Nullable Class<?> lastDrawn;
@@ -161,9 +164,7 @@ public abstract class OrbitBaseScreen extends Screen {
 		if (opening == Opening.NONE) {
 			return 1;
 		}
-		float t = Math.min(1, seconds() / (opening == Opening.OPEN ? OPEN_SECONDS : SWITCH_SECONDS));
-		float out = 1 - t;
-		return 1 - out * out * out;
+		return Motion.at(seconds());
 	}
 
 	/** How far the background has faded in (from the game or menu behind): 1 unless the screen is opening. */
@@ -238,16 +239,14 @@ public abstract class OrbitBaseScreen extends Screen {
 			return 1;
 		}
 		float elapsed = screen.seconds();
-		if (elapsed > WAVE_SECONDS + WIDGET_SECONDS + 0.1f) {
+		if (elapsed > WAVE_SECONDS + Motion.SECONDS + 0.1f) {
 			return 1;
 		}
 		int top = screen.contentTop();
 		float down = Math.max(0, Math.min(1, (y - top) / (float) Math.max(1, screen.height - top)));
 		float across = Math.max(0, Math.min(1, x / (float) Math.max(1, screen.width)));
 		float start = (screen.opening == Opening.OPEN ? 0.06f : 0) + WAVE_SECONDS * (0.8f * down + 0.2f * across);
-		float t = Math.max(0, Math.min(1, (elapsed - start) / WIDGET_SECONDS));
-		float out = 1 - t;
-		return 1 - out * out * out;
+		return Motion.at(elapsed - start);
 	}
 
 	/**
@@ -351,19 +350,66 @@ public abstract class OrbitBaseScreen extends Screen {
 	 ^/
 	@Override
 	public final boolean mouseScrolled(double mouseX, double mouseY, double amount) {
-		return mouseScrolled(mouseX, mouseY, 0, amount);
+		if (dropdown != null) {
+			dropdown.scroll(this, amount);
+			return true;
+		}
+		return wheelScrolled(mouseX, mouseY, 0, amount);
 	}
 
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	/^* The mouse wheel, sideways and up and down. ^/
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		return super.mouseScrolled(mouseX, mouseY, scrollY);
 	}
-	*///?}
+	*///?} else {
+	@Override
+	public final boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (dropdown != null) {
+			dropdown.scroll(this, scrollY);
+			return true;
+		}
+		return wheelScrolled(mouseX, mouseY, scrollX, scrollY);
+	}
+
+	/** The mouse wheel, sideways and up and down. */
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+	}
+	//?}
+
+	// ---------------------------------------------------------------- a choice's open list
+
+	private @Nullable Dropdown dropdown;
+
+	/**
+	 * Opens the list of a choice's values under its box, over everything else on the screen.
+	 *
+	 * @param current the value it has now (index)
+	 * @param tooltip what a value does, by index, or null
+	 * @param picked told when another value is picked
+	 */
+	public final void openDropdown(int x, int y, int boxWidth, int boxHeight, List<Component> values, int current,
+		java.util.function.@Nullable IntFunction<@Nullable Component> tooltip, java.util.function.IntConsumer picked) {
+		dropdown = new Dropdown(x, y, boxWidth, boxHeight, values, current, tooltip, picked);
+	}
+
+	public final boolean isDropdownOpen() {
+		return dropdown != null;
+	}
+
+	final void closeDropdown() {
+		dropdown = null;
+	}
 
 	// ---------------------------------------------------------------- input
 
 	//? if >=1.21.9 {
 	@Override
 	public final boolean keyPressed(KeyEvent event) {
+		if (dropdown != null) {
+			dropdown.key(this, new OrbitKey(event));
+			return true;
+		}
 		return keyPressed(new OrbitKey(event));
 	}
 
@@ -391,6 +437,10 @@ public abstract class OrbitBaseScreen extends Screen {
 
 	@Override
 	public final boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (dropdown != null) {
+			dropdown.click(this, new OrbitClick(event));
+			return true;
+		}
 		return mouseClicked(new OrbitClick(event), doubleClick);
 	}
 
@@ -418,6 +468,10 @@ public abstract class OrbitBaseScreen extends Screen {
 	//?} else {
 	/*@Override
 	public final boolean keyPressed(int key, int scanCode, int modifiers) {
+		if (dropdown != null) {
+			dropdown.key(this, new OrbitKey(key, scanCode, modifiers));
+			return true;
+		}
 		return keyPressed(new OrbitKey(key, scanCode, modifiers));
 	}
 
@@ -445,6 +499,10 @@ public abstract class OrbitBaseScreen extends Screen {
 
 	@Override
 	public final boolean mouseClicked(double x, double y, int button) {
+		if (dropdown != null) {
+			dropdown.click(this, new OrbitClick(x, y, button));
+			return true;
+		}
 		return mouseClicked(new OrbitClick(x, y, button), OrbitClick.isDoubleClick());
 	}
 

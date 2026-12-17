@@ -31,6 +31,8 @@ public final class PlayerFrame {
 	public int hiddenEquipment;
 	/** How much bigger the player looks (a cosmetic's scale, see EquippedCosmetic#scale). */
 	public float scale = 1;
+	/** How much their cape swings (see Wearer#capeMovement). */
+	public float capeMovement = 1;
 	/**
 	 * How far the player's parts are moved from their joints (model pixels, three per Anchor ordinal), for body
 	 * parts whose anchor groups are elsewhere; null when none is.

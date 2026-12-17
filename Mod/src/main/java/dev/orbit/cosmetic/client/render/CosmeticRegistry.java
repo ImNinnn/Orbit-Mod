@@ -195,6 +195,7 @@ public final class CosmeticRegistry {
 	private void decode(AssetId id, Holder holder, CosmeticModel model) {
 		OrbitImage[] images = new OrbitImage[model.textures().size()];
 		boolean[] translucent = new boolean[images.length];
+		AlphaMask[] masks = new AlphaMask[images.length];
 		TextureStyles styles = TextureStyles.of(model.textures());
 		int[] styleColors = new int[styles.count()];
 		try {
@@ -202,6 +203,7 @@ public final class CosmeticRegistry {
 				TextureData texture = model.textures().get(i);
 				images[i] = OrbitImage.read(texture.png());
 				translucent[i] = hasPartialAlpha(images[i]);
+				masks[i] = AlphaMask.of(images[i], PickBuffer.LEAST_ALPHA);
 			}
 			for (int style = 0; style < styleColors.length; style++) {
 				int sample = styles.sample()[style];
@@ -219,7 +221,7 @@ public final class CosmeticRegistry {
 				return;
 			}
 			try {
-				holder.baked = BakedCosmetic.create(id, model, images, translucent, styles, styleColors);
+				holder.baked = BakedCosmetic.create(id, model, images, translucent, styles, styleColors, masks);
 				holder.state = State.READY;
 			} catch (RuntimeException e) {
 				closeAll(images);

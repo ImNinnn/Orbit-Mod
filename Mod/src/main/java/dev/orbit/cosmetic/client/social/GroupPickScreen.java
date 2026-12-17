@@ -131,7 +131,7 @@ final class GroupPickScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		scroll = Clamp.clamp(scroll - (int) Math.signum(scrollY), 0, Math.max(0, choices.size() - visibleRows()));
 		rebuildWidgets();
 		return true;

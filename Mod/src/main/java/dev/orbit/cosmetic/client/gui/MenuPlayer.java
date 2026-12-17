@@ -87,7 +87,7 @@ public final class MenuPlayer {
 					Boolean was = SHOWN.put(screen, lobby);
 					if (was != null && was != lobby) {
 						// The menu changed (a party began, the switch was pressed): the buttons move to their places.
-						MOVING.put(screen, new Move(System.currentTimeMillis(), rects(hooks.widgets())));
+						MOVING.put(screen, new Move(System.nanoTime(), rects(hooks.widgets())));
 					}
 					if (lobby) {
 						LobbyMenu.place(screen, hooks.widgets(), BUTTONS.get(screen), UNDER.get(screen), UPDATE.get(screen));
@@ -207,7 +207,6 @@ public final class MenuPlayer {
 	private record Move(long start, Map<AbstractWidget, int[]> from) {
 	}
 
-	private static final long MOVE_MS = 450;
 	private static final Map<Screen, Map<AbstractWidget, int[]>> ORIGINAL = new WeakHashMap<>();
 	private static final Map<Screen, Boolean> SHOWN = new WeakHashMap<>();
 	private static final Map<Screen, Move> MOVING = new WeakHashMap<>();
@@ -230,18 +229,17 @@ public final class MenuPlayer {
 		}
 	}
 
-	/** Moves and resizes the buttons from where they were towards where they are now going, easing in and out. */
+	/** Moves and resizes the buttons from where they were towards where they are now going (see Motion). */
 	private static void move(Screen screen) {
 		Move moving = MOVING.get(screen);
 		if (moving == null) {
 			return;
 		}
-		float t = Math.min(1, (System.currentTimeMillis() - moving.start()) / (float) MOVE_MS);
-		if (t >= 1) {
+		float e = dev.orbit.settings.ui.Motion.at((System.nanoTime() - moving.start()) / 1e9F);
+		if (e >= 1) {
 			MOVING.remove(screen);
 			return;
 		}
-		float e = t < 0.5F ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2;
 		moving.from().forEach((widget, from) -> {
 			widget.setPosition(Math.round(from[0] + (widget.getX() - from[0]) * e), Math.round(from[1] + (widget.getY() - from[1]) * e));
 			widget.setWidth(Math.max(1, Math.round(from[2] + (widget.getWidth() - from[2]) * e)));
@@ -289,7 +287,7 @@ public final class MenuPlayer {
 	}
 
 	/** The names that take a whole row of the stack (Statistics shares its row with the square Settings button). */
-	private static final String[] STACK_LABELS = {"orbit_cosmetic.menu.host", "orbit_cosmetic.menu.social", "orbit_cosmetic.menu.hud", "orbit_cosmetic.menu.content",
+	private static final String[] STACK_LABELS = {"orbit_cosmetic.menu.host", "orbit_cosmetic.menu.invite", "orbit_cosmetic.menu.social", "orbit_cosmetic.menu.hud", "orbit_cosmetic.menu.content",
 		"orbit_cosmetic.menu.screenshots"};
 
 	/** The square Settings button and Statistics: always the last two of the stack. */
@@ -331,7 +329,8 @@ public final class MenuPlayer {
 	private static void addButtons(Screen screen, List<AbstractWidget> widgets) {
 		List<FlatButton> buttons = new ArrayList<>();
 		int width = stackWidth(screen);
-		buttons.add(stackButton(width, "host", "orbit_cosmetic.menu.host", b -> Compat.setScreen(new HostScreen(screen))));
+		buttons.add(stackButton(width, HostScreen.invites() ? "person_add" : "host", HostScreen.invites() ? "orbit_cosmetic.menu.invite" : "orbit_cosmetic.menu.host",
+			b -> HostScreen.open(screen)));
 		buttons.add(stackButton(width, "social", "orbit_cosmetic.menu.social", b -> Compat.setScreen(new SocialScreen(screen))));
 		buttons.add(stackButton(width, "hud", "orbit_cosmetic.menu.hud", b -> dev.orbit.cosmetic.client.hud.HudEditorScreen.open(screen)));
 		buttons.add(stackButton(width, "content", "orbit_cosmetic.menu.content", b -> ContentScreen.open(screen)));

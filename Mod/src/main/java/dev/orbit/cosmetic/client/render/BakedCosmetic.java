@@ -57,6 +57,8 @@ public final class BakedCosmetic {
 	private final float[][] anchorShifts;
 	/** Textures drawn with the wearer's skin instead (see TextureData#isSkinSlot), by texture index. */
 	private boolean[] skinSlots = new boolean[0];
+	/** Which pixels of each texture are drawn, by texture index: menus outline and click only those. */
+	private AlphaMask[] masks = new AlphaMask[0];
 	/** The player's parts it can hide (see BodyParts#valid); computed when first needed. */
 	private int hideableParts = -1;
 	private boolean released;
@@ -187,7 +189,7 @@ public final class BakedCosmetic {
 	 * Uploads the decoded images and builds the cosmetic. Takes ownership of the images.
 	 * Must run on the render thread.
 	 */
-	static BakedCosmetic create(AssetId id, CosmeticModel model, OrbitImage[] images, boolean[] translucent, TextureStyles styles, int[] styleColors) {
+	static BakedCosmetic create(AssetId id, CosmeticModel model, OrbitImage[] images, boolean[] translucent, TextureStyles styles, int[] styleColors, AlphaMask[] masks) {
 		Identifier[] ids = new Identifier[images.length];
 		boolean[] skinSlots = skinSlots(model, images);
 		for (int i = 0; i < images.length; i++) {
@@ -197,6 +199,7 @@ public final class BakedCosmetic {
 		}
 		BakedCosmetic baked = new BakedCosmetic(id, model, ids, translucent.clone(), styles, styleColors);
 		baked.skinSlots = skinSlots;
+		baked.masks = masks;
 		return baked;
 	}
 
@@ -220,6 +223,27 @@ public final class BakedCosmetic {
 			hideableParts = dev.orbit.cosmetic.common.model.BodyParts.valid(model);
 		}
 		return hideableParts;
+	}
+
+	private final Map<List<java.util.BitSet>, Integer> hideableWith = new java.util.HashMap<>();
+
+	/**
+	 * The same for one wearer now: what is not drawn on them (parts for the other kind of arms, armor they do not wear)
+	 * cannot stand in for a part of the player.
+	 */
+	public int hideableParts(java.util.@Nullable BitSet gone, dev.orbit.cosmetic.common.armor.@Nullable ArmorDress dress) {
+		if (gone == null && dress == null) {
+			return hideableParts();
+		}
+		java.util.BitSet unworn = new java.util.BitSet();
+		if (dress != null) {
+			for (int i = 0; i < dress.hidden.length; i++) {
+				unworn.set(i, dress.hidden[i]);
+			}
+		}
+		return hideableWith.computeIfAbsent(List.of(gone == null ? new java.util.BitSet() : gone, unworn), key -> dev.orbit.cosmetic.common.model.BodyParts.valid(model,
+			(bone, element) -> !dev.orbit.cosmetic.common.model.ArmsPart.hides(gone, model.bones().size(), bone, element)
+				&& (dress == null || !dress.hidden[dress.unit(bone, element)])));
 	}
 
 	public AssetId id() {
@@ -251,6 +275,12 @@ public final class BakedCosmetic {
 	/** The texture drawn for a texture of the model in a style (alternate texture), or null for none. */
 	public Identifier texture(int texture, int style) {
 		return texture < 0 || texture >= textureIds.length ? null : textureIds[styles.texture(style, texture)];
+	}
+
+	/** Which pixels are drawn of the texture a style shows for a texture of the model; null when unknown. */
+	@Nullable AlphaMask mask(int texture, int style) {
+		int shown = texture < 0 || texture >= textureIds.length ? -1 : styles.texture(style, texture);
+		return shown < 0 || shown >= masks.length ? null : masks[shown];
 	}
 
 	/** How many alternate textures the cosmetic has (1 when it has none). */

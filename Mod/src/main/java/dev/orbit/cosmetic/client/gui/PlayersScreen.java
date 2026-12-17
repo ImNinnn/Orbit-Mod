@@ -185,7 +185,7 @@ public final class PlayersScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		smooth.by(-scrollY * ROW, players.size() * ROW - (listBottom() - listTop()));
 		return true;
 	}

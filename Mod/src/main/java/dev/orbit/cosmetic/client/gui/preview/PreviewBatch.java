@@ -65,26 +65,63 @@ public sealed interface PreviewBatch extends PictureInPictureRenderState permits
 
 	/** Adds a third batch (for a screen that already shows a grid and a panel). */
 	static void extra(OrbitGraphics graphics, int x0, int y0, int x1, int y1, List<Entry> entries) {
+		int dx = Math.round(graphics.originX());
+		int dy = Math.round(graphics.originY());
+		x0 += dx;
+		y0 += dy;
+		x1 += dx;
+		y1 += dy;
 		if (!entries.isEmpty() && x1 > x0 && y1 > y0) {
-			ScreenRectangle area = new ScreenRectangle(x0, y0, x1 - x0, y1 - y0);
+			ScreenRectangle area = visible(graphics, x0, y0, x1, y1);
+			if (area == null) {
+				return;
+			}
 			submit(graphics, new Extra(x0, y0, x1, y1, area, area, List.copyOf(entries)));
 		}
 	}
 
 	/** Adds a grid batch covering the rectangle, clipped to it. */
 	static void grid(OrbitGraphics graphics, int x0, int y0, int x1, int y1, List<Entry> entries) {
+		int dx = Math.round(graphics.originX());
+		int dy = Math.round(graphics.originY());
+		x0 += dx;
+		y0 += dy;
+		x1 += dx;
+		y1 += dy;
 		if (!entries.isEmpty() && x1 > x0 && y1 > y0) {
-			ScreenRectangle area = new ScreenRectangle(x0, y0, x1 - x0, y1 - y0);
+			ScreenRectangle area = visible(graphics, x0, y0, x1, y1);
+			if (area == null) {
+				return;
+			}
 			submit(graphics, new Grid(x0, y0, x1, y1, area, area, List.copyOf(entries)));
 		}
 	}
 
 	/** Adds a panel batch covering the rectangle, clipped to it. */
 	static void panel(OrbitGraphics graphics, int x0, int y0, int x1, int y1, List<Entry> entries) {
+		int dx = Math.round(graphics.originX());
+		int dy = Math.round(graphics.originY());
+		x0 += dx;
+		y0 += dy;
+		x1 += dx;
+		y1 += dy;
 		if (!entries.isEmpty() && x1 > x0 && y1 > y0) {
-			ScreenRectangle area = new ScreenRectangle(x0, y0, x1 - x0, y1 - y0);
+			ScreenRectangle area = visible(graphics, x0, y0, x1, y1);
+			if (area == null) {
+				return;
+			}
 			submit(graphics, new Panel(x0, y0, x1, y1, area, area, List.copyOf(entries)));
 		}
+	}
+
+	/**
+	 * The part of a batch that shows: inside what the screen clips its drawing to (as it unfolds when it opens), or null
+	 * when none of it is. (Pictures are placed on the screen itself: the callers add where the screen has moved to.)
+	 */
+	private static @Nullable ScreenRectangle visible(OrbitGraphics graphics, int x0, int y0, int x1, int y1) {
+		ScreenRectangle area = new ScreenRectangle(x0, y0, x1 - x0, y1 - y0);
+		int[] clip = graphics.clip();
+		return clip == null ? area : area.intersection(new ScreenRectangle(clip[0], clip[1], clip[2] - clip[0], clip[3] - clip[1]));
 	}
 
 	private static void submit(OrbitGraphics graphics, PreviewBatch batch) {

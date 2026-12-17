@@ -761,7 +761,7 @@ public final class ContentScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (browsing && filtersOpen && filterPanel != null && mouseX >= filtersX()) {
 			filterPanel.scroll(scrollY);
 			return true;

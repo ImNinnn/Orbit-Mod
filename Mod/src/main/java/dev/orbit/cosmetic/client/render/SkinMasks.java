@@ -1,12 +1,12 @@
 package dev.orbit.cosmetic.client.render;
 
-import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.client.gfx.OrbitTextures;
 import dev.orbit.cosmetic.client.gfx.OrbitSkin;
 import dev.orbit.cosmetic.client.gfx.OrbitImage;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.gfx.PlayerBody;
 import dev.orbit.cosmetic.common.model.Anchor;
+import dev.orbit.cosmetic.common.model.ArmsPart;
 import dev.orbit.cosmetic.common.model.Bone;
 import dev.orbit.cosmetic.common.model.CosmeticModel;
 import dev.orbit.cosmetic.common.model.Quad;
@@ -19,6 +19,7 @@ import org.joml.Vector3f;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -74,7 +75,11 @@ public final class SkinMasks {
 	}
 
 	private final Map<Boolean, Spot[]> spots = new HashMap<>();
-	private final Map<Boolean, Map<AssetId, Mask>> masks = Map.of(false, new HashMap<>(), true, new HashMap<>());
+	/** A cosmetic and its parts that do not show on the wearer (see ArmsPart#hidden; empty: none). */
+	private record Shape(AssetId asset, BitSet gone) {
+	}
+
+	private final Map<Boolean, Map<Shape, Mask>> masks = Map.of(false, new HashMap<>(), true, new HashMap<>());
 	private final Map<String, Masked> textures = new HashMap<>();
 	private int nextTexture;
 
@@ -98,7 +103,7 @@ public final class SkinMasks {
 			if (piece.baked() == skip || piece.baked().isReleased()) {
 				continue;
 			}
-			long[] bits = mask(piece.baked(), slim);
+			long[] bits = mask(piece.baked(), piece.gone(), slim);
 			if (bits == null) {
 				continue;
 			}
@@ -137,23 +142,24 @@ public final class SkinMasks {
 				it.remove();
 			}
 		}
-		for (Map<AssetId, Mask> bySlim : masks.values()) {
+		for (Map<Shape, Mask> bySlim : masks.values()) {
 			bySlim.values().removeIf(mask -> now - mask.lastUsed > MASK_UNUSED_MS);
 		}
 	}
 
 	/** Which outer-layer pixels a cosmetic covers (bit = y * 64 + x), or null while it is being measured. */
-	private long[] mask(BakedCosmetic baked, boolean slim) {
-		Map<AssetId, Mask> bySlim = masks.get(slim);
-		Mask mask = bySlim.get(baked.id());
+	private long[] mask(BakedCosmetic baked, BitSet gone, boolean slim) {
+		Map<Shape, Mask> bySlim = masks.get(slim);
+		Shape shape = new Shape(baked.id(), gone == null ? new BitSet() : gone);
+		Mask mask = bySlim.get(shape);
 		if (mask == null) {
 			Spot[] layer = spots(slim);
 			CosmeticModel model = baked.model();
-			mask = new Mask(CompletableFuture.supplyAsync(() -> measure(model, layer), Util.backgroundExecutor()).exceptionally(error -> {
+			mask = new Mask(CompletableFuture.supplyAsync(() -> measure(model, gone, layer), Util.backgroundExecutor()).exceptionally(error -> {
 				OrbitClient.LOGGER.debug("Could not measure cosmetic {}: {}", baked.id().shortHex(), error.getMessage());
 				return new long[WORDS];
 			}));
-			bySlim.put(baked.id(), mask);
+			bySlim.put(shape, mask);
 		}
 		mask.lastUsed = System.currentTimeMillis();
 		return mask.bits.getNow(null);
@@ -326,13 +332,13 @@ public final class SkinMasks {
 	}
 
 	/** The pixels of the layer this cosmetic covers. Background thread. */
-	private static long[] measure(CosmeticModel model, Spot[] spots) {
+	private static long[] measure(CosmeticModel model, BitSet gone, Spot[] spots) {
 		long[] mask = new long[WORDS];
-		Map<Anchor, List<Triangle>> triangles = triangles(model);
+		Map<Anchor, List<Triangle>> triangles = triangles(model, gone);
 		if (triangles.isEmpty()) {
 			return mask;
 		}
-		Alpha[] alpha = alpha(model);
+		AlphaMask[] alpha = alpha(model);
 		Vector3f from = new Vector3f();
 		Vector3f to = new Vector3f();
 		float[] hit = new float[2];
@@ -352,7 +358,7 @@ public final class SkinMasks {
 				float t = hit[1];
 				float u = triangle.uv()[0] * (1 - s - t) + triangle.uv()[2] * s + triangle.uv()[4] * t;
 				float v = triangle.uv()[1] * (1 - s - t) + triangle.uv()[3] * s + triangle.uv()[5] * t;
-				Alpha texture = triangle.texture() < alpha.length ? alpha[triangle.texture()] : null;
+				AlphaMask texture = triangle.texture() < alpha.length ? alpha[triangle.texture()] : null;
 				if (texture == null || texture.visible(u, v)) {
 					mask[spot.texel() >> 6] |= 1L << (spot.texel() & 63);
 					break;
@@ -383,7 +389,7 @@ public final class SkinMasks {
 	}
 
 	/** The cosmetic's faces per body part, at rest, in that part's model pixels (as {@link CosmeticRenderer} places them). */
-	private static Map<Anchor, List<Triangle>> triangles(CosmeticModel model) {
+	private static Map<Anchor, List<Triangle>> triangles(CosmeticModel model, BitSet gone) {
 		Map<Anchor, List<Triangle>> result = new EnumMap<>(Anchor.class);
 		List<Bone> bones = model.bones();
 		Matrix4f[] matrices = new Matrix4f[bones.size()];
@@ -400,6 +406,9 @@ public final class SkinMasks {
 			}
 			List<Triangle> list = result.computeIfAbsent(bone.anchor(), a -> new ArrayList<>());
 			for (Quad quad : bone.quads()) {
+				if (ArmsPart.hides(gone, bones.size(), bone.index(), quad.element())) {
+					continue;
+				}
 				Vector3f[] corners = new Vector3f[4];
 				for (int i = 0; i < 4; i++) {
 					corners[i] = matrix.transformPosition(quad.positions()[i * 3], quad.positions()[i * 3 + 1], quad.positions()[i * 3 + 2], new Vector3f());
@@ -459,26 +468,11 @@ public final class SkinMasks {
 		return true;
 	}
 
-	/** Which pixels of a cosmetic texture can be seen (alpha above zero). */
-	private record Alpha(int width, int height, boolean[] visible) {
-		boolean visible(float u, float v) {
-			int x = Clamp.clamp((int) Math.floor(u * width), 0, width - 1);
-			int y = Clamp.clamp((int) Math.floor(v * height), 0, height - 1);
-			return visible[y * width + x];
-		}
-	}
-
-	private static Alpha[] alpha(CosmeticModel model) {
-		Alpha[] result = new Alpha[model.textures().size()];
+	private static AlphaMask[] alpha(CosmeticModel model) {
+		AlphaMask[] result = new AlphaMask[model.textures().size()];
 		for (int i = 0; i < result.length; i++) {
 			try (OrbitImage image = OrbitImage.read(model.textures().get(i).png())) {
-				boolean[] visible = new boolean[image.width() * image.height()];
-				for (int y = 0; y < image.height(); y++) {
-					for (int x = 0; x < image.width(); x++) {
-						visible[y * image.width() + x] = image.pixel(x, y) >>> 24 != 0;
-					}
-				}
-				result[i] = new Alpha(image.width(), image.height(), visible);
+				result[i] = AlphaMask.of(image, 1);
 			} catch (IOException | RuntimeException e) {
 				result[i] = null; // counted as covering everywhere
 			}

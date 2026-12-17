@@ -333,14 +333,14 @@ public final class BackendClient {
 	}
 
 	/** An emote's particles as another player published them; malformed data means none. */
-	private static List<ParticleSettings> particles(String base64) {
+	private static ParticleCodec.Emote particles(String base64) {
 		if (base64 == null || base64.length() > ParticleCodec.MAX_BYTES * 2) {
-			return List.of();
+			return ParticleCodec.Emote.NONE;
 		}
 		try {
 			return ParticleCodec.decode(Base64.getDecoder().decode(base64));
 		} catch (IllegalArgumentException | ProtocolException e) {
-			return List.of();
+			return ParticleCodec.Emote.NONE;
 		}
 	}
 
@@ -358,8 +358,8 @@ public final class BackendClient {
 			state.addProperty("sha256", emote.sha256());
 			state.addProperty("mobile", emote.mobile());
 			state.addProperty("seq", emote.seq());
-			if (!emote.particles().isEmpty()) {
-				state.addProperty("particles", Base64.getEncoder().encodeToString(ParticleCodec.encode(emote.particles())));
+			if (!emote.particles().isEmpty() || emote.textures() != null) {
+				state.addProperty("particles", Base64.getEncoder().encodeToString(ParticleCodec.encode(new ParticleCodec.Emote(emote.particles(), emote.textures()))));
 			}
 			body.add("emote", state);
 		}
@@ -429,7 +429,8 @@ public final class BackendClient {
 					JsonObject state = emoteElement.getAsJsonObject();
 					String sha = text(state, "sha256");
 					if (sha != null && sha.matches("[0-9a-f]{64}")) {
-						emote = new EmoteSignal(sha, bool(state, "mobile"), number(state, "seq"), particles(text(state, "particles")));
+						ParticleCodec.Emote shown = particles(text(state, "particles"));
+						emote = new EmoteSignal(sha, bool(state, "mobile"), number(state, "seq"), shown.particles(), shown.textures());
 						JsonElement started = entry.get("emote_started_at");
 						if (started != null && started.isJsonPrimitive() && started.getAsJsonPrimitive().isNumber() && serverNow > 0) {
 							age = Math.max(0, serverNow - started.getAsDouble());

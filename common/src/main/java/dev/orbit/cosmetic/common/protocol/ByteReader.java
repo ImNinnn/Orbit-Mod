@@ -86,6 +86,11 @@ public final class ByteReader {
 		return value;
 	}
 
+	/** How many bytes are left. */
+	public int remaining() {
+		return data.length - position;
+	}
+
 	public void expectEnd() throws ProtocolException {
 		if (position != data.length) {
 			throw new ProtocolException("Unexpected trailing bytes");

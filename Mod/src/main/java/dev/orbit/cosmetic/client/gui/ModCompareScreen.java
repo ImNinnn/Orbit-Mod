@@ -552,7 +552,7 @@ public final class ModCompareScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		int height = listBottom() - listTop();
 		smooth.by(-scrollY * 30, contentHeight - height);
 		return true;

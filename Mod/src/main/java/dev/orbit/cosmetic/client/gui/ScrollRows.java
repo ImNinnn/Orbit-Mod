@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The list of a cosmetic's settings tab (Velocity, Particles, Armor): rows of widgets that scroll with the mouse wheel
+ * The list of an editor tab (see EditorScreen): rows of widgets that scroll with the mouse wheel
  * when there are more than fit. The widgets move with the list, and only the rows wholly inside it show and take
  * clicks, so nothing is drawn over the header or the footer. Made once per screen; {@link #start} at every layout
  * keeps where the list was scrolled to.
@@ -27,14 +27,32 @@ final class ScrollRows {
 		this.rowHeight = rowHeight;
 	}
 
-	/** A new layout: the list goes from {@code top} to {@code bottom} and has {@code count} rows. */
-	void start(int top, int bottom, int count) {
+	/** A new layout: the list goes from {@code top} to {@code bottom}; its rows follow ({@link #next}, {@link #finish}). */
+	void start(int top, int bottom) {
 		this.top = top;
 		this.bottom = bottom;
-		this.count = count;
+		count = 0;
 		widgets.clear();
 		rowOf.clear();
+	}
+
+	/** One more row at the end; its number. */
+	int next() {
+		return count++;
+	}
+
+	/** Every row is there: the list stays where it was scrolled to, or at its new end. */
+	void finish() {
 		scroll = Math.max(0, Math.min(scroll, max()));
+		place();
+	}
+
+	int top() {
+		return top;
+	}
+
+	int bottom() {
+		return bottom;
 	}
 
 	/** Where a row is drawn now. */

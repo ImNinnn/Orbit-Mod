@@ -168,7 +168,7 @@ public final class QuickMenuEditScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		scroll = Clamp.clamp(scroll - (int) Math.signum(scrollY) * 2, 0, Math.max(0, choices.size() - visibleRows()));
 		rebuildWidgets();
 		return true;

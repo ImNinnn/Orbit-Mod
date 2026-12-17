@@ -106,6 +106,7 @@ public final class QuickMenuLayout {
 						: Component.translatable("orbit_cosmetic.quick.missing");
 				}
 				case SOCIAL -> Component.translatable("orbit_cosmetic.quick.message");
+				case HOST -> HostScreen.buttonLabel();
 				case HUD_PROFILE -> profile() != null ? Component.literal(arg) : Component.translatable("orbit_cosmetic.quick.missing");
 				case COMMAND -> Component.literal(commandName().isEmpty() ? "/" + command() : commandName());
 				case RECORD -> Component.translatable(Recorder.get().isRecording() ? "orbit_cosmetic.quick.action.record.stop" : "orbit_cosmetic.quick.action.record");
@@ -188,11 +189,14 @@ public final class QuickMenuLayout {
 			if (!available()) {
 				return;
 			}
+			if (kind == Kind.HOST) {
+				HostScreen.open(null);
+				return;
+			}
 			if (kind.opensScreen()) {
 				Compat.setScreen(switch (kind) {
 					case WARDROBE -> new OrbitMenuScreen(null);
 					case SOCIAL -> new SocialScreen(null);
-					case HOST -> new HostScreen(null);
 					case SETTINGS -> new OrbitSettingsScreen(null);
 					case SCREENSHOTS -> new ScreenshotsScreen(null);
 					case HUD_EDITOR -> new HudEditorScreen(null);

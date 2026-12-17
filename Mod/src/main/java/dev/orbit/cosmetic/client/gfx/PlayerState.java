@@ -125,6 +125,13 @@ public final class PlayerState {
 			state.isFallFlying, state.isInWater, PlayerMotion.CAPE_AT_REST + state.capeLean / 2.0F + state.capeFlap, state.capeLean2 / 2.0F);
 	}
 
+	/** Lets the cape swing only this much (0: it hangs still, 1: as usual). */
+	public void limitCape(float amount) {
+		state.capeFlap *= amount;
+		state.capeLean *= amount;
+		state.capeLean2 *= amount;
+	}
+
 	/**
 	 * Sets up a menu player: standing, at full brightness, with this skin and the skin parts the options show.
 	 *
@@ -308,6 +315,12 @@ public final class PlayerState {
 	/^* How they move and look, for animations. ^/
 	public PlayerMotion motion() {
 		return motion;
+	}
+
+	/^* Lets the cape swing only this much (0: it hangs still, 1: as usual); CapeLayerMixin does it for the cape itself. ^/
+	public void limitCape(float amount) {
+		motion = new PlayerMotion(motion.distanceMoved(), motion.moveSpeed(), motion.headXRotation(), motion.headYRotation(), motion.sneaking(), motion.swimming(),
+			motion.flying(), motion.inWater(), PlayerMotion.CAPE_AT_REST + (motion.capeTilt() - PlayerMotion.CAPE_AT_REST) * amount, motion.capeSway() * amount);
 	}
 
 	/^* A menu player's time (ticks), for its idle sway (version-specific code only). ^/

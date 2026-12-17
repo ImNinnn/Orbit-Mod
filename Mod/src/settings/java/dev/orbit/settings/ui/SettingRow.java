@@ -282,7 +282,7 @@ public abstract class SettingRow {
 		}
 	}
 
-	/** One of a few named values, the next one at each click. */
+	/** One of a few named values, picked from the list its box opens. */
 	public static final class Choice<E extends Enum<E>> extends SettingRow {
 		private final E[] values;
 		private final Supplier<E> value;
@@ -316,15 +316,22 @@ public abstract class SettingRow {
 			super.draw(screen, graphics, x, y, width, height, mouseX, mouseY);
 			int bx = x + width - 90;
 			int by = y + (height - 16) / 2;
-			box(graphics, bx, by, false, false);
+			box(graphics, bx, by, Theme.inside(mouseX, mouseY, bx, by, 82, 16), false);
 			graphics.text(screen.font(), Theme.clip(screen.font(), name.apply(value.get()), 64), bx + 5, by + 4, Theme.TEXT, false);
 			Theme.icon(graphics, "chevron_down", bx + 70, by + 4, Theme.MUTED);
 		}
 
 		@Override
 		public void click(SettingsScreen screen, double mouseX, double mouseY, int x, int y, int width, int height) {
-			setter.accept(values[(value.get().ordinal() + 1) % values.length]);
-			screen.changed();
+			int bx = x + width - 90;
+			int by = y + (height - 16) / 2;
+			if (!Theme.inside(mouseX, mouseY, bx, by, 82, 16)) {
+				return;
+			}
+			screen.openDropdown(bx, by, 82, 16, java.util.Arrays.stream(values).map(name).toList(), value.get().ordinal(), null, index -> {
+				setter.accept(values[index]);
+				screen.changed();
+			});
 		}
 	}
 

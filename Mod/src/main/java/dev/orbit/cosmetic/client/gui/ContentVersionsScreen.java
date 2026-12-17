@@ -273,7 +273,7 @@ public final class ContentVersionsScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		smooth.by(-scrollY * 30, contentHeight - (listBottom() - listTop()));
 		return true;
 	}

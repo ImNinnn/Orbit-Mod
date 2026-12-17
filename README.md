@@ -354,7 +354,7 @@ later). When two players ask each other, they are friends right away.
 (the send button of a selected item in the Orbit menu, with an **Add** button for your friend, which puts a copy
 in their wardrobe with its settings) and world invites. Server addresses in a message (`play.example.net`,
 `host:25565`, e4mc links) become a card with the server's icon, description, player count and a **Join**
-button. On a multiplayer server, **Host** has **Invite friends to this server**.
+button. On a multiplayer server, the **Host** button reads **Invite** and has **Invite friends to this server**.
 
 The lock in a conversation's header turns end-to-end encryption on or off for your new messages in it (off at
 first). Encrypted messages have a dashed outline: every computer you play on has its own key (in
@@ -695,12 +695,19 @@ Any cosmetic can hide parts of the player and draw its own in their place: a pir
 head, or a whole new body. It works in the world, in menus, in first person (a hidden arm is drawn by the cosmetic as
 your hand), during emotes, and with model mods such as Entity Model Features and Fresh Animations.
 
-The cosmetic's **Settings** → **Player** tab has a **Hide** switch for each of the six parts and the **player size**
-(0.25× to 2×; only the look: the hitbox and the camera stay as they are). They are saved in its settings file:
+The cosmetic's **Settings** → **Player** tab has a **Hide** switch for each of the six parts, the **player size**
+(0.75× to 1.5×; only the look: the hitbox and the camera stay as they are) and **Cape movement**: how far the wearer's
+cape swings, from 100% (as in Minecraft) down to 0% (it hangs still), so it does not clip into a backpack. They are
+saved in its settings file:
 
 ```json
-"player": { "hide": { "RIGHT_ARM": true }, "scale": 1.5 }
+"player": { "hide": { "RIGHT_ARM": true }, "scale": 1.5, "cape_movement": 0.2 }
 ```
+
+**Slim and classic arms**, in the same tab: a part can show only on players with slim (Alex) or only with classic
+(Steve) arms. A group whose name starts or ends with `SLIM` or `CLASSIC` (`RIGHT_ARM_SLIM`) is one by itself; any other
+group or element can be added by hand. The list above them chooses the arms the player on the left has. Saved as
+`"arms": {"<group key>": {"part", "show": "slim"|"classic"|"always"}}`.
 
 * A part can only be hidden when the cosmetic draws something where the player's own part is (its group, with
   something in it near the part). Otherwise the player's own part shows. Every Orbit player checks this themselves,
@@ -711,15 +718,31 @@ The cosmetic's **Settings** → **Player** tab has a **Hide** switch for each of
   texture to give them the wearer's skin).
 * The player-shaped button next to **+** in the menu makes a **player model** template
   (`Orbit/Cosmetics/new_player_model/`): the six parts of the player in their groups, mapped onto an empty `PLAYER`
-  texture so it looks exactly like you until you change it, hiding all six parts. A Figura avatar becomes one
-  cosmetic this way.
+  texture so it looks exactly like you until you change it, hiding all six parts. Each part has its second skin layer
+  (`head_layer`...), and the arms are there twice, in `RIGHT_ARM_CLASSIC` and `RIGHT_ARM_SLIM` (hidden in Blockbench:
+  click its eye), so the model fits both kinds of skins. A Figura avatar becomes one cosmetic this way.
 * Several cosmetics can hide parts at once; the player's size is the one of the last cosmetic equipped that changes
-  it.
+  it. The cape moves as little as the worn cosmetic that limits it most.
+
+### The editor
+
+Select a cosmetic and click **Settings**. Every tab (**Animations**, **Velocity**, **Particles**, **Armor**,
+**Player** and **Names**) has the same layout: a player wearing the cosmetic on the left, the settings in one list on
+the right. Drag the player to turn it and scroll over it to zoom in (then drag up and down to move the view); the
+sliders under it make it move. **Wiki**, at the bottom right, opens this tab's part of the creator guide, and **Edit
+file** the settings file. An emote has the tabs **Particles** and **Textures**.
+
+### Names
+
+The **Names** tab lists the groups and textures that do something because of their name, under what they do: follow the
+head, turn with the player (`ROTATION`), show the wearer's skin (`SKIN`), armor textures, Figura pivots, slim and
+classic parts... The list next to each gives it another role (or none), **Rename...** any name, and **Rename a
+group...** gives a role to a group that has none. This changes the `.bbmodel` file itself: if it is open in Blockbench,
+open it again there before going on, or saving it puts the old names back.
 
 ### Animations
 
-Select a cosmetic and click **Settings**: its tabs are **Animations**, **Velocity**, **Particles**, **Armor** and **Player**. Animations
-are named after the states of Figura's EZAnims script, so Figura models work as they are:
+Animations are named after the states of Figura's EZAnims script, so Figura models work as they are:
 
 * **States:** `idle`, `walk`, `walkback`, `sprint`, `jumpup`, `jumpdown`, `walkjumpup`, `walkjumpdown`, `sprintjumpup`,
   `sprintjumpdown`, `fall`, `crouch`, `crouchwalk`, `crouchwalkback`, `crouchjumpup`, `crouchjumpdown`, `crouchfall`,
@@ -817,7 +840,7 @@ so on. An animated texture (set in the Animations tab) plays in each particle fr
 ages, looping; **Life = animation** sets the life to the animation's length, so each particle plays it exactly once.
 
 **Edit** shows a player wearing the cosmetic (or playing the emote) on the left, so you see the particles change as
-you edit them; drag it to turn it. It has two tabs.
+you edit them. The settings are in two parts.
 
 **Look:**
 
@@ -850,7 +873,8 @@ group, so armor pieces need no groups of their own (extra groups inside a chain 
 groups named like Figura's (`HelmetPivot`, `LeftBootPivot`, `elytra`...) get the right slot at once. Each part can
 also hide Minecraft's own piece in its slot (**Hide own**). The player next to the list wears a test outfit (any
 material, including copper and any modded material the cosmetic has a texture for, a leather dye, a trim, enchanted
-or not) so you can check the textures without the armor.
+or not) so you can check the textures without the armor: **All** sets the four slots at once, and **Helmet**,
+**Chestplate**, **Leggings** and **Boots** each on its own, for a cosmetic that looks different in every slot.
 
 * Textures: `armor_<material>` or `<material>_armor` (any case: `armor_diamond`, `gold_armor`, `armor_copper`,
   `armor_chainmail`, `armor_turtle`..., as the game names the material; modded armor uses its own material's name;
@@ -976,7 +1000,8 @@ from a template, straight in `Orbit/Emotes/new_emote/`, with an example `PLAY` (
 * **Stopping**: *Standard* emotes (the default) stop when you move, jump or crouch. A *Mobile* emote stays on,
   whatever you do, until you select it again or play another Mobile emote. A Standard emote played while a Mobile
   one is on plays on top of it, and the Mobile emote comes back when it ends.
-* **Settings**: select an emote and click **Settings** for its particles and its mode (*Standard* or *Mobile*).
+* **Settings**: select an emote and click **Settings** for its particles, its mode (*Standard* or *Mobile*) and
+  its animated textures (**Textures**), which play on the emote and on its particles, for every Orbit player.
 
 ## Security
 

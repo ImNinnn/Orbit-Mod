@@ -255,7 +255,6 @@ public final class LocalCosmetic {
 		return model == null ? List.of() : CosmeticSettingsFile.particles(model, savedParticles);
 	}
 
-	/** Its armor parts (see ArmorPart), from the settings file. */
 	/** How big it makes the player look ({@code "player": {"scale": ...}} in the settings file), 1 by default. */
 	public float bodyScale() {
 		if (!(settingsRoot.get("player") instanceof com.google.gson.JsonObject body) || !(body.get("scale") instanceof com.google.gson.JsonPrimitive value) || !value.isNumber()) {
@@ -264,6 +263,20 @@ public final class LocalCosmetic {
 		return dev.orbit.cosmetic.common.model.BodyParts.clampScale(value.getAsFloat());
 	}
 
+	/** How much the wearer's cape swings with it ({@code "player": {"cape_movement": ...}}): 0 to 1, 1 by default. */
+	public float capeMovement() {
+		if (!(settingsRoot.get("player") instanceof com.google.gson.JsonObject body) || !(body.get("cape_movement") instanceof com.google.gson.JsonPrimitive value) || !value.isNumber()) {
+			return 1;
+		}
+		return Math.max(0, Math.min(1, value.getAsFloat()));
+	}
+
+	/** Its parts for slim or for classic arms only (see ArmsPart). */
+	public List<dev.orbit.cosmetic.common.model.ArmsPart> armsParts() {
+		return model == null ? List.of() : CosmeticSettingsFile.armsParts(model, settingsRoot);
+	}
+
+	/** Its armor parts (see ArmorPart), from the settings file. */
 	public List<dev.orbit.cosmetic.common.armor.ArmorPart> armorParts() {
 		return model == null ? List.of() : CosmeticSettingsFile.armorParts(model, settingsRoot);
 	}
@@ -271,7 +284,7 @@ public final class LocalCosmetic {
 	/** What this cosmetic looks like in the equipped list published to Orbit Cloud. */
 	public EquippedCosmetic toEquipped() {
 		return new EquippedCosmetic(asset, displayName(), animationSettings(), physicsLinks(), style, particles(), replacedParts(), textureAnimations(), armorParts(),
-			bodyScale());
+			bodyScale(), capeMovement(), armsParts());
 	}
 
 	/**
@@ -282,31 +295,7 @@ public final class LocalCosmetic {
 		if (model == null) {
 			return List.of();
 		}
-		List<dev.orbit.cosmetic.common.anim.TextureAnimation> defaults = dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(model.textures());
-		com.google.gson.JsonObject saved = settingsRoot.get("textures") instanceof com.google.gson.JsonObject object ? object : null;
-		List<dev.orbit.cosmetic.common.anim.TextureAnimation> result = new ArrayList<>();
-		for (int i = 0; i < model.textures().size() && result.size() < dev.orbit.cosmetic.common.anim.TextureAnimation.MAX_PER_COSMETIC; i++) {
-			var texture = model.textures().get(i);
-			int index = i;
-			if (saved != null && saved.get(texture.name()) instanceof com.google.gson.JsonObject json) {
-				var animation = new dev.orbit.cosmetic.common.anim.TextureAnimation(i, number(json, "frame_width", texture.width()),
-					number(json, "frame_height", texture.height()), number(json, "frame_ticks", 1));
-				if (animation.frames(texture) > 1) {
-					result.add(animation);
-				}
-				continue;
-			}
-			defaults.stream().filter(animation -> animation.texture() == index).findFirst().ifPresent(result::add);
-		}
-		return List.copyOf(result);
-	}
-
-	private static int number(com.google.gson.JsonObject json, String key, int fallback) {
-		try {
-			return json.has(key) ? json.get(key).getAsInt() : fallback;
-		} catch (RuntimeException e) {
-			return fallback;
-		}
+		return CosmeticSettingsFile.textureAnimations(model, settingsRoot);
 	}
 
 	/** The chosen alternate texture, from 0. */

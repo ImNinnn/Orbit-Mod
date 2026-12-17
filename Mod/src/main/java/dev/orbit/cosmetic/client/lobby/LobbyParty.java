@@ -22,7 +22,7 @@ final class LobbyParty {
 
 	static void played(EmoteLibrary.LocalEmote emote) {
 		LobbyScene.emote(Minecraft.getInstance().getUser().getProfileId(),
-			new Wearer.Emote(emote.asset(), true, ++seq, emote.file().particles(), OrbitClient.get().menuTime(), 0));
+			new Wearer.Emote(emote.asset(), true, ++seq, emote.file().particles(), OrbitClient.get().menuTime(), 0).withTextures(emote.file().textureAnimations()));
 	}
 
 	static void dress(UUID player, List<EquippedCosmetic> cosmetics, @Nullable EmoteSignal emote, double age) {
@@ -37,7 +37,7 @@ final class LobbyParty {
 			}
 		} else if (!LobbyScene.hasPlayed(player, emote.seq())) {
 			// The same start is not played again (it may have ended here meanwhile).
-			LobbyScene.emote(player, new Wearer.Emote(asset, true, emote.seq(), emote.particles(), orbit.menuTime(), age));
+			LobbyScene.emote(player, new Wearer.Emote(asset, true, emote.seq(), emote.particles(), orbit.menuTime(), age).withTextures(emote.textures()));
 			LobbyScene.played(player, emote.seq());
 		}
 	}

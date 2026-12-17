@@ -573,7 +573,7 @@ final class LobbyScene {
 		}
 		state.setNameTag(null);
 		state.raw().lightCoords = FULL_BRIGHT;
-		List<RenderPiece> pieces = member.wearer.pieces(state.motion(), skin.texture(), time, (float) (time - tick), orbit.config().playAnimations, orbit.config().maxFacesPerPlayer,
+		List<RenderPiece> pieces = member.wearer.pieces(state.motion(), skin.texture(), skin.slim(), time, (float) (time - tick), orbit.config().playAnimations, orbit.config().maxFacesPerPlayer,
 			orbit.registry()::get);
 		frame.pieces = pieces;
 		frame.particles = member.wearer.particles();

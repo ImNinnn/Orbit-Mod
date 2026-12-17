@@ -1300,7 +1300,7 @@ public final class SocialScreen extends OrbitScreen {
 				// Hiding the player's parts its settings hide.
 				int hide = text(cosmetic, "settings") == null ? 0 : CosmeticSettingsFile.hiddenPartsIn(cosmetic.get("settings").getAsString().getBytes(StandardCharsets.UTF_8));
 				model.setWorn(List.of(new EquippedCosmetic(asset, name, defaults(baked), List.of(), 0, particles, hide & baked.hideableParts(),
-					dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures()))));
+					dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures())).withArms(dev.orbit.cosmetic.common.model.ArmsPart.defaults(baked.model()))));
 			}
 			float yaw = (float) (orbit().menuTime() * 8 % 360);
 			chatPreviews.add(model.entryIn(cx + 6 - x, cy + 6 - areaTop, 52, 52, yaw, 0, partialTick, true));
@@ -1477,7 +1477,7 @@ public final class SocialScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (tab == Tab.CHAT && mouseX > px() + LIST) {
 			chatSmooth.by(scrollY * 24, chatMax);
 			return true;
@@ -1486,6 +1486,6 @@ public final class SocialScreen extends OrbitScreen {
 			listScroll -= (int) Math.signum(scrollY);
 			return true;
 		}
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+		return super.wheelScrolled(mouseX, mouseY, scrollX, scrollY);
 	}
 }

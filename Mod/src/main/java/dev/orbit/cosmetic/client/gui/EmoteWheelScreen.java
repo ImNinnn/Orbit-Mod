@@ -146,7 +146,7 @@ public final class EmoteWheelScreen extends OrbitBaseScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		switchWheel(scrollY > 0 ? -1 : 1);
 		return true;
 	}

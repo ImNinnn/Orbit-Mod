@@ -61,7 +61,8 @@ public final class CosmeticRenderer {
 		ArmorDress dress = piece.armor();
 		// Armor groups and elements (and hidden ones) are left to drawArmor.
 		int[] plain = bones;
-		Faces plainFaces = dress == null ? null : (bone, element) -> dress.plain(dress.unit(bone, element));
+		Faces plainFaces = dress == null && piece.gone() == null ? null
+			: (bone, element) -> !piece.isGone(bone, element) && (dress == null || dress.plain(dress.unit(bone, element)));
 		for (int texture = 0; texture < baked.textureCount(); texture++) {
 			if (!usesTexture(baked, plain, texture)) {
 				continue;
@@ -93,7 +94,7 @@ public final class CosmeticRenderer {
 			}
 			int[] one = {group};
 			int unit = bone;
-			Faces faces = (b, element) -> dress.unit(b, element) == unit;
+			Faces faces = (b, element) -> dress.unit(b, element) == unit && !piece.isGone(b, element);
 			for (int texture = 0; texture < baked.textureCount(); texture++) {
 				if (baked.meshes[group][texture] == null) {
 					continue;
@@ -166,6 +167,7 @@ public final class CosmeticRenderer {
 			if (baked.isReleased()) {
 				continue;
 			}
+			ArmorDress dress = piece.armor();
 			for (Anchor anchor : baked.drawnAnchors) {
 				if (!piece.draws(anchor)) {
 					continue;
@@ -176,18 +178,49 @@ public final class CosmeticRenderer {
 				Matrix4f[] matrices = boneMatrices(baked.model().bones(), bones, piece.pose());
 				for (int bone : bones) {
 					position.set(poseStack.last().pose()).mul(matrices[bone]);
-					for (float[] mesh : baked.meshes[bone]) {
+					for (int texture = 0; texture < baked.meshes[bone].length; texture++) {
+						float[] mesh = baked.meshes[bone][texture];
 						if (mesh == null) {
 							continue;
 						}
+						boolean skin = baked.isSkinSlot(texture) && piece.skin() != null;
+						AlphaMask mask = skin ? skinMask(piece.skin()) : baked.mask(texture, piece.style());
+						float[] frame = piece.frames() == null || texture >= piece.frames().length ? null : piece.frames()[texture];
+						int[] elements = baked.quadElements[bone][texture];
 						for (int i = 0; i < mesh.length; i += 4 * BakedCosmetic.STRIDE) {
-							pick.add(baked.id(), position, mesh, i, BakedCosmetic.STRIDE);
+							int element = elements[i / (4 * BakedCosmetic.STRIDE)];
+							int unit = dress == null ? -1 : dress.unit(bone, element);
+							if (piece.isGone(bone, element) || unit >= 0 && dress.hidden[unit]) {
+								continue;
+							}
+							boolean armor = unit >= 0 && dress.armor[unit];
+							AlphaMask shown = armor && dress.texture[unit] >= 0 ? baked.mask(dress.texture[unit], piece.style()) : mask;
+							pick.add(baked.id(), position, mesh, i, BakedCosmetic.STRIDE, shown, armor ? null : frame);
 						}
 					}
 				}
 				poseStack.popPose();
 			}
 		}
+	}
+
+	/** The last skin's visible pixels (a preview shows one wearer at a time), read from its texture once. */
+	private static @org.jspecify.annotations.Nullable Identifier maskedSkin;
+	private static @org.jspecify.annotations.Nullable AlphaMask skinMask;
+
+	private static @org.jspecify.annotations.Nullable AlphaMask skinMask(Identifier skin) {
+		if (!skin.equals(maskedSkin)) {
+			maskedSkin = skin;
+			skinMask = null;
+			try (dev.orbit.cosmetic.client.gfx.OrbitImage pixels = dev.orbit.cosmetic.client.gfx.OrbitTextures.pixels(skin)) {
+				if (pixels != null) {
+					skinMask = AlphaMask.of(pixels, PickBuffer.LEAST_ALPHA);
+				}
+			} catch (java.io.IOException | RuntimeException e) {
+				// Not readable: the whole faces count.
+			}
+		}
+		return skinMask;
 	}
 
 	/**

@@ -53,6 +53,31 @@ public final class HostScreen extends OrbitScreen {
 		super(Component.translatable("orbit_cosmetic.host.title"), parent);
 	}
 
+	/** The multiplayer server played on now (not a world of the player's own), which friends can be invited to; or null. */
+	private static net.minecraft.client.multiplayer.@Nullable ServerData currentServer() {
+		Minecraft minecraft = Minecraft.getInstance();
+		return minecraft.level == null || server() != null ? null : minecraft.getCurrentServer();
+	}
+
+	/** What the Host buttons say: Invite on a multiplayer server, where there is no world to host. */
+	public static Component buttonLabel() {
+		return Component.translatable(invites() ? "orbit_cosmetic.menu.invite" : "orbit_cosmetic.menu.host");
+	}
+
+	public static boolean invites() {
+		return currentServer() != null;
+	}
+
+	/** What the Host buttons open: this screen, or on a multiplayer server, the friends to invite to it. */
+	public static void open(@Nullable Screen parent) {
+		net.minecraft.client.multiplayer.ServerData current = currentServer();
+		if (current != null) {
+			ShareScreen.server(parent, current);
+		} else {
+			Compat.setScreen(new HostScreen(parent));
+		}
+	}
+
 	@Override
 	protected boolean isSmallWindow() {
 		return true;
@@ -330,7 +355,7 @@ public final class HostScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		// (Kept in range as the list is drawn.)
 		smooth.by(-scrollY * ROW, Double.MAX_VALUE);
 		return true;

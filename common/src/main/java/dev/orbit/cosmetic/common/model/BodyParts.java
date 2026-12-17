@@ -70,9 +70,19 @@ public final class BodyParts {
 
 	/** Checks every part of a model; indexed by {@link Anchor#ordinal()} ({@link Anchor#ROOT} is always MISSING). */
 	public static Check[] check(CosmeticModel model) {
+		return check(model, (bone, element) -> true);
+	}
+
+	/** Which faces of a model are drawn, by their group and element (-1: none). */
+	public interface Shown {
+		boolean draws(int bone, int element);
+	}
+
+	/** The same, counting only what is drawn now (not the parts for the other arms, or armor that is not worn). */
+	public static Check[] check(CosmeticModel model, Shown shown) {
 		boolean[] present = new boolean[Anchor.values().length];
 		boolean[] near = new boolean[Anchor.values().length];
-		quads(model, (anchor, quad) -> {
+		quads(model, shown, (anchor, quad) -> {
 			int slot = anchor.ordinal();
 			present[slot] = true;
 			float[] box = VANILLA[slot];
@@ -123,7 +133,11 @@ public final class BodyParts {
 
 	/** The parts a cosmetic can hide: it draws something where they are. */
 	public static int valid(CosmeticModel model) {
-		Check[] checks = check(model);
+		return valid(model, (bone, element) -> true);
+	}
+
+	public static int valid(CosmeticModel model, Shown shown) {
+		Check[] checks = check(model, shown);
 		int mask = 0;
 		for (Anchor part : PARTS) {
 			if (checks[part.ordinal()] == Check.OK) {
@@ -138,7 +152,7 @@ public final class BodyParts {
 		void quad(Anchor anchor, float[] box);
 	}
 
-	private static void quads(CosmeticModel model, QuadVisitor visitor) {
+	private static void quads(CosmeticModel model, Shown shown, QuadVisitor visitor) {
 		List<Bone> bones = model.bones();
 		// Each bone's transform to Blockbench space: a 3x3 rotation (row-major) and an offset.
 		double[][] rotations = new double[bones.size()][];
@@ -161,6 +175,9 @@ public final class BodyParts {
 			rotations[bone.index()] = rotation;
 			offsets[bone.index()] = pivot;
 			for (Quad quad : bone.quads()) {
+				if (!shown.draws(bone.index(), quad.element())) {
+					continue;
+				}
 				float[] positions = quad.positions();
 				box[0] = box[1] = box[2] = Float.MAX_VALUE;
 				box[3] = box[4] = box[5] = -Float.MAX_VALUE;

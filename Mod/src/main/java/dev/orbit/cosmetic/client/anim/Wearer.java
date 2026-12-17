@@ -33,6 +33,7 @@ import net.minecraft.world.entity.player.Player;
 import dev.orbit.cosmetic.common.armor.ArmorDress;
 import dev.orbit.cosmetic.common.armor.ArmorPart;
 import dev.orbit.cosmetic.common.armor.ArmorWorn;
+import dev.orbit.cosmetic.common.model.ArmsPart;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -73,6 +74,19 @@ public final class Wearer {
 			this.age = age;
 		}
 
+		/** Its animated textures as the player set them (null: as the emote file has them). */
+		public Emote withTextures(@Nullable List<dev.orbit.cosmetic.common.anim.TextureAnimation> value) {
+			textures = value;
+			return this;
+		}
+
+		private @Nullable List<dev.orbit.cosmetic.common.anim.TextureAnimation> textures;
+		private List<dev.orbit.cosmetic.common.anim.TextureAnimation> fileTextures = List.of();
+
+		List<dev.orbit.cosmetic.common.anim.TextureAnimation> textures() {
+			return textures != null ? textures : fileTextures;
+		}
+
 		/** The emote file as loaded, or null while it is not available yet. */
 		public BakedCosmetic baked() {
 			return boundTo;
@@ -109,6 +123,14 @@ public final class Wearer {
 		List<ArmorPart> armor = List.of();
 		/** How much bigger the player looks with it (see EquippedCosmetic#scale). */
 		float scale = 1;
+		/** How much the wearer's cape swings with it (see EquippedCosmetic#cape). */
+		float cape = 1;
+		/** Its parts for one kind of arms only (see EquippedCosmetic#arms), and what they hide on this wearer. */
+		List<ArmsPart> arms = List.of();
+		private java.util.@Nullable BitSet gone;
+		private List<ArmsPart> goneFrom;
+		private BakedCosmetic goneFor;
+		private boolean goneSlim;
 		AnimationPlayer player;
 		final PhysicsState physics = new PhysicsState();
 		/** Its parts that bend away from blocks. */
@@ -126,6 +148,17 @@ public final class Wearer {
 
 		public AssetId asset() {
 			return asset;
+		}
+
+		/** Its parts that do not show with these arms (see ArmsPart#hidden), worked out again only when something changed. */
+		java.util.@Nullable BitSet gone(BakedCosmetic baked, boolean slim) {
+			if (goneFor != baked || goneSlim != slim || goneFrom != arms) {
+				goneFor = baked;
+				goneSlim = slim;
+				goneFrom = arms;
+				gone = ArmsPart.hidden(baked.model(), arms, slim);
+			}
+			return gone;
 		}
 
 		public List<PhysicsLink> physicsLinks() {
@@ -188,6 +221,15 @@ public final class Wearer {
 		return bodyScale;
 	}
 
+	/** How much the wearer's cape swings: as little as any worn cosmetic wants (1: as usual). */
+	public float capeMovement() {
+		float least = 1;
+		for (Worn w : worn) {
+			least = Math.min(least, w.cape);
+		}
+		return least;
+	}
+
 	public Emote emote() {
 		return emote;
 	}
@@ -225,6 +267,8 @@ public final class Wearer {
 				existing.textures = cosmetic.textures();
 				existing.armor = cosmetic.armor();
 				existing.scale = cosmetic.scale();
+				existing.cape = cosmetic.cape();
+				existing.arms = cosmetic.arms();
 			} else {
 				if (!existing.settings.equals(cosmetic.animations())) {
 					existing.settings = cosmetic.animations();
@@ -240,6 +284,8 @@ public final class Wearer {
 				existing.textures = cosmetic.textures();
 				existing.armor = cosmetic.armor();
 				existing.scale = cosmetic.scale();
+				existing.cape = cosmetic.cape();
+				existing.arms = cosmetic.arms();
 			}
 			updated.add(existing);
 		}
@@ -445,6 +491,7 @@ public final class Wearer {
 		}
 		if (current.boundTo != baked) {
 			current.boundTo = baked;
+			current.fileTextures = dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(baked.model().textures());
 			current.resolved = EmoteAnimation.of(baked.model());
 			current.props = new PoseBuffer(baked.model().bones().size());
 			if (current.resolved == null) {
@@ -473,20 +520,21 @@ public final class Wearer {
 	 *
 	 * @param moving how the player moves and looks, or null when drawing first-person arms
 	 * @param skin the player's skin texture, drawn on cosmetics' PLAYER/SKIN textures (null: unknown)
+	 * @param slim whether the player's model has slim arms, for the parts made for one kind
 	 * @param time animation clock time for this frame
 	 * @param partialTick progress from the last tick to the next one (0-1)
 	 * @param animate false to draw the rest pose (animations disabled, or the player is far away)
 	 * @param faceBudget maximum faces to draw for this player
 	 */
-	public List<RenderPiece> pieces(@Nullable PlayerMotion moving, @Nullable Identifier skin, double time, float partialTick, boolean animate, int faceBudget, Function<AssetId, BakedCosmetic> lookup) {
-		return pieces(moving, skin, null, time, partialTick, animate, faceBudget, lookup);
+	public List<RenderPiece> pieces(@Nullable PlayerMotion moving, @Nullable Identifier skin, boolean slim, double time, float partialTick, boolean animate, int faceBudget, Function<AssetId, BakedCosmetic> lookup) {
+		return pieces(moving, skin, slim, null, time, partialTick, animate, faceBudget, lookup);
 	}
 
 	/**
 	 * {@link #pieces}, with what the wearer wears for the cosmetics' armor parts (see ArmorDress); null draws them
 	 * as modelled (menu previews of a cosmetic).
 	 */
-	public List<RenderPiece> pieces(@Nullable PlayerMotion moving, @Nullable Identifier skin, @Nullable ArmorWorn equipment, double time, float partialTick, boolean animate, int faceBudget,
+	public List<RenderPiece> pieces(@Nullable PlayerMotion moving, @Nullable Identifier skin, boolean slim, @Nullable ArmorWorn equipment, double time, float partialTick, boolean animate, int faceBudget,
 		Function<AssetId, BakedCosmetic> lookup) {
 		List<RenderPiece> pieces = new ArrayList<>(worn.size() + 1);
 		int faces = 0;
@@ -502,7 +550,9 @@ public final class Wearer {
 				// Its props (if it has any) and its particles.
 				faces += current.boundTo.model().quadCount();
 				pieces.add(new RenderPiece(current.boundTo, current.props, 0, spawning(current.particles)).asEmote()
-					.withSkin(skin));
+					.withSkin(skin)
+					.withFrames(dev.orbit.cosmetic.common.anim.TextureAnimation.transforms(current.boundTo.model().textures(), current.textures(), time))
+					.withAnimations(current.textures()));
 			}
 		}
 		// The player's size: the last cosmetic put on that changes it.
@@ -537,13 +587,16 @@ public final class Wearer {
 				}
 				pose = w.pose;
 			}
+			ArmorDress dress = equipment == null ? null : ArmorDress.of(baked.model(), w.armor, equipment);
+			java.util.BitSet gone = w.gone(baked, slim);
 			RenderPiece piece = new RenderPiece(baked, pose, w.style, spawning(w.particles)).withSkin(skin)
 				.withFrames(w.textures.isEmpty() ? null : dev.orbit.cosmetic.common.anim.TextureAnimation.transforms(baked.model().textures(), w.textures, time))
-				.withArmor(equipment == null ? null : ArmorDress.of(baked.model(), w.armor, equipment))
+				.withArmor(dress)
+				.without(gone)
 				.withAvoid(pose == null || w.avoid.isEmpty() ? null : w.avoid)
 				.withAnimations(w.textures);
 			// The player's parts it hides: only those it draws something in place of (every client checks that).
-			int hides = w.replaces & baked.hideableParts();
+			int hides = w.replaces & baked.hideableParts(gone, dress);
 			pieces.add(hides != 0 ? piece.hiding(hides) : piece);
 			if (w.scale != 1) {
 				scale = w.scale;

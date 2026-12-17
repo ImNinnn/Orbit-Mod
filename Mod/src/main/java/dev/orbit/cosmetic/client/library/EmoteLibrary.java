@@ -21,6 +21,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
+import org.jspecify.annotations.Nullable;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -127,6 +129,17 @@ public final class EmoteLibrary {
 		/** Every particle emitter's settings (saved, or the defaults). */
 		public List<ParticleSettings> particles() {
 			return model == null ? List.of() : CosmeticSettingsFile.particles(model, particles);
+		}
+
+		/** Its animated textures, on its props and its particles (as set, else as Blockbench saved them). */
+		public List<dev.orbit.cosmetic.common.anim.TextureAnimation> textureAnimations() {
+			return model == null ? List.of() : CosmeticSettingsFile.textureAnimations(model, settingsRoot);
+		}
+
+		/** The same to tell others, or null when they are as the emote file has them (they read it too). */
+		public @Nullable List<dev.orbit.cosmetic.common.anim.TextureAnimation> changedTextures() {
+			List<dev.orbit.cosmetic.common.anim.TextureAnimation> now = textureAnimations();
+			return model == null || now.equals(dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(model.textures())) ? null : now;
 		}
 	}
 
@@ -276,6 +289,34 @@ public final class EmoteLibrary {
 		file.particles = updated;
 		writeSettings(file);
 		changed();
+	}
+
+	/** Sets how a texture of the emote is animated (see CosmeticLibrary#setTextureAnimation). */
+	public void setTextureAnimation(LocalEmote emote, int texture, int frameWidth, int frameHeight, int ticks) {
+		EmoteFile file = emote.file();
+		if (file.isFeatured() || file.model == null || file.settingsRoot == null || texture < 0 || texture >= file.model.textures().size()) {
+			return;
+		}
+		file.settingsRoot = CosmeticSettingsFile.withTextureAnimation(file.settingsRoot, file.model.textures().get(texture).name(), frameWidth, frameHeight, ticks);
+		writeSettings(file);
+		changed();
+	}
+
+	/** Back to the texture animations the emote file sets. */
+	public void resetTextureAnimations(LocalEmote emote) {
+		EmoteFile file = emote.file();
+		if (!file.isFeatured() && file.settingsRoot != null && file.settingsRoot.has("textures")) {
+			file.settingsRoot = file.settingsRoot.deepCopy();
+			file.settingsRoot.remove("textures");
+			writeSettings(file);
+			changed();
+		}
+	}
+
+	/** The animated textures of one of the player's emotes, or null when it is not theirs (as its file has them). */
+	public @Nullable List<dev.orbit.cosmetic.common.anim.TextureAnimation> texturesOf(AssetId asset) {
+		EmoteFile file = findFile(asset);
+		return file == null ? null : file.textureAnimations();
 	}
 
 	/** Writes an emote's {@code .json}: mode and particles, keeping everything else in it. */

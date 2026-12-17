@@ -26,6 +26,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+//? if <1.21.2
+/*import org.spongepowered.asm.mixin.injection.ModifyArg;*/
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -98,6 +100,30 @@ public abstract class CapeLayerMixin extends RenderLayer<AbstractClientPlayer, P
 		if (frame != null && frame.emote != null) {
 			getParentModel().body.translateAndRotate(poseStack);
 		}
+		orbit$capeMovement = frame == null ? 1 : frame.capeMovement;
+	}
+
+	/^* How much the cape drawn now swings (a cosmetic may limit it, see PlayerFrame#capeMovement). ^/
+	@Unique
+	private float orbit$capeMovement = 1;
+
+	/^* Its turns, in the order the game makes them: back (6 degrees at rest), to the side, and back around to face behind. ^/
+	@ModifyArg(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V",
+		at = @At(value = "INVOKE", target = "Lcom/mojang/math/Axis;rotationDegrees(F)Lorg/joml/Quaternionf;", ordinal = 0))
+	private float orbit$capeBack(float degrees) {
+		return 6 + (degrees - 6) * orbit$capeMovement;
+	}
+
+	@ModifyArg(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V",
+		at = @At(value = "INVOKE", target = "Lcom/mojang/math/Axis;rotationDegrees(F)Lorg/joml/Quaternionf;", ordinal = 1))
+	private float orbit$capeSide(float degrees) {
+		return degrees * orbit$capeMovement;
+	}
+
+	@ModifyArg(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V",
+		at = @At(value = "INVOKE", target = "Lcom/mojang/math/Axis;rotationDegrees(F)Lorg/joml/Quaternionf;", ordinal = 2))
+	private float orbit$capeAround(float degrees) {
+		return 180 + (degrees - 180) * orbit$capeMovement;
 	}
 }
 *///?}

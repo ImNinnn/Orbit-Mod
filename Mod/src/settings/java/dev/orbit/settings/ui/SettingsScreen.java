@@ -316,7 +316,7 @@ public class SettingsScreen extends OrbitPanelScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (!modsOpen) {
 			smooth.by(-scrollY * 24, contentHeight - contentH);
 		}

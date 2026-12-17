@@ -101,7 +101,7 @@ public final class WaypointsScreen extends OrbitScreen {
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		scroll -= (int) Math.signum(scrollY);
 		rebuildWidgets();
 		return true;

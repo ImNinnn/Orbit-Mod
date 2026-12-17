@@ -1180,7 +1180,7 @@ public final class BackendSync {
 			EmoteSignal signal = entry.emote();
 			AssetId emoteAsset = signal == null ? null : AssetId.tryParse(signal.sha256());
 			if (emoteAsset != null) {
-				emote = new Wearer.Emote(emoteAsset, signal.mobile(), signal.seq(), signal.particles(), now, entry.emoteAge());
+				emote = new Wearer.Emote(emoteAsset, signal.mobile(), signal.seq(), signal.particles(), now, entry.emoteAge()).withTextures(signal.textures());
 			}
 			seen.add(target);
 			cloudPlayers.add(target);

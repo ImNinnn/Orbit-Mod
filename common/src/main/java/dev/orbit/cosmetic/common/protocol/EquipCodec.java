@@ -11,6 +11,7 @@ import dev.orbit.cosmetic.common.anim.PhysicsSource;
 import dev.orbit.cosmetic.common.anim.TextureAnimation;
 import dev.orbit.cosmetic.common.armor.ArmorPart;
 import dev.orbit.cosmetic.common.armor.ArmorSlot;
+import dev.orbit.cosmetic.common.model.ArmsPart;
 import dev.orbit.cosmetic.common.model.TextureStyles;
 
 import java.util.ArrayList;
@@ -67,6 +68,8 @@ public final class EquipCodec {
 	private static final int RAGDOLL = 5;
 	private static final int ELEMENT_ARMOR = 6;
 	private static final int WHEN = 7;
+	private static final int CAPE = 8;
+	private static final int ARMS = 9;
 
 	private EquipCodec() {
 	}
@@ -108,15 +111,7 @@ public final class EquipCodec {
 			out.writeByte(Clamp.clamp(cosmetic.style(), 0, TextureStyles.MAX - 1));
 			out.writeByte(cosmetic.replaces());
 			ParticleCodec.write(out, cosmetic.particles());
-			int textures = Math.min(cosmetic.textures().size(), TextureAnimation.MAX_PER_COSMETIC);
-			out.writeByte(textures);
-			for (int t = 0; t < textures; t++) {
-				TextureAnimation animation = cosmetic.textures().get(t);
-				out.writeByte(Clamp.clamp(animation.texture(), 0, 255));
-				out.writeShort(animation.frameWidth());
-				out.writeShort(animation.frameHeight());
-				out.writeByte(animation.frameTicks());
-			}
+			ParticleCodec.writeTextures(out, cosmetic.textures());
 			List<ArmorPart> allArmor = cosmetic.armor().subList(0, Math.min(cosmetic.armor().size(), ArmorPart.MAX_PER_COSMETIC));
 			for (int block : new int[] {ARMOR, ELEMENT_ARMOR}) {
 				List<ArmorPart> armor = allArmor.stream().filter(part -> (part.element() >= 0) == (block == ELEMENT_ARMOR)).toList();
@@ -196,6 +191,22 @@ public final class EquipCodec {
 				out.writeShort(2);
 				out.writeShort(scale);
 			}
+			int cape = Math.round(cosmetic.cape() * 100);
+			if (cape != 100) {
+				out.writeByte(CAPE);
+				out.writeShort(1);
+				out.writeByte(cape);
+			}
+			List<ArmsPart> arms = cosmetic.arms().subList(0, Math.min(cosmetic.arms().size(), ArmsPart.MAX_PER_COSMETIC));
+			if (!arms.isEmpty()) {
+				out.writeByte(ARMS);
+				out.writeShort(1 + arms.size() * 3);
+				out.writeByte(arms.size());
+				for (ArmsPart part : arms) {
+					out.writeShort(part.unit());
+					out.writeByte(part.slim() ? 1 : 0);
+				}
+			}
 			out.writeByte(END_OF_EXTENSIONS);
 		}
 		return out.toByteArray();
@@ -264,23 +275,11 @@ public final class EquipCodec {
 				throw new ProtocolException("Unknown hidden parts");
 			}
 			List<ParticleSettings> particles = ParticleCodec.read(in);
-			int textures = in.readUnsignedByte();
-			if (textures > TextureAnimation.MAX_PER_COSMETIC) {
-				throw new ProtocolException("Too many animated textures");
-			}
-			List<TextureAnimation> animated = new ArrayList<>(textures);
-			for (int t = 0; t < textures; t++) {
-				int texture = in.readUnsignedByte();
-				int width = in.readUnsignedShort();
-				int height = in.readUnsignedShort();
-				int ticks = in.readUnsignedByte();
-				if (width == 0 || height == 0 || ticks == 0 || ticks > TextureAnimation.MAX_TICKS) {
-					throw new ProtocolException("Bad animated texture");
-				}
-				animated.add(new TextureAnimation(texture, width, height, ticks));
-			}
+			List<TextureAnimation> animated = ParticleCodec.readTextures(in);
 			List<ArmorPart> armor = List.of();
 			float scale = 1;
+			float cape = 1;
+			List<ArmsPart> arms = new ArrayList<>();
 			for (int blocks = 0; ; blocks++) {
 				int tag = in.readUnsignedByte();
 				if (tag == END_OF_EXTENSIONS) {
@@ -299,6 +298,21 @@ public final class EquipCodec {
 						throw new ProtocolException("Bad scale");
 					}
 					scale = in.readUnsignedShort() / 100F;
+				} else if (tag == CAPE) {
+					int percent = in.readUnsignedByte();
+					if (length != 1 || percent > 100) {
+						throw new ProtocolException("Bad cape movement");
+					}
+					cape = percent / 100F;
+				} else if (tag == ARMS) {
+					int parts = in.readUnsignedByte();
+					if (parts + arms.size() > ArmsPart.MAX_PER_COSMETIC || length != 1 + parts * 3) {
+						throw new ProtocolException("Bad arm parts");
+					}
+					for (int p = 0; p < parts; p++) {
+						int unit = in.readUnsignedShort();
+						arms.add(new ArmsPart(unit, in.readBoolean()));
+					}
 				} else if (tag == AVOID_BLOCKS) {
 					physics = readAvoidBlocks(in, length, physics);
 				} else if (tag == INSIDE) {
@@ -337,7 +351,7 @@ public final class EquipCodec {
 					in.readFixed(length);
 				}
 			}
-			result.add(new EquippedCosmetic(asset, name, settings, physics, style, particles, replaces, animated, armor, scale));
+			result.add(new EquippedCosmetic(asset, name, settings, physics, style, particles, replaces, animated, armor, scale, cape, arms));
 		}
 		in.expectEnd();
 		return result;

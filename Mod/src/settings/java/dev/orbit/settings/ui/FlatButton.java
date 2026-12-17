@@ -46,6 +46,7 @@ public class FlatButton extends OrbitWidget {
 	private int iconColor = -1;
 	private boolean selected;
 	private boolean alignLeft;
+	private boolean opensList;
 
 	public FlatButton(int x, int y, int width, int height, Component label, @Nullable String icon, Style style, Consumer<FlatButton> onPress) {
 		super(x, y, width, height, label);
@@ -111,6 +112,12 @@ public class FlatButton extends OrbitWidget {
 		return this;
 	}
 
+	/** Shows an arrow at the right edge: clicking opens a list to pick from (see FlatCycle). */
+	public FlatButton opensList() {
+		this.opensList = true;
+		return this;
+	}
+
 	/** Shows the button as chosen (for tabs and toggles). */
 	public FlatButton setSelected(boolean selected) {
 		this.selected = selected;
@@ -157,14 +164,19 @@ public class FlatButton extends OrbitWidget {
 		}
 		int labelWidth = font.width(label);
 		int contentWidth = labelWidth + (icon != null ? 12 : 0);
-		int x = alignLeft ? getX() + 6 : getX() + Math.max(4, (getWidth() - contentWidth) / 2);
+		// (An arrow takes its place from the label's.)
+		int right = opensList && getWidth() >= 30 ? getRight() - 12 : getRight();
+		if (right != getRight()) {
+			Theme.icon(graphics, "chevron_down", getRight() - 13, getY() + (getHeight() - 9) / 2 - sink, active ? Theme.MUTED : Theme.FAINT);
+		}
+		int x = alignLeft ? getX() + 6 : getX() + Math.max(4, (right - getX() - contentWidth) / 2);
 		int y = getY() + (getHeight() - 8) / 2 - sink;
 		if (icon != null) {
 			drawIcon(graphics, x, getY() + (getHeight() - 9) / 2 - sink, iconColor != -1 && active ? iconColor : textColor);
 			x += 12;
 		}
 		// Dark text (on a light accent) without the shadow, which would only smudge it.
-		graphics.text(font, Theme.clip(font, label, getRight() - x - 4), x, y, textColor, raised && active && Theme.isLight(textColor));
+		graphics.text(font, Theme.clip(font, label, right - x - (right == getRight() ? 4 : 1)), x, y, textColor, raised && active && Theme.isLight(textColor));
 	}
 
 	/** Does what the button does, as if clicked. */

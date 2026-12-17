@@ -526,7 +526,12 @@ public final class OrbitClient {
 		}
 		boolean animate = config.playAnimations && distanceSq <= (double) config.animationDistance * config.animationDistance;
 		OrbitSkin skin = state.skin();
-		List<RenderPiece> pieces = wearer.pieces(state.motion(), skin == null ? null : skin.texture(), ArmorLookup.of(player), clock.at(partialTicks), partialTicks, animate,
+		// A cosmetic may keep the cape from swinging (into a backpack).
+		float cape = config.renderCosmetics ? wearer.capeMovement() : 1;
+		if (cape != 1) {
+			state.limitCape(cape);
+		}
+		List<RenderPiece> pieces = wearer.pieces(state.motion(), skin == null ? null : skin.texture(), skin != null && skin.slim(), ArmorLookup.of(player), clock.at(partialTicks), partialTicks, animate,
 			config.maxFacesPerPlayer, registry::get);
 		if (!config.renderCosmetics) {
 			// Cosmetics hidden: only an emote's own props are drawn.
@@ -551,6 +556,7 @@ public final class OrbitClient {
 			frame.hiddenEquipment |= piece.hiddenEquipment();
 		}
 		frame.scale = wearer.bodyScale();
+		frame.capeMovement = cape;
 		frame.partShifts = RenderPiece.partShifts(pieces);
 		if (frame.hiddenEquipment != 0) {
 			state.hideArmor(frame.hiddenEquipment);
@@ -579,7 +585,7 @@ public final class OrbitClient {
 			return skin;
 		}
 		float partial = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-		List<RenderPiece> pieces = localWearer.pieces(null, null, ArmorLookup.of(minecraft.player), clock.at(partial), partial, config.playAnimations, config.maxFacesPerPlayer,
+		List<RenderPiece> pieces = localWearer.pieces(null, null, OrbitSkin.of(minecraft.player).slim(), ArmorLookup.of(minecraft.player), clock.at(partial), partial, config.playAnimations, config.maxFacesPerPlayer,
 			registry::get);
 		Wearer.Emote emote = localWearer.emote();
 		Identifier masked = skinMasks.texture(skin, OrbitSkin.of(minecraft.player).slim(), pieces, emote == null ? null : emote.baked());
@@ -625,7 +631,7 @@ public final class OrbitClient {
 		float bodyRot = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
 		Quaternionf turn = new Quaternionf().rotationY((float) Math.toRadians(180 - bodyRot));
 		ParticleSystem system = localWearer.particles();
-		for (RenderPiece piece : localWearer.pieces(null, null, clock.at(partial), partial, config.playAnimations, config.maxFacesPerPlayer, registry::get)) {
+		for (RenderPiece piece : localWearer.pieces(null, null, OrbitSkin.of(minecraft.player).slim(), clock.at(partial), partial, config.playAnimations, config.maxFacesPerPlayer, registry::get)) {
 			BakedCosmetic baked = piece.baked();
 			for (ParticleSettings settings : piece.particles()) {
 				if (!settings.enabled() || settings.texture() < 0 || settings.bone() >= baked.model().bones().size()) {
@@ -668,7 +674,7 @@ public final class OrbitClient {
 		}
 		float partial = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		Identifier skin = OrbitSkin.of(minecraft.player).texture();
-		return localWearer.pieces(null, null, ArmorLookup.of(minecraft.player), clock.at(partial), partial, config.playAnimations, config.maxFacesPerPlayer, registry::get).stream()
+		return localWearer.pieces(null, null, OrbitSkin.of(minecraft.player).slim(), ArmorLookup.of(minecraft.player), clock.at(partial), partial, config.playAnimations, config.maxFacesPerPlayer, registry::get).stream()
 			.map(piece -> piece.withSkin(skin)).toList();
 	}
 

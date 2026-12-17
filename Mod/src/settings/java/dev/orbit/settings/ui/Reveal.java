@@ -9,8 +9,7 @@ import dev.orbit.settings.gfx.OrbitGraphics;
  * {@link #begin}, then wraps each item it draws in {@link #item} and {@link #done}.
  */
 public final class Reveal {
-	/** How long one item takes to fade in, and how long after the one before it it starts, in seconds. */
-	private static final float ITEM_SECONDS = 0.2f;
+	/** How long after the one before it an item starts, in seconds (it then comes as Motion says). */
 	private static final float STEP_SECONDS = 0.03f;
 	/** Past this many items, the rest start together (a long list does not keep the eye waiting). */
 	private static final int MOST_STEPS = 12;
@@ -37,13 +36,11 @@ public final class Reveal {
 			return 1;
 		}
 		float seconds = (System.nanoTime() - start) / 1e9f;
-		if (seconds > MOST_STEPS * STEP_SECONDS + ITEM_SECONDS) {
+		if (seconds > MOST_STEPS * STEP_SECONDS + Motion.SECONDS) {
 			over = true;
 			return 1;
 		}
-		float t = Math.max(0, Math.min(1, (seconds - at * STEP_SECONDS) / ITEM_SECONDS));
-		float out = 1 - t;
-		return 1 - out * out * out;
+		return Motion.at(seconds - at * STEP_SECONDS);
 	}
 
 	/** Starts drawing the next item, faded as far as it has come: what to give {@link #done} once it is drawn. */

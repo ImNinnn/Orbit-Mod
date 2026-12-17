@@ -21,7 +21,6 @@ import dev.orbit.cosmetic.common.model.Bone;
 import dev.orbit.cosmetic.common.model.CosmeticModel;
 import dev.orbit.cosmetic.common.model.Quad;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -52,8 +51,6 @@ public final class PreviewModel {
 	private PhysicsState.Input moving = PhysicsState.Input.REST;
 	/** Where its faces are kept for clicking on them, or null. */
 	private PickBuffer pick;
-	private AssetId hovered;
-	private AssetId selected;
 
 	public PreviewModel() {
 		this(UUID.randomUUID());
@@ -77,7 +74,8 @@ public final class PreviewModel {
 
 	/** Plays an emote from the start, with its particles. */
 	public void playEmote(AssetId asset, List<ParticleSettings> particles) {
-		wearer.setEmote(new Wearer.Emote(asset, true, ++emoteSeq, particles, OrbitClient.get().menuTime(), 0));
+		wearer.setEmote(new Wearer.Emote(asset, true, ++emoteSeq, particles, OrbitClient.get().menuTime(), 0)
+			.withTextures(OrbitClient.get().emotes().texturesOf(asset)));
 	}
 
 	/**
@@ -88,8 +86,11 @@ public final class PreviewModel {
 		Wearer.Emote playing = wearer.emote();
 		if (playing == null || !playing.asset.equals(asset) || playing.isFinished(OrbitClient.get().menuTime())) {
 			playEmote(asset, particles);
-		} else if (!playing.particles.equals(particles)) {
-			playing.particles = List.copyOf(particles);
+		} else {
+			if (!playing.particles.equals(particles)) {
+				playing.particles = List.copyOf(particles);
+			}
+			playing.withTextures(OrbitClient.get().emotes().texturesOf(asset));
 		}
 	}
 
@@ -104,12 +105,6 @@ public final class PreviewModel {
 	/** Keeps where its cosmetics are drawn in this buffer, for clicking on them (null: not kept). */
 	public void setPicking(PickBuffer value) {
 		pick = value;
-	}
-
-	/** Tints a cosmetic under the mouse (whitened) and the selected one (reddened); null for none. */
-	public void setHighlight(AssetId hoveredAsset, AssetId selectedAsset) {
-		hovered = hoveredAsset;
-		selected = selectedAsset;
 	}
 
 	/** Changes the particles of the emote being shown, without restarting it. */
@@ -237,15 +232,7 @@ public final class PreviewModel {
 		// Legs swing like the game's: a share of a full swing from the distance covered in a tick.
 		state.poseForMenu(shown, time, yaw, pitch, (float) Math.min(1, Math.hypot(moving.forward(), moving.sideways()) / 20 * 4));
 		// Physics move once per tick of the menu's time; frames in between interpolate.
-		List<RenderPiece> pieces = wearer.pieces(state.motion(), shown.texture(), equipment, time, (float) (time - tick), orbit.config().playAnimations, orbit.config().maxFacesPerPlayer, orbit.registry()::get);
-		if (hovered != null || selected != null) {
-			List<RenderPiece> highlighted = new ArrayList<>(pieces.size());
-			for (RenderPiece piece : pieces) {
-				AssetId asset = piece.baked().id();
-				highlighted.add(asset.equals(selected) ? piece.selected() : asset.equals(hovered) ? piece.hovered() : piece);
-			}
-			pieces = highlighted;
-		}
+		List<RenderPiece> pieces = wearer.pieces(state.motion(), shown.texture(), shown.slim(), equipment, time, (float) (time - tick), orbit.config().playAnimations, orbit.config().maxFacesPerPlayer, orbit.registry()::get);
 		// Menus always show the vanilla player model, whatever model packs change in the world.
 		PlayerFrame frame = new PlayerFrame();
 		frame.preview = true;

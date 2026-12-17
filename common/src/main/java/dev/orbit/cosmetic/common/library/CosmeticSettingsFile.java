@@ -16,6 +16,7 @@ import dev.orbit.cosmetic.common.anim.PhysicsLink;
 import dev.orbit.cosmetic.common.armor.ArmorPart;
 import dev.orbit.cosmetic.common.armor.ArmorSlot;
 import dev.orbit.cosmetic.common.anim.PhysicsSource;
+import dev.orbit.cosmetic.common.model.ArmsPart;
 import dev.orbit.cosmetic.common.model.BBModelParser;
 import dev.orbit.cosmetic.common.model.Bone;
 import dev.orbit.cosmetic.common.model.CosmeticModel;
@@ -275,6 +276,54 @@ public final class CosmeticSettingsFile {
 	 * file has none or cannot be read.
 	 */
 	/**
+	 * The animated textures (frames stacked in the image): as set in the settings file ({@code "textures"}, by
+	 * texture name), else as Blockbench saved them in the model.
+	 */
+	public static List<dev.orbit.cosmetic.common.anim.TextureAnimation> textureAnimations(CosmeticModel model, JsonObject root) {
+		List<dev.orbit.cosmetic.common.anim.TextureAnimation> defaults = dev.orbit.cosmetic.common.anim.TextureAnimation.defaults(model.textures());
+		JsonObject saved = root != null && root.get("textures") instanceof JsonObject object ? object : null;
+		if (saved == null) {
+			return defaults;
+		}
+		List<dev.orbit.cosmetic.common.anim.TextureAnimation> result = new ArrayList<>();
+		for (int i = 0; i < model.textures().size() && result.size() < dev.orbit.cosmetic.common.anim.TextureAnimation.MAX_PER_COSMETIC; i++) {
+			var texture = model.textures().get(i);
+			int index = i;
+			if (saved.get(texture.name()) instanceof JsonObject json) {
+				var animation = new dev.orbit.cosmetic.common.anim.TextureAnimation(i, integer(json, "frame_width", texture.width()),
+					integer(json, "frame_height", texture.height()), integer(json, "frame_ticks", 1));
+				if (animation.frames(texture) > 1) {
+					result.add(animation);
+				}
+				continue;
+			}
+			defaults.stream().filter(animation -> animation.texture() == index).findFirst().ifPresent(result::add);
+		}
+		return List.copyOf(result);
+	}
+
+	/** The settings with a texture's animation set: frames of this size, each shown {@code ticks} ticks. */
+	public static JsonObject withTextureAnimation(JsonObject root, String texture, int frameWidth, int frameHeight, int ticks) {
+		JsonObject result = root.deepCopy();
+		JsonObject textures = result.get("textures") instanceof JsonObject object ? object : new JsonObject();
+		JsonObject json = new JsonObject();
+		json.addProperty("frame_width", frameWidth);
+		json.addProperty("frame_height", frameHeight);
+		json.addProperty("frame_ticks", ticks);
+		textures.add(texture, json);
+		result.add("textures", textures);
+		return result;
+	}
+
+	private static int integer(JsonObject json, String key, int fallback) {
+		try {
+			return json.has(key) ? json.get(key).getAsInt() : fallback;
+		} catch (RuntimeException e) {
+			return fallback;
+		}
+	}
+
+	/**
 	 * The player's own parts a settings file's JSON hides ({@code "player": {"hide": {"HEAD": true, ...}}}; bits of
 	 * the anchor ordinals), whether or not the model can hide them.
 	 */
@@ -359,6 +408,63 @@ public final class CosmeticSettingsFile {
 			json.addProperty("slot", slot.id());
 			json.addProperty("hide", hide);
 			armor.add(key, json);
+		}
+		return out;
+	}
+
+	/**
+	 * The parts that only show with slim or with classic arms ({@code "arms": {"<key>": {"part", "show": "slim" |
+	 * "classic" | "always"}}}), on top of those the group names make (see {@link ArmsPart}).
+	 */
+	public static List<ArmsPart> armsParts(CosmeticModel model, JsonObject root) {
+		JsonObject arms = object(root, "arms");
+		if (arms == null) {
+			return ArmsPart.defaults(model);
+		}
+		List<ArmsPart> result = new ArrayList<>();
+		int units = model.bones().size() + model.elements().size();
+		for (int unit = 0; unit < units && result.size() < ArmsPart.MAX_PER_COSMETIC; unit++) {
+			Boolean slim = armsByName(model, unit);
+			JsonObject json = object(arms, unitKey(model, unit));
+			String show = json == null ? null : text(json, "show");
+			if (show != null) {
+				slim = show.equals("slim") ? Boolean.TRUE : show.equals("classic") ? Boolean.FALSE : null;
+			}
+			if (slim != null) {
+				result.add(new ArmsPart(unit, slim));
+			}
+		}
+		return result;
+	}
+
+	private static Boolean armsByName(CosmeticModel model, int unit) {
+		return unit < model.bones().size() ? ArmsPart.byName(model.bones().get(unit).name()) : null;
+	}
+
+	/** What a group or an element ({@code unit}: see {@link ArmorPart#unit}) is named by in the settings file. */
+	private static String unitKey(CosmeticModel model, int unit) {
+		return unit >= model.bones().size() ? model.elements().get(unit - model.bones().size()).uuid() : boneKey(model.bones().get(unit));
+	}
+
+	/** A copy of the settings where a part shows with slim arms (TRUE), classic ones (FALSE) or both (null). */
+	public static JsonObject withArms(JsonObject root, CosmeticModel model, int unit, Boolean slim) {
+		JsonObject out = root.deepCopy();
+		JsonObject arms = object(out, "arms");
+		if (arms == null) {
+			arms = new JsonObject();
+			out.add("arms", arms);
+		}
+		String key = unitKey(model, unit);
+		if (java.util.Objects.equals(slim, armsByName(model, unit))) {
+			arms.remove(key);
+		} else {
+			JsonObject json = new JsonObject();
+			json.addProperty("part", unit >= model.bones().size() ? model.elements().get(unit - model.bones().size()).name() : model.bones().get(unit).name());
+			json.addProperty("show", slim == null ? "always" : slim ? "slim" : "classic");
+			arms.add(key, json);
+		}
+		if (arms.size() == 0) {
+			out.remove("arms");
 		}
 		return out;
 	}

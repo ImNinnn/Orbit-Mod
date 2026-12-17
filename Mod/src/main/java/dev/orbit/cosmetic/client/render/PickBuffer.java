@@ -14,8 +14,14 @@ import java.util.List;
  * Render thread only, which is also where mouse events arrive.
  */
 public final class PickBuffer {
-	/** One face: the cosmetic it belongs to (null for the player's body) and its four corners. */
-	private record Face(AssetId asset, float[] corners) {
+	/** The lowest alpha (of 255) the game draws: fainter pixels are cut out of a cosmetic. */
+	static final int LEAST_ALPHA = 26;
+
+	/**
+	 * One face: the cosmetic it belongs to (null for the player's body), its four corners, and their texture
+	 * coordinates with which pixels of the texture can be seen (null: all of it).
+	 */
+	private record Face(AssetId asset, float[] corners, float[] uv, AlphaMask mask) {
 	}
 
 	private final List<Face> faces = new ArrayList<>();
@@ -42,8 +48,13 @@ public final class PickBuffer {
 		}
 	}
 
-	/** Adds a face from four corners at {@code positions[offset]}, every {@code stride} floats, drawn with {@code pose}. */
-	void add(AssetId asset, Matrix4f pose, float[] positions, int offset, int stride) {
+	/**
+	 * Adds a face from four corners at {@code positions[offset]}, every {@code stride} floats, drawn with {@code pose}.
+	 * With a mask, the two numbers after each corner are its texture coordinates, moved into the {@code frame} an
+	 * animated texture shows (see RenderPiece#withFrames).
+	 */
+	void add(AssetId asset, Matrix4f pose, float[] positions, int offset, int stride, AlphaMask mask, float[] frame) {
+		float[] uv = mask == null ? null : new float[8];
 		float[] corners = new float[12];
 		Vector3f p = new Vector3f();
 		for (int i = 0; i < 4; i++) {
@@ -52,8 +63,12 @@ public final class PickBuffer {
 			corners[i * 3] = p.x;
 			corners[i * 3 + 1] = p.y;
 			corners[i * 3 + 2] = p.z;
+			if (uv != null) {
+				uv[i * 2] = frame == null ? positions[o + 3] : positions[o + 3] * frame[0];
+				uv[i * 2 + 1] = frame == null ? positions[o + 4] : frame[2] + positions[o + 4] * frame[1];
+			}
 		}
-		faces.add(new Face(asset, corners));
+		faces.add(new Face(asset, corners, uv, mask));
 	}
 
 	/** Adds the six faces of a box from its two opposite corners. */
@@ -67,7 +82,7 @@ public final class PickBuffer {
 			{x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1},
 		};
 		for (float[] quad : quads) {
-			add(asset, pose, quad, 0, 3);
+			add(asset, pose, quad, 0, 3, null, null);
 		}
 	}
 
@@ -79,8 +94,7 @@ public final class PickBuffer {
 		float nearest = Float.NEGATIVE_INFINITY;
 		AssetId result = null;
 		for (Face face : faces) {
-			float[] c = face.corners;
-			float z = Math.max(depthIn(c, 0, 3, 6, x, y), depthIn(c, 0, 6, 9, x, y));
+			float z = Math.max(depthIn(face, 0, 1, 2, x, y), depthIn(face, 0, 2, 3, x, y));
 			if (z > nearest) {
 				nearest = z;
 				result = face.asset;
@@ -120,7 +134,7 @@ public final class PickBuffer {
 				for (int x = x0; x <= x1; x++) {
 					float px = (x + 0.5F) * scale;
 					float py = (y + 0.5F) * scale;
-					float z = Math.max(depthIn(c, 0, 3, 6, px, py), depthIn(c, 0, 6, 9, px, py));
+					float z = Math.max(depthIn(face, 0, 1, 2, px, py), depthIn(face, 0, 2, 3, px, py));
 					int index = y * width + x;
 					if (z > depth[index]) {
 						depth[index] = z;
@@ -163,8 +177,15 @@ public final class PickBuffer {
 		}
 	}
 
-	/** The depth of a triangle of the corners at a point inside it, or negative infinity outside it. */
-	private static float depthIn(float[] c, int a, int b, int d, float x, float y) {
+	/**
+	 * The depth of a triangle of a face's corners at a point inside it, or negative infinity outside it or where its
+	 * texture is see-through.
+	 */
+	private static float depthIn(Face face, int first, int second, int third, float x, float y) {
+		float[] c = face.corners;
+		int a = first * 3;
+		int b = second * 3;
+		int d = third * 3;
 		float ax = c[a];
 		float ay = c[a + 1];
 		float bx = c[b];
@@ -180,6 +201,12 @@ public final class PickBuffer {
 		float w = 1 - u - v;
 		if (u < 0 || v < 0 || w < 0) {
 			return Float.NEGATIVE_INFINITY;
+		}
+		if (face.mask != null) {
+			float[] uv = face.uv;
+			if (!face.mask.visible(u * uv[first * 2] + v * uv[second * 2] + w * uv[third * 2], u * uv[first * 2 + 1] + v * uv[second * 2 + 1] + w * uv[third * 2 + 1])) {
+				return Float.NEGATIVE_INFINITY;
+			}
 		}
 		return u * c[a + 2] + v * c[b + 2] + w * c[d + 2];
 	}
