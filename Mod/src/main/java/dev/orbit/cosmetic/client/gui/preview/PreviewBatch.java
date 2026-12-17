@@ -115,13 +115,16 @@ public sealed interface PreviewBatch extends PictureInPictureRenderState permits
 	}
 
 	/**
-	 * The part of a batch that shows: inside what the screen clips its drawing to (as it unfolds when it opens), or null
-	 * when none of it is. (Pictures are placed on the screen itself: the callers add where the screen has moved to.)
+	 * The part of a batch that shows: inside the window and what the screen clips its drawing to (as it unfolds when it
+	 * opens), or null when none of it is. (Pictures are placed on the screen itself: the callers add where the screen has
+	 * moved to.) A menu sliding in can be partly outside the window, and Minecraft 26.3 and later stop the game when a
+	 * picture's clipping goes past the window's edge.
 	 */
 	private static @Nullable ScreenRectangle visible(OrbitGraphics graphics, int x0, int y0, int x1, int y1) {
-		ScreenRectangle area = new ScreenRectangle(x0, y0, x1 - x0, y1 - y0);
+		ScreenRectangle window = new ScreenRectangle(0, 0, graphics.raw().guiWidth(), graphics.raw().guiHeight());
+		ScreenRectangle area = new ScreenRectangle(x0, y0, x1 - x0, y1 - y0).intersection(window);
 		int[] clip = graphics.clip();
-		return clip == null ? area : area.intersection(new ScreenRectangle(clip[0], clip[1], clip[2] - clip[0], clip[3] - clip[1]));
+		return area == null || clip == null ? area : area.intersection(new ScreenRectangle(clip[0], clip[1], clip[2] - clip[0], clip[3] - clip[1]));
 	}
 
 	private static void submit(OrbitGraphics graphics, PreviewBatch batch) {
