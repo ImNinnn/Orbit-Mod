@@ -44,6 +44,7 @@ public final class ParticleSystem {
 		/** An animated texture's frames (see TextureAnimation#sheet), or null: the whole texture. */
 		final float[] sheet;
 		public final int light;
+		private final boolean glow;
 
 		Particle(double x, double y, double z, Quaternionf heading, ParticleSettings settings, float spin, float spinSpeed, BakedCosmetic source,
 			Identifier texture, float[] sheet, int light) {
@@ -58,6 +59,7 @@ public final class ParticleSystem {
 			this.texture = texture;
 			this.source = source;
 			this.light = light;
+			this.glow = settings.glow() || source != null && source.emissive(texture);
 			speedX = settings.speedX();
 			speedY = settings.speedY();
 			speedZ = settings.speedZ();
@@ -91,8 +93,9 @@ public final class ParticleSystem {
 			return new float[] {sheet[2], frame * sheet[3], sheet[3]};
 		}
 
+		/** Drawn at full brightness: the emitter glows, or its texture is emissive. */
 		public boolean glow() {
-			return settings.glow();
+			return glow;
 		}
 	}
 

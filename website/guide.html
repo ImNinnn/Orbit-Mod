@@ -48,6 +48,7 @@
 			<a href="#pivots">Figura pivots</a>
 			<a href="#names">Names</a>
 			<a href="#animated-textures">Animated textures</a>
+			<a href="#emissive">Emissive textures</a>
 			<a href="#styles">Alternate textures</a>
 			<a href="#sharing">Sharing your cosmetic</a>
 			<a href="#emotes">Emotes</a>
@@ -193,6 +194,9 @@
 			<div class="note"><strong>Open in Blockbench?</strong> This tab changes the <code>.bbmodel</code> file itself. Open the file again in Blockbench before you go on, or saving it there puts the old names back.</div>
 			<h2 id="animated-textures">Animated textures</h2>
 			<p>Textures can be animated like Minecraft's: the frames stacked one under the other in the image (a 16 × 64 image holds four 16 × 16 frames). Blockbench's animated textures work as they are, their frame time too. Otherwise, in the cosmetic's <strong>Animations</strong> tab, under its animations, each texture has a row: <strong>Frame width</strong>, <strong>Frame height</strong> (the whole image when it is not animated) and <strong>Frame time</strong> in ticks (20 a second). Up to 32 animated textures per cosmetic, each frame shown up to 10 seconds. An emote's textures are in its <strong>Settings</strong>, in the <strong>Textures</strong> tab; they play on the emote and on its particles.</p>
+
+			<h2 id="emissive">Emissive textures</h2>
+			<p>For glowing eyes, lamps or screens, open the texture's <strong>Properties</strong> in Blockbench and set its <strong>Render Mode</strong> to <em>Emissive</em>: Orbit draws it at full brightness, in the dark too. Each texture has its own render mode, so with alternate textures set it on every style that should glow (<code>eyes_t1</code>, <code>eyes_t2</code>…). It works for armor textures, emote props and particles as well.</p>
 
 			<h2 id="styles">Alternate textures</h2>
 			<p>A cosmetic can come in several styles, such as a backpack in different colours. Name its texture <code>backpack_t1</code> and add the other styles as <code>backpack_t2</code>, <code>backpack_t3</code> and so on, up to <code>_t5</code>, all the same size. Paint your faces with the <code>_t1</code> texture; the others only need to exist in the file.</p>

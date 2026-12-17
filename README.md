@@ -942,6 +942,13 @@ same kind of file, with `"name"`, `"gradient"`, `"mode"` (`"standard"` or `"mobi
 same-named `.json` without the `"orbitCosmetic"` key (such as a geometry file exported by Blockbench) is never
 overwritten.
 
+### Emissive textures
+
+A texture whose **Render Mode** is *Emissive* in Blockbench (right-click the texture, Properties) is drawn at full
+brightness, in the dark too: glowing eyes, lamps, screens. Each texture has its own render mode, so with alternate
+textures set it on every style that should glow (`eyes_t1`, `eyes_t2`...). It works for armor textures, emote props and
+particles as well.
+
 ### Animated textures
 
 Textures can be animated like Minecraft's `.mcmeta` textures: frames stacked one under the other in the image (a

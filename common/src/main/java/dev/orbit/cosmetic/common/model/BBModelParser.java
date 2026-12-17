@@ -187,7 +187,7 @@ public final class BBModelParser {
 	/** Groups an animation turns in global space (Blockbench's "Rotate in global space"), by index. */
 	private final java.util.Set<Integer> globalRotation = new java.util.HashSet<>();
 
-	private record TextureSlot(String name, String uuid, byte[] png, PngInfo info, float uvWidth, float uvHeight, int frameTime, String problem) {
+	private record TextureSlot(String name, String uuid, byte[] png, PngInfo info, float uvWidth, float uvHeight, int frameTime, boolean emissive, String problem) {
 	}
 
 	private void readTextures(JsonObject root) throws InvalidModelException {
@@ -235,7 +235,8 @@ public final class BBModelParser {
 			// Blockbench's animated textures: frames stacked in the image, each shown this many ticks (the cosmetic's
 			// settings can change it; see TextureAnimation).
 			int frameTime = texture.has("frame_time") ? (int) Clamp.clamp(Math.round(number(texture, "frame_time", 1)), 1, 200) : 0;
-			textureSlots.add(new TextureSlot(textureName, uuid, png, info, uvWidth, uvHeight, frameTime, problem));
+			boolean emissive = "emissive".equals(string(texture, "render_mode", null));
+			textureSlots.add(new TextureSlot(textureName, uuid, png, info, uvWidth, uvHeight, frameTime, emissive, problem));
 		}
 	}
 
@@ -942,7 +943,7 @@ public final class BBModelParser {
 			if (slot.problem() != null) {
 				throw new InvalidModelException("texture", slot.problem());
 			}
-			textures.add(new TextureData(slot.name(), slot.png(), slot.info().width(), slot.info().height(), false, slot.uvWidth(), slot.uvHeight(), slot.frameTime()));
+			textures.add(new TextureData(slot.name(), slot.png(), slot.info().width(), slot.info().height(), false, slot.uvWidth(), slot.uvHeight(), slot.frameTime(), slot.emissive()));
 		}
 
 		List<Bone> result = new ArrayList<>();

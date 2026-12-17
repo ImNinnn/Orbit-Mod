@@ -73,7 +73,8 @@ public final class CosmeticRenderer {
 			Identifier image = skin ? piece.skin() : baked.texture(texture, style);
 			OrbitCanvas.Look look = skin ? OrbitCanvas.Look.TRANSLUCENT : baked.look(texture, style);
 			float[] frame = piece.frames() == null || texture >= piece.frames().length ? null : piece.frames()[texture];
-			canvas.draw(poseStack, image, look, (posed, normal, out) -> emit(baked, plain, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), frame, plainFaces));
+			int lit = baked.light(texture, style, light);
+			canvas.draw(poseStack, image, look, (posed, normal, out) -> emit(baked, plain, matrices, t, posed, normal, out, lit, piece.overlay(), piece.color(), frame, plainFaces));
 		}
 		if (dress != null) {
 			drawArmor(baked, piece, dress, bones, matrices, poseStack, canvas, light);
@@ -103,25 +104,28 @@ public final class CosmeticRenderer {
 				int shown = dress.texture[bone] >= 0 ? dress.texture[bone] : texture;
 				Identifier image = baked.texture(shown, style);
 				int color = multiply(piece.color(), dress.tint[bone]);
+				int lit = baked.light(shown, style, light);
 				boolean glint = dress.glint[bone];
 				if (glint && OrbitCanvas.GLINT_DRAWS_TEXTURE) {
-					canvas.drawGlint(poseStack, image, 0, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), color, null, faces));
+					canvas.drawGlint(poseStack, image, 0, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, lit, piece.overlay(), color, null, faces));
 				} else {
-					canvas.draw(poseStack, image, OrbitCanvas.Look.ARMOR, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), color, null, faces));
+					canvas.draw(poseStack, image, OrbitCanvas.Look.ARMOR, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, lit, piece.overlay(), color, null, faces));
 				}
 				int overlay = dress.overlay[bone];
 				if (overlay >= 0) {
+					int overlayLit = baked.light(overlay, style, light);
 					canvas.draw(poseStack, baked.texture(overlay, style), OrbitCanvas.Look.ARMOR, 1,
-						(posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), null, faces));
+						(posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, overlayLit, piece.overlay(), piece.color(), null, faces));
 				}
 				int trim = dress.trim[bone];
 				if (trim >= 0) {
+					int trimLit = baked.light(trim, style, light);
 					int trimColor = multiply(piece.color(), dress.trimTint[bone]);
 					canvas.draw(poseStack, baked.texture(trim, style), OrbitCanvas.Look.ARMOR, 2,
-						(posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), trimColor, null, faces));
+						(posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, trimLit, piece.overlay(), trimColor, null, faces));
 				}
 				if (glint && !OrbitCanvas.GLINT_DRAWS_TEXTURE) {
-					canvas.drawGlint(poseStack, image, 3, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, light, piece.overlay(), piece.color(), null, faces));
+					canvas.drawGlint(poseStack, image, 3, (posed, normal, out) -> emit(baked, one, matrices, t, posed, normal, out, lit, piece.overlay(), piece.color(), null, faces));
 				}
 			}
 			}

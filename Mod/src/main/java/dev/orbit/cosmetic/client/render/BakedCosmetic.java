@@ -28,6 +28,7 @@ import java.util.Map;
 public final class BakedCosmetic {
 	/** Floats per vertex in {@link #meshes}: x, y, z (blocks), u, v, nx, ny, nz. */
 	static final int STRIDE = 8;
+	private static final int FULL_BRIGHT = 0xF000F0;
 
 	private final AssetId id;
 	private final CosmeticModel model;
@@ -275,6 +276,25 @@ public final class BakedCosmetic {
 	/** The texture drawn for a texture of the model in a style (alternate texture), or null for none. */
 	public Identifier texture(int texture, int style) {
 		return texture < 0 || texture >= textureIds.length ? null : textureIds[styles.texture(style, texture)];
+	}
+
+	/** How lit a texture of the model is drawn in a style: fully when the texture shown is emissive, else as the wearer is. */
+	int light(int texture, int style, int light) {
+		return texture >= 0 && texture < textureIds.length && emissive(styles.texture(style, texture)) ? FULL_BRIGHT : light;
+	}
+
+	/** Whether one of its uploaded textures is emissive (its particles glow too). */
+	public boolean emissive(Identifier image) {
+		for (int i = 0; i < textureIds.length; i++) {
+			if (textureIds[i].equals(image)) {
+				return emissive(i);
+			}
+		}
+		return false;
+	}
+
+	private boolean emissive(int texture) {
+		return texture < model.textures().size() && model.textures().get(texture).emissive();
 	}
 
 	/** Which pixels are drawn of the texture a style shows for a texture of the model; null when unknown. */
