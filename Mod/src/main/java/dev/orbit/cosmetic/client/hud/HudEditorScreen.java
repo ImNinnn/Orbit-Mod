@@ -585,6 +585,15 @@ public final class HudEditorScreen extends OrbitScreen {
 		return places;
 	}
 
+	/** The add menu's scroll bar, which the mouse can drag. */
+	private final dev.orbit.settings.ui.ScrollBar addBar = new dev.orbit.settings.ui.ScrollBar();
+
+	/** The add menu's cards follow its scroll bar while it is held. */
+	private void dragAddBar(double mouseY) {
+		addScroll = (int) Math.round(addBar.drag(mouseY));
+		placeCards();
+	}
+
 	private int maxAddScroll() {
 		int[][] places = cardPlaces();
 		int bottom = places.length == 0 ? 0 : places[places.length - 1][1] + places[places.length - 1][3] - cardArea()[1];
@@ -1221,6 +1230,10 @@ public final class HudEditorScreen extends OrbitScreen {
 
 	@Override
 	public boolean mouseClicked(OrbitClick event, boolean doubleClick) {
+		if (mode != Mode.EDIT && event.button() == InputConstants.MOUSE_BUTTON_LEFT && addBar.press(event.x(), event.y())) {
+			dragAddBar(event.y());
+			return true;
+		}
 		if (super.mouseClicked(event, doubleClick)) {
 			return true;
 		}
@@ -1300,6 +1313,10 @@ public final class HudEditorScreen extends OrbitScreen {
 	public boolean mouseDragged(OrbitClick event, double dx, double dy) {
 		mouseX = (int) event.x();
 		mouseY = (int) event.y();
+		if (addBar.dragging()) {
+			dragAddBar(event.y());
+			return true;
+		}
 		switch (drag) {
 			case MOVE -> {
 				dragMove(mouseX - startX, mouseY - startY);
@@ -1523,6 +1540,7 @@ public final class HudEditorScreen extends OrbitScreen {
 
 	@Override
 	public boolean mouseReleased(OrbitClick event) {
+		addBar.release();
 		if (drag == Drag.RECTANGLE) {
 			int[] r = rectangle();
 			if (r[2] > 3 || r[3] > 3) {
@@ -1912,11 +1930,7 @@ public final class HudEditorScreen extends OrbitScreen {
 			graphics.centeredText(font, Component.translatable("orbit_cosmetic.menu.empty.search").withStyle(ChatFormatting.GRAY), area[0] + area[2] / 2, area[1] + 20, Theme.TEXT);
 		}
 		int most = maxAddScroll();
-		if (most > 0) {
-			int thumb = Math.max(14, area[3] * area[3] / (area[3] + most));
-			int y = area[1] + (area[3] - thumb) * addScroll / most;
-			graphics.fill(right - 5, y, right - 3, y + thumb, Theme.BORDER_LIGHT);
-		}
+		addBar.draw(graphics, right - 5, area[1], area[1] + area[3], 2, Math.max(14, area[3] * area[3] / (area[3] + Math.max(0, most))), addScroll, most, mouseX, mouseY);
 	}
 
 	/** A card of the add menu: a small live preview of the component, its name under it. */

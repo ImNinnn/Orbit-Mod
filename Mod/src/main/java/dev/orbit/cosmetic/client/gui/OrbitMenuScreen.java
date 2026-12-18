@@ -1637,6 +1637,10 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		}
 		double mouseX = event.x();
 		double mouseY = event.y();
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && bar.press(mouseX, mouseY)) {
+			dragBar(mouseY);
+			return true;
+		}
 		if (section == Section.EMOTES) {
 			int slot = slotAt(mouseX, mouseY);
 			if (slot >= 0) {
@@ -1702,11 +1706,16 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			}
 		}
 		draggingPreview = false;
+		bar.release();
 		return super.mouseReleased(event);
 	}
 
 	@Override
 	public boolean mouseDragged(OrbitClick event, double dx, double dy) {
+		if (bar.dragging()) {
+			dragBar(event.y());
+			return true;
+		}
 		if (draggingPreview) {
 			panelYaw = (panelYaw - (float) dx * 2.5F) % 360;
 			return true;
@@ -1960,7 +1969,7 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			}
 		}
 		graphics.disableScissor();
-		drawScrollbar(graphics);
+		drawScrollbar(graphics, mouseX, mouseY);
 		if (placed.isEmpty()) {
 			drawEmpty(graphics);
 		}
@@ -2206,15 +2215,18 @@ public final class OrbitMenuScreen extends OrbitScreen {
 		return false;
 	}
 
-	private void drawScrollbar(OrbitGraphics graphics) {
-		if (contentHeight <= gridH) {
-			return;
-		}
-		int x = gridX + gridW + 2;
-		graphics.fill(x, gridY, x + 2, gridY + gridH, Theme.PANEL_2);
-		int thumb = Math.max(16, gridH * gridH / contentHeight);
-		int thumbY = gridY + (int) ((gridH - thumb) * scroll / (contentHeight - gridH));
-		graphics.fill(x, thumbY, x + 2, thumbY + thumb, Theme.BORDER_LIGHT);
+	/** The grid's scroll bar, which the mouse can drag. */
+	private final dev.orbit.settings.ui.ScrollBar bar = new dev.orbit.settings.ui.ScrollBar();
+
+	private void drawScrollbar(OrbitGraphics graphics, int mouseX, int mouseY) {
+		int thumb = Math.max(16, gridH * gridH / Math.max(1, contentHeight));
+		bar.draw(graphics, gridX + gridW + 2, gridY, gridY + gridH, 2, thumb, scroll, contentHeight - gridH, mouseX, mouseY);
+	}
+
+	/** The grid follows the scroll bar while it is held. */
+	private void dragBar(double mouseY) {
+		scroll = bar.drag(mouseY);
+		placeTileSpots();
 	}
 
 	/**

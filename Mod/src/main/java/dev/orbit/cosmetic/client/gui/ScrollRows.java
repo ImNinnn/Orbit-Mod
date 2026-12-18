@@ -1,7 +1,6 @@
 package dev.orbit.cosmetic.client.gui;
 
 import dev.orbit.settings.gfx.OrbitGraphics;
-import dev.orbit.settings.ui.Theme;
 import net.minecraft.client.gui.components.AbstractWidget;
 
 import java.util.ArrayList;
@@ -111,16 +110,35 @@ final class ScrollRows {
 		return "…" + text.substring(from);
 	}
 
-	/** A thin scrollbar at {@code x} when the rows do not all fit. */
-	void drawBar(OrbitGraphics graphics, int x) {
+	private final dev.orbit.settings.ui.ScrollBar bar = new dev.orbit.settings.ui.ScrollBar();
+
+	/** A thin scroll bar at {@code x} when the rows do not all fit; it can be dragged ({@link #press}, {@link #drag}). */
+	void drawBar(OrbitGraphics graphics, int x, int mouseX, int mouseY) {
 		int height = bottom - top;
-		int content = count * rowHeight;
-		if (content <= height) {
-			return;
+		int content = Math.max(1, count * rowHeight);
+		bar.draw(graphics, x, top, bottom, 2, Math.max(16, height * height / content), scroll, max(), mouseX, mouseY);
+	}
+
+	/** A press: whether it took the scroll bar (the list moves to the mouse at once). */
+	boolean press(double mouseX, double mouseY) {
+		if (!bar.press(mouseX, mouseY)) {
+			return false;
 		}
-		graphics.fill(x, top, x + 2, bottom, Theme.PANEL_2);
-		int thumb = Math.max(16, height * height / content);
-		int thumbY = top + (int) ((height - thumb) * Math.min(1, scroll / max()));
-		graphics.fill(x, thumbY, x + 2, thumbY + thumb, Theme.BORDER_LIGHT);
+		drag(mouseY);
+		return true;
+	}
+
+	/** While the bar is held: the list follows the mouse. Whether it is held. */
+	boolean drag(double mouseY) {
+		if (!bar.dragging()) {
+			return false;
+		}
+		scroll = bar.drag(mouseY);
+		place();
+		return true;
+	}
+
+	void release() {
+		bar.release();
 	}
 }

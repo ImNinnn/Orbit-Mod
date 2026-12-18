@@ -263,18 +263,19 @@ public abstract class EditorScreen extends OrbitScreen {
 
 	@Override
 	public boolean mouseClicked(OrbitClick event, boolean doubleClick) {
-		return super.mouseClicked(event, doubleClick) || preview.mouseClicked(event.x(), event.y());
+		return rows.press(event.x(), event.y()) || super.mouseClicked(event, doubleClick) || preview.mouseClicked(event.x(), event.y());
 	}
 
 	@Override
 	public boolean mouseReleased(OrbitClick event) {
 		preview.mouseReleased();
+		rows.release();
 		return super.mouseReleased(event);
 	}
 
 	@Override
 	public boolean mouseDragged(OrbitClick event, double dx, double dy) {
-		return preview.mouseDragged(dx, dy) || super.mouseDragged(event, dx, dy);
+		return rows.drag(event.y()) || preview.mouseDragged(dx, dy) || super.mouseDragged(event, dx, dy);
 	}
 
 	@Override
@@ -305,6 +306,6 @@ public abstract class EditorScreen extends OrbitScreen {
 			}
 		}
 		graphics.disableScissor();
-		rows.drawBar(graphics, left + rowWidth + 4);
+		rows.drawBar(graphics, left + rowWidth + 4, mouseX, mouseY);
 	}
 }

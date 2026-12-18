@@ -450,6 +450,9 @@ public abstract class OrbitBaseScreen extends Screen {
 
 	@Override
 	public final boolean mouseReleased(MouseButtonEvent event) {
+		if (dropdown != null) {
+			dropdown.release();
+		}
 		return mouseReleased(new OrbitClick(event));
 	}
 
@@ -459,6 +462,9 @@ public abstract class OrbitBaseScreen extends Screen {
 
 	@Override
 	public final boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+		if (dropdown != null && dropdown.drag(event.y())) {
+			return true;
+		}
 		return mouseDragged(new OrbitClick(event), dragX, dragY);
 	}
 
@@ -512,6 +518,9 @@ public abstract class OrbitBaseScreen extends Screen {
 
 	@Override
 	public final boolean mouseReleased(double x, double y, int button) {
+		if (dropdown != null) {
+			dropdown.release();
+		}
 		return mouseReleased(new OrbitClick(x, y, button));
 	}
 
@@ -521,6 +530,9 @@ public abstract class OrbitBaseScreen extends Screen {
 
 	@Override
 	public final boolean mouseDragged(double x, double y, int button, double dragX, double dragY) {
+		if (dropdown != null && dropdown.drag(y)) {
+			return true;
+		}
 		return mouseDragged(new OrbitClick(x, y, button), dragX, dragY);
 	}
 

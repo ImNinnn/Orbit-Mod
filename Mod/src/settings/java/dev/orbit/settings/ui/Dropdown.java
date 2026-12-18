@@ -117,12 +117,9 @@ public final class Dropdown {
 			}
 			graphics.text(font, Theme.clip(font, values.get(i), list[2] - 18), list[0] + 7, ry + 3, i == marked || i == current ? Theme.TEXT : Theme.MUTED, false);
 		}
-		if (most(list) > 0) {
-			int track = list[3] - 2;
-			int thumb = Math.max(8, track * track / (values.size() * ROW));
-			int at = list[1] + 1 + (int) Math.round((track - thumb) * scroll / most(list));
-			graphics.fill(list[0] + list[2] - 3, at, list[0] + list[2] - 1, at + thumb, Theme.BORDER_LIGHT);
-		}
+		int track = list[3] - 2;
+		bar.draw(graphics, list[0] + list[2] - 3, list[1] + 1, list[1] + 1 + track, 2, Math.max(8, track * track / Math.max(1, values.size() * ROW)), scroll, most(list),
+			mouseX, mouseY);
 		OrbitGraphics.endFade(was);
 		graphics.disableScissor();
 		graphics.outline(list[0], top, list[2], tall, Theme.BORDER_LIGHT);
@@ -143,8 +140,15 @@ public final class Dropdown {
 		return row >= 0 && row < values.size() ? row : -1;
 	}
 
-	/** A click while it is open: on a value, what to pick; anywhere, the list closes. */
+	/** Its scroll bar, which the mouse can drag. */
+	private final ScrollBar bar = new ScrollBar();
+
+	/** A click while it is open: on the scroll bar, it takes it; on a value, what to pick; anywhere else, the list closes. */
 	void click(OrbitBaseScreen screen, OrbitClick click) {
+		if (bar.press(click.x(), click.y())) {
+			scroll = bar.drag(click.y());
+			return;
+		}
 		int row = rowAt(list(screen.width, screen.height), click.x(), click.y());
 		screen.closeDropdown();
 		if (row >= 0) {
@@ -161,6 +165,19 @@ public final class Dropdown {
 		if (row != current) {
 			picked.accept(row);
 		}
+	}
+
+	/** The mouse moves with a button held: whether the list's scroll bar is held (the list follows it). */
+	boolean drag(double mouseY) {
+		if (!bar.dragging()) {
+			return false;
+		}
+		scroll = bar.drag(mouseY);
+		return true;
+	}
+
+	void release() {
+		bar.release();
 	}
 
 	void scroll(OrbitBaseScreen screen, double amount) {

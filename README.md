@@ -256,7 +256,9 @@ them. They show in the world with how far they are (their name when you look at 
 ### Chat: emojis and bubbles
 
 Type `:sob:` in the game's chat or Orbit's chats and it becomes the emoji; while you type a name, the emojis it may be
-are offered (click one, or press Tab for the first). Names and emojis others write show as pictures too. A message of nothing but emojis is large
+are offered (click one, or press Tab for the first). Player names work the same way: Tab on the start of a name writes
+the first player it can be (on the server, your friends, the party and group chats), Tab again the next, with the
+others shown over the box; start a word with `@` to see them as you type. Names and emojis others write show as pictures too. A message of nothing but emojis is large
 and has no bubble. A resource pack with emojis of its own replaces Orbit's for most of them. **Emojis** in the settings
 turns all of it off.
 

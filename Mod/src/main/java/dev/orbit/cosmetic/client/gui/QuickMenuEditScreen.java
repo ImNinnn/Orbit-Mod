@@ -167,6 +167,42 @@ public final class QuickMenuEditScreen extends OrbitScreen {
 			b -> onClose()));
 	}
 
+	/** The list's scroll bar, which the mouse can drag. */
+	private final dev.orbit.settings.ui.ScrollBar bar = new dev.orbit.settings.ui.ScrollBar();
+
+	/** The list follows the scroll bar while it is held, a row at a time. */
+	private void dragBar(double mouseY) {
+		int row = (int) Math.round(bar.drag(mouseY));
+		if (row != scroll) {
+			scroll = row;
+			rebuildWidgets();
+		}
+	}
+
+	@Override
+	public boolean mouseClicked(dev.orbit.settings.input.OrbitClick event, boolean doubleClick) {
+		if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && bar.press(event.x(), event.y())) {
+			dragBar(event.y());
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseDragged(dev.orbit.settings.input.OrbitClick event, double dx, double dy) {
+		if (bar.dragging()) {
+			dragBar(event.y());
+			return true;
+		}
+		return super.mouseDragged(event, dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(dev.orbit.settings.input.OrbitClick event) {
+		bar.release();
+		return super.mouseReleased(event);
+	}
+
 	@Override
 	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		scroll = Clamp.clamp(scroll - (int) Math.signum(scrollY) * 2, 0, Math.max(0, choices.size() - visibleRows()));
@@ -227,13 +263,10 @@ public final class QuickMenuEditScreen extends OrbitScreen {
 			}
 			row.drawFocus(graphics);
 		}
-		if (choices.size() > visibleRows()) {
-			// Where the list is scrolled to.
-			int track = visibleRows() * ROW;
-			int thumb = Math.max(10, track * visibleRows() / choices.size());
-			int ty = ly + (track - thumb) * scroll / Math.max(1, choices.size() - visibleRows());
-			graphics.fill(lx + lw + 2, ty, lx + lw + 4, ty + thumb, Theme.BORDER_LIGHT);
-		}
+		// Where the list is scrolled to (in whole rows); the bar can be dragged.
+		int track = visibleRows() * ROW;
+		bar.draw(graphics, lx + lw + 2, ly, ly + track, 2, Math.max(10, track * visibleRows() / Math.max(1, choices.size())), scroll,
+			choices.size() - visibleRows(), mouseX, mouseY);
 		drawWidgets(graphics, mouseX, mouseY, partialTick);
 	}
 }
