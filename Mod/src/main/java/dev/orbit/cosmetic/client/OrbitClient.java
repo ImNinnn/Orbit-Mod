@@ -217,7 +217,6 @@ public final class OrbitClient {
 		MenuPlayer.register();
 		TermsScreen.register();
 		dev.orbit.cosmetic.client.gui.TutorialScreen.register();
-		dev.orbit.cosmetic.client.gui.UpdatePromptScreen.register();
 		dev.orbit.cosmetic.client.gui.servers.ServerTabs.register();
 		dev.orbit.cosmetic.client.screenshot.ScreenshotToasts.register();
 		// The components' HUD layer first: the chat windows' goes right above it.

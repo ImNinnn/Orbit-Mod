@@ -465,7 +465,7 @@ public final class BackendSync {
 			}
 			boolean signedIn = false;
 			String minimum = candidate.minimumClient();
-			if (auth != null && dev.orbit.cosmetic.client.Updates.isOlder(dev.orbit.cosmetic.client.Updates.modVersion(), minimum)) {
+			if (auth != null && dev.orbit.cosmetic.common.util.Versions.isOlder(dev.orbit.cosmetic.client.platform.OrbitPlatform.version(), minimum)) {
 				// Too old for Orbit Cloud's data: it would refuse to sign in, so do not try.
 				auth = "outdated:" + minimum;
 			}
@@ -904,7 +904,7 @@ public final class BackendSync {
 		}
 		String release = signals.get("release") instanceof com.google.gson.JsonPrimitive value ? value.getAsString() : "";
 		if (releaseStamp != null && !release.equals(releaseStamp)) {
-			dev.orbit.cosmetic.client.Updates.checkNow();
+			dev.orbit.cosmetic.client.Extras.released();
 		}
 		releaseStamp = release;
 		String announcement = signals.get("announcement") instanceof com.google.gson.JsonPrimitive value ? value.getAsString() : "";

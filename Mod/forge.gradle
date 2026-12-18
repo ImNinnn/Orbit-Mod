@@ -8,7 +8,7 @@ def harness = file('../../src/testmod').isDirectory()
 // Fabric-only shared classes: the entrypoint, the self-updater and the Mod Menu button.
 sourceSets.main.java.exclude('dev/orbit/cosmetic/client/platform/OrbitFabric.java', 'dev/orbit/cosmetic/client/update/**',
 	'dev/orbit/cosmetic/client/gui/OrbitModMenu.java')
-sourceSets.main.resources.exclude('fabric.mod.json', 'orbit-release.pub')
+sourceSets.main.resources.exclude('fabric.mod.json', 'orbit-release.pub', 'assets/orbit_updates/**')
 // The settings library ships inside Orbit's jar here (it is published for Fabric only), without its Fabric parts.
 sourceSets.settings.java.exclude('dev/orbit/settings/impl/SettingsModMenu.java')
 sourceSets.settings.resources.exclude('fabric.mod.json')
@@ -167,3 +167,10 @@ jar {
 ext.releaseJar = 'reobfJar'
 // What goes to mod sites ("forge-1.20.1" in the store release's list).
 ext.storeJars = ["${loader}-${project.minecraft_version}": 'reobfJar']
+
+// Nothing of the self-updater may be in the jar for mod sites.
+tasks.named('reobfJar') {
+	doLast {
+		checkStoreJar(archiveFile.get().asFile)
+	}
+}

@@ -525,7 +525,8 @@ stops the countdown: Minecraft then waits for your answer. Enter updates, Escape
 Orbit's menus, in Minecraft's font. Updates are signed: Orbit only installs a jar signed
 with the Orbit release key, whatever the server sends. When Orbit Cloud needs a newer version than yours (its
 data changed), it refuses to share cosmetics until you update, and says so in game. Turn the check off with
-**Check for updates** in Orbit's settings.
+**Check for updates** in Orbit's settings (only in the build from orbitcosmetics.dev: the ones from mod sites do not
+update themselves and have no such setting).
 
 When the update is optional (your version still works with Orbit Cloud), Minecraft loads straight away, and the
 update is offered in the game instead: a download arrow next to **Settings** in the Orbit menu, an **Update Orbit**
@@ -1055,7 +1056,10 @@ Versions: `mod_version` in `gradle.properties`.
 `./gradlew publishRelease` builds and signs the Fabric jars and hands them to Orbit Cloud, which offers them to
 players (the release key never leaves the maintainer's computer). `./gradlew storeRelease` puts the jars for mod sites
 (Modrinth, CurseForge: no self-updating; Fabric's `-store` jars, Forge's and NeoForge's) into
-`~/orbit-data/releases/<version>-store/`, which Orbit Cloud never offers as an update.
+`~/orbit-data/releases/<version>-store/`, which Orbit Cloud never offers as an update. Those jars have nothing of the
+self-updater: its classes, texts (`assets/orbit_updates`) and menus (reached through `Extras`, a Fabric entrypoint
+the store jar drops) are left out, and the build fails if anything in them still names it (`checkStoreJar` in
+`Mod/build.gradle`).
 
 Project layout:
 

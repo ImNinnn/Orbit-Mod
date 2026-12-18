@@ -158,7 +158,7 @@ public final class LobbyMenu {
 	 * Puts every button where the lobby has it: options and extras along the top, games on the right, the player's
 	 * things at the bottom left, the wardrobe in the middle. Other mods may move or add buttons, so every frame.
 	 */
-	public static void place(Screen screen, List<AbstractWidget> widgets, @Nullable List<FlatButton> stack, @Nullable List<FlatButton> under, @Nullable FlatButton update) {
+	public static void place(Screen screen, List<AbstractWidget> widgets, @Nullable List<FlatButton> stack, @Nullable List<FlatButton> under, @Nullable FlatButton extra) {
 		int w = screen.width;
 		int h = screen.height;
 		int bottom = h - 12 - ROW;
@@ -173,7 +173,7 @@ public final class LobbyMenu {
 					if (widget instanceof PlainTextButton && widget.getHeight() <= 10) {
 						copyright = widget;
 					} else if (widget instanceof Field || widget.getWidth() <= 0 || !Widgets.visible(widget) || stack != null && stack.contains(widget)
-						|| under != null && under.contains(widget) || widget == update) {
+						|| under != null && under.contains(widget) || widget == extra) {
 						continue;
 					} else {
 						others.add(widget);
@@ -203,8 +203,8 @@ public final class LobbyMenu {
 				top.add(stack.get(i));
 			}
 		}
-		if (update != null) {
-			top.add(update);
+		if (extra != null) {
+			top.add(extra);
 		}
 		if (under != null) {
 			// Beside the settings: the switch to Minecraft's menu.
@@ -585,7 +585,7 @@ public final class LobbyMenu {
 	public static void hide(Screen screen) {
 	}
 
-	public static void place(Screen screen, List<AbstractWidget> widgets, @Nullable List<FlatButton> stack, @Nullable List<FlatButton> under, @Nullable FlatButton update) {
+	public static void place(Screen screen, List<AbstractWidget> widgets, @Nullable List<FlatButton> stack, @Nullable List<FlatButton> under, @Nullable FlatButton extra) {
 	}
 
 	public static void draw(Screen screen, OrbitGraphics graphics, int mouseX, int mouseY) {

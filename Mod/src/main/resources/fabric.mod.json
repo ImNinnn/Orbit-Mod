@@ -15,6 +15,9 @@
 		],
 		"modmenu": [
 			"dev.orbit.cosmetic.client.gui.OrbitModMenu"
+		],
+		"orbit_cosmetic:extra": [
+			"dev.orbit.cosmetic.client.update.UpdateMenus"
 		]
 	},
 	"custom": {

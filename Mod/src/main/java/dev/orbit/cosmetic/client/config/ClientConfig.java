@@ -98,7 +98,6 @@ public final class ClientConfig {
 	/** Friends can see your statistics page (time played, screenshots, wardrobe); off removes it from Orbit Cloud. */
 	public boolean shareStatistics = true;
 	/** The newer version whose prompt the player turned off ("Don't show this again"); a later one asks again. */
-	public String updatePromptSkipped = "";
 	/** Orbit's screens on a grid; off shows Minecraft's own menu background. */
 	public boolean gridBackground = true;
 	/** Orbit's screens open and switch with a little movement, and their lists scroll smoothly. */

@@ -62,11 +62,8 @@ public final class OrbitSettingsPages {
 			})
 			.category("general", page -> {
 				ClientConfig config = config();
-				if (dev.orbit.cosmetic.client.Updates.available() != null) {
-					// A newer Orbit is out: first, where it is seen.
-					page.action("update_now", () -> Component.translatable("orbit_cosmetic.settings.update_now.button", dev.orbit.cosmetic.client.Updates.available()),
-						() -> Compat.setScreen(new UpdatePromptScreen(page.screen())));
-				}
+				// What only some builds have, first.
+				dev.orbit.cosmetic.client.Extras.settings(page);
 				page.action("tutorial", () -> Component.translatable("orbit_cosmetic.settings.tutorial.open"), () -> Compat.setScreen(new TutorialScreen(page.screen())));
 				page.action("hud", () -> Component.translatable("orbit_cosmetic.settings.hud.open"),
 					() -> dev.orbit.cosmetic.client.hud.HudEditorScreen.open(page.screen()));
@@ -77,10 +74,6 @@ public final class OrbitSettingsPages {
 				page.toggle("animations", () -> config.playAnimations, v -> config.playAnimations = v).resetsTo(defaults().playAnimations);
 				page.toggle("smooth_animations", () -> config.smoothAnimations, v -> config.smoothAnimations = v).resetsTo(defaults().smoothAnimations);
 				page.toggle("notifications", () -> config.showNotifications, v -> config.showNotifications = v).resetsTo(defaults().showNotifications);
-				page.toggle("updates", () -> dev.orbit.cosmetic.client.OrbitData.settings().checkUpdates, v -> {
-					dev.orbit.cosmetic.client.OrbitData.settings().checkUpdates = v;
-					dev.orbit.cosmetic.client.OrbitData.settings().save();
-			}).resetsTo(dataDefaults().checkUpdates);
 			page.toggle("screenshot_notifications", () -> config.screenshotNotifications, v -> config.screenshotNotifications = v).resetsTo(defaults().screenshotNotifications);
 			page.toggle("friend_online", () -> config.friendOnlineNotifications, v -> config.friendOnlineNotifications = v).resetsTo(defaults().friendOnlineNotifications);
 			page.toggle("discord", () -> dev.orbit.cosmetic.client.OrbitData.settings().discordPresence, v -> {

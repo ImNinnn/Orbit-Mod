@@ -270,8 +270,9 @@ tasks.register('prodClient', productionRunTask) {
 }
 
 // The build for mod sites (Modrinth, CurseForge): the same mod without its self-updater, since those sites update
-// mods themselves and refuse mods that replace their own files. Leaves out the update package, the release key and
-// the preLaunch entrypoint that starts the update check: orbit-mod-mc<version>-<mod version>-store.jar.
+// mods themselves and refuse mods that replace their own files. Leaves out the update package, its texts, the release
+// key and the entrypoints that start it: orbit-mod-mc<version>-<mod version>-store.jar. checkStoreJar (build.gradle)
+// then makes sure nothing in the jar is about updating Orbit itself.
 def storeMeta = layout.buildDirectory.dir('store-meta')
 def storeMetadata = tasks.register('storeMetadata') {
 	// From the release jar: building it adds the nested settings library to fabric.mod.json ("jars").
@@ -282,7 +283,13 @@ def storeMetadata = tasks.register('storeMetadata') {
 		def json = new java.util.zip.ZipFile(releaseArchive.get().asFile).withCloseable { zip ->
 			new groovy.json.JsonSlurper().parse(zip.getInputStream(zip.getEntry('fabric.mod.json')))
 		}
+		// The update check, the updater's menus, and the Minecraft version the updater asks for.
 		json.entrypoints.remove('preLaunch')
+		json.entrypoints.remove('orbit_cosmetic:extra')
+		json.custom.remove('orbit_cosmetic:target')
+		if (json.custom.isEmpty()) {
+			json.remove('custom')
+		}
 		def out = storeMeta.get().file('fabric.mod.json').asFile
 		out.parentFile.mkdirs()
 		out.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)) + '\n'
@@ -298,22 +305,11 @@ def storeJar = tasks.register('storeJar', Zip) {
 	archiveExtension = 'jar'
 	destinationDirectory = layout.buildDirectory.dir('libs')
 	from({ zipTree(tasks.named(releaseJar).get().archiveFile) }) {
-		exclude 'dev/orbit/cosmetic/client/update/**', 'orbit-release.pub', 'fabric.mod.json'
+		exclude 'dev/orbit/cosmetic/client/update/**', 'assets/orbit_updates/**', 'orbit-release.pub', 'fabric.mod.json'
 	}
 	from(storeMeta)
 	doLast {
-		// Nothing left may refer to the updater.
-		def jar = archiveFile.get().asFile
-		new java.util.zip.ZipFile(jar).withCloseable { zip ->
-			zip.entries().each { entry ->
-				if (!entry.directory && entry.name.endsWith('.class')) {
-					def text = new String(zip.getInputStream(entry).bytes, 'ISO-8859-1')
-					if (text.contains('dev/orbit/cosmetic/client/update/')) {
-						throw new GradleException("${entry.name} still refers to the updater; the store jar would not work")
-					}
-				}
-			}
-		}
+		checkStoreJar(archiveFile.get().asFile)
 	}
 }
 tasks.named('build') {

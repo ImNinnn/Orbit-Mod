@@ -37,7 +37,7 @@ import java.util.zip.GZIPOutputStream;
  * {@code ~/.local/share/gg.orbit.mod}) elsewhere. A Flatpak launcher's sandbox puts it in that launcher's own data
  * folder.
  * <ul>
- *   <li>{@code settings.json}: what is the same on every instance (update checks, the terms accepted, Discord, the
+ *   <li>{@code settings.json}: what is the same on every instance (the terms accepted, Discord, the
  *   joke coins)</li>
  *   <li>{@code accounts/<uuid>/profile.json}: a copy of what Orbit Cloud keeps for the account (its page and hidden
  *   players), for when Orbit Cloud cannot be reached, with what changed since</li>
@@ -53,7 +53,6 @@ public final class OrbitData {
 
 	/** What is the same on every instance. */
 	public static final class Settings {
-		public boolean checkUpdates = true;
 		/** The version of the terms of Orbit Cloud accepted, "" for none (Orbit Cloud is not used before). */
 		public String termsAccepted = "";
 		public boolean discordPresence = true;
@@ -159,7 +158,7 @@ public final class OrbitData {
 		return settings;
 	}
 
-	/** The settings read fresh from the file (before the game started: the update check). */
+	/** The settings read fresh from the file (before the game started). */
 	public static Settings readSettings() {
 		Settings read = read(folder().resolve("settings.json"), Settings.class);
 		return read != null ? read : new Settings();

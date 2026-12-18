@@ -67,7 +67,7 @@ public final class DiscordPresence {
 			}
 		}
 		shown = state;
-		String details = "Orbit Mod - " + dev.orbit.cosmetic.client.Updates.modVersion();
+		String details = "Orbit Mod - " + dev.orbit.cosmetic.client.platform.OrbitPlatform.version();
 		String game = Component.translatable("orbit_cosmetic.discord.game", gameLine()).getString();
 		WORKER.execute(() -> send(details, state, game));
 	}

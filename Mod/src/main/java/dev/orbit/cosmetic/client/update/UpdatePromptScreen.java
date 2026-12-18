@@ -1,11 +1,9 @@
-package dev.orbit.cosmetic.client.gui;
+package dev.orbit.cosmetic.client.update;
 
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.OrbitClient;
-import dev.orbit.cosmetic.client.Updates;
 import dev.orbit.cosmetic.client.compat.Compat;
-import dev.orbit.cosmetic.client.config.ClientConfig;
 import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.settings.ui.Hotspot;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
@@ -51,10 +49,9 @@ public final class UpdatePromptScreen extends OrbitScreen {
 	/** Asks on the first title screen of a start, after the terms. */
 	public static void register() {
 		OrbitPlatform.onScreenOpened((screen, hooks) -> {
-			ClientConfig config = OrbitClient.get().config();
 			String version = Updates.available();
-			if (screen instanceof TitleScreen && !shown && version != null && !version.equals(config.updatePromptSkipped)
-				&& (config.hasAcceptedTerms() || !config.useBackend)) {
+			if (screen instanceof TitleScreen && !shown && version != null && !version.equals(UpdateSettings.read().skipped)
+				&& (OrbitClient.get().config().hasAcceptedTerms() || !OrbitClient.get().config().useBackend)) {
 				shown = true;
 				Minecraft.getInstance().execute(() -> Compat.setScreen(new UpdatePromptScreen(screen)));
 			}
@@ -134,9 +131,9 @@ public final class UpdatePromptScreen extends OrbitScreen {
 	@Override
 	public void onClose() {
 		if (stage == Stage.ASK && dontShow) {
-			ClientConfig config = orbit().config();
-			config.updatePromptSkipped = version;
-			config.save();
+			UpdateSettings settings = UpdateSettings.read();
+			settings.skipped = version;
+			settings.save();
 		}
 		super.onClose();
 	}
@@ -156,7 +153,7 @@ public final class UpdatePromptScreen extends OrbitScreen {
 		if (stage == Stage.UPDATING) {
 			// The download, as the update program tells it.
 			int barWidth = WIDTH - 16;
-			int done = Math.max(0, dev.orbit.cosmetic.client.Updates.progress()) * barWidth / 100;
+			int done = Math.max(0, Updates.progress()) * barWidth / 100;
 			graphics.fill(x + 8, ly + 4, x + 8 + barWidth, ly + 8, Theme.PANEL_2);
 			graphics.fill(x + 8, ly + 4, x + 8 + done, ly + 8, Theme.RED);
 		}

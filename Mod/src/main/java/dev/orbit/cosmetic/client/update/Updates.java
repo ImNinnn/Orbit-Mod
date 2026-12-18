@@ -1,5 +1,7 @@
-package dev.orbit.cosmetic.client;
+package dev.orbit.cosmetic.client.update;
 
+import dev.orbit.cosmetic.client.Notifications;
+import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import org.jspecify.annotations.Nullable;
 
@@ -7,10 +9,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * A newer Orbit the player may install from the game: found before launch by the update check (the
- * {@code update} package, which only the self-updating build has), offered by the menus (an arrow next to Settings,
- * an Update row in the settings, a prompt on the title screen). Without the update package (the build for mod
- * sites, which update mods themselves) nothing is ever offered here.
+ * A newer Orbit the player may install from the game: found before launch by the update check ({@link UpdateCheck}), offered by the menus (an arrow next to Settings, an Update row in the settings, a prompt on
+ * the title screen) through {@link UpdateMenus}. The whole package is left out of the builds for mod sites.
  *
  * <p>While the game runs, the update check asks again when Orbit Cloud says a release came out ({@link #checkNow});
  * a newer version found then gets a notification.
@@ -48,7 +48,7 @@ public final class Updates {
 
 	/**
 	 * Checks again now, in the background (Orbit Cloud's live wait said a release came out), and tells the player
-	 * about a new version. Nothing without the update check (the build for mod sites).
+	 * about a new version.
 	 */
 	public static void checkNow() {
 		Supplier<String> check = checker;

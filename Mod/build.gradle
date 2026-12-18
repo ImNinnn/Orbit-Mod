@@ -224,4 +224,36 @@ if (loader == 'fabric') {
 	ext.remapJarTask = obfuscated ? net.fabricmc.loom.task.RemapJarTask : null
 	ext.nestJars = { task, files -> net.fabricmc.loom.task.NestJarsAction.addToTask(task, files) }
 }
+// The jars for mod sites (Fabric's store jar, the Forge and NeoForge jars) must have nothing of the self-updater: no
+// class, text or file of it, nor anything naming them. Mod sites flag mods that can update themselves. Fails the build
+// otherwise. Nested jars (the settings library) are looked through too.
+ext.checkStoreJar = { File jar ->
+	def markers = ['dev/orbit/cosmetic/client/update', 'dev.orbit.cosmetic.client.update', 'orbit_cosmetic.update.', 'orbit_cosmetic.settings.update',
+		'orbit_updates', 'orbit-release', 'orbit_cosmetic:target', '/v1/mod/update', 'UpdateCheck', 'UpdatePrompt', 'UpdateWindow', 'UpdateMenus',
+		'UpdateSettings', 'checkUpdates', 'updatePromptSkipped', 'selfupdat', 'self-updat', 'autoupdat', 'auto-updat']
+	def look
+	look = { String where, InputStream input ->
+		def zip = new java.util.zip.ZipInputStream(input)
+		def entry
+		while ((entry = zip.nextEntry) != null) {
+			if (entry.directory) {
+				continue
+			}
+			def bytes = zip.readAllBytes()
+			def name = "${where}${entry.name}"
+			if (entry.name.endsWith('.jar')) {
+				look("${name}!/", new ByteArrayInputStream(bytes))
+				continue
+			}
+			// Its name and its contents (class files keep their names and strings as text).
+			def text = (entry.name + '\n' + new String(bytes, 'ISO-8859-1')).toLowerCase(Locale.ROOT)
+			def found = markers.find { text.contains(it.toLowerCase(Locale.ROOT)) }
+			if (found != null) {
+				throw new GradleException("${name} has \"${found}\": the jar for mod sites must have nothing of the self-updater")
+			}
+		}
+	}
+	jar.withInputStream { look('', it) }
+}
+
 apply from: parent.file("${loader}.gradle")

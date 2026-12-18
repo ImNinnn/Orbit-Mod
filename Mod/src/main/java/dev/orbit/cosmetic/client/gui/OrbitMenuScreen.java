@@ -387,12 +387,13 @@ public final class OrbitMenuScreen extends OrbitScreen {
 			b -> Compat.openPath(orbit().paths().root())));
 		addRenderableWidget(FlatButton.icon(panelX + sideW - 20, panelY + panelH - 20, 16, "settings", Component.translatable("orbit_cosmetic.menu.settings"), FlatButton.Style.GHOST,
 			b -> Compat.setScreen(new OrbitSettingsScreen(this))));
-		String update = dev.orbit.cosmetic.client.Updates.available();
-		if (update != null) {
-			// A newer Orbit is out: the arrow next to Settings.
+		dev.orbit.cosmetic.client.Extras.Extra extra = dev.orbit.cosmetic.client.Extras.withButton();
+		Component extraLabel = extra == null ? null : extra.button();
+		if (extra != null && extraLabel != null) {
+			// What only some builds have (a newer Orbit to install): an arrow next to Settings.
 			FlatButton arrow = addRenderableWidget(FlatButton.icon(panelX + sideW - 40, panelY + panelH - 20, 16, "download",
-				Component.translatable("orbit_cosmetic.update.button", update), FlatButton.Style.PRIMARY, b -> Compat.setScreen(new UpdatePromptScreen(this))));
-			arrow.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("orbit_cosmetic.update.button", update)));
+				extraLabel, FlatButton.Style.PRIMARY, b -> extra.open(this)));
+			arrow.setTooltip(net.minecraft.client.gui.components.Tooltip.create(extraLabel));
 		}
 
 		// Middle header: search, filter, template, coins.

@@ -143,6 +143,14 @@ public final class OrbitPlatform {
 		return FMLPaths.CONFIGDIR.get();
 	}
 
+	/**
+	 * Parts only some builds have ({@link dev.orbit.cosmetic.client.Extras}): on Fabric, the "orbit_cosmetic:extra"
+	 * entrypoints, which the build for mod sites leaves out; the Forge and NeoForge builds have none.
+	 */
+	public static java.util.List<dev.orbit.cosmetic.client.Extras.Extra> extras() {
+		return java.util.List.of();
+	}
+
 	/** Orbit's version, such as 1.3.2 ("dev" if it cannot be told). */
 	public static String version() {
 		return modInfo(OrbitClient.MOD_ID).map(mod -> mod.getVersion().toString()).orElse("dev");

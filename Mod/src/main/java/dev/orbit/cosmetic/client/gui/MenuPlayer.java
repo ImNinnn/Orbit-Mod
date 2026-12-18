@@ -54,7 +54,7 @@ public final class MenuPlayer {
 	/** The buttons under the player: Wardrobe, and Players in a world. */
 	private static final Map<Screen, List<FlatButton>> UNDER = new WeakHashMap<>();
 	/** The arrow next to Settings while a newer Orbit can be installed. */
-	private static final Map<Screen, FlatButton> UPDATE = new WeakHashMap<>();
+	private static final Map<Screen, FlatButton> EXTRA = new WeakHashMap<>();
 	/** Menu time when the next random emote starts. */
 	private static double nextEmote = 60;
 
@@ -90,7 +90,7 @@ public final class MenuPlayer {
 						MOVING.put(screen, new Move(System.nanoTime(), rects(hooks.widgets())));
 					}
 					if (lobby) {
-						LobbyMenu.place(screen, hooks.widgets(), BUTTONS.get(screen), UNDER.get(screen), UPDATE.get(screen));
+						LobbyMenu.place(screen, hooks.widgets(), BUTTONS.get(screen), UNDER.get(screen), EXTRA.get(screen));
 					} else {
 						if (title) {
 							restore(screen);
@@ -167,9 +167,9 @@ public final class MenuPlayer {
 				buttons.forEach(button -> Widgets.setVisible(button, false));
 			}
 		}
-		FlatButton update = UPDATE.get(screen);
-		if (update != null) {
-			Widgets.setVisible(update, false);
+		FlatButton extra = EXTRA.get(screen);
+		if (extra != null) {
+			Widgets.setVisible(extra, false);
 		}
 	}
 
@@ -338,12 +338,13 @@ public final class MenuPlayer {
 		// A square button, beside Statistics.
 		buttons.add(FlatButton.icon(0, 0, 20, "settings", Component.translatable("orbit_cosmetic.menu.settings"), FlatButton.Style.SECONDARY,
 			b -> Compat.setScreen(new OrbitSettingsScreen(screen))));
-		String update = dev.orbit.cosmetic.client.Updates.available();
-		if (update != null) {
-			FlatButton arrow = FlatButton.icon(0, 0, 20, "download", Component.translatable("orbit_cosmetic.update.button", update), FlatButton.Style.PRIMARY,
-				b -> Compat.setScreen(new UpdatePromptScreen(screen)));
+		dev.orbit.cosmetic.client.Extras.Extra extra = dev.orbit.cosmetic.client.Extras.withButton();
+		Component extraLabel = extra == null ? null : extra.button();
+		if (extra != null && extraLabel != null) {
+			// What only some builds have (a newer Orbit to install): an arrow beside Settings.
+			FlatButton arrow = FlatButton.icon(0, 0, 20, "download", extraLabel, FlatButton.Style.PRIMARY, b -> extra.open(screen));
 			widgets.add(arrow);
-			UPDATE.put(screen, arrow);
+			EXTRA.put(screen, arrow);
 		}
 		buttons.add(stackButton(width, FlatButton.OWN_FACE, "orbit_cosmetic.menu.stats", b -> Compat.setScreen(new AccountScreen(screen))));
 		List<FlatButton> under = new ArrayList<>();
@@ -411,7 +412,7 @@ public final class MenuPlayer {
 				button.setPosition(x, 4);
 				x += button.getWidth() + 4;
 			}
-			placeUpdateArrow(screen, buttons);
+			placeExtraButton(screen, buttons);
 			return;
 		}
 		int x = essentialBeside() ? screen.width - buttonWidth - 6 : screen.width - space / 2 - 4 - buttonWidth / 2;
@@ -434,12 +435,12 @@ public final class MenuPlayer {
 			button.setPosition(x, y);
 			y += 24;
 		}
-		placeUpdateArrow(screen, buttons);
+		placeExtraButton(screen, buttons);
 	}
 
-	/** The update arrow, just left of the row of Statistics and Settings (or of the row along the top). */
-	private static void placeUpdateArrow(Screen screen, List<FlatButton> buttons) {
-		FlatButton arrow = UPDATE.get(screen);
+	/** The extra button (a newer Orbit), just left of the row of Statistics and Settings (or of the row along the top). */
+	private static void placeExtraButton(Screen screen, List<FlatButton> buttons) {
+		FlatButton arrow = EXTRA.get(screen);
 		if (arrow == null || buttons.size() < 2) {
 			return;
 		}

@@ -4,7 +4,6 @@ import dev.orbit.cosmetic.common.util.Lists;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.orbit.cosmetic.client.Updates;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
@@ -129,9 +128,9 @@ public final class UpdateCheck implements PreLaunchEntrypoint {
 	private static Found query(FabricLoader loader, ModContainer mod, String version, String target) throws IOException, InterruptedException {
 		JsonObject config = readConfig(loader.getConfigDir().resolve("orbit_cosmetic.json"));
 		// Nothing goes to Orbit Cloud before its terms are accepted (in game, on the first start); the terms and update
-		// checks are kept in gg.orbit.mod, for every instance.
+		// checks are kept in gg.orbit.mod (settings.json, updates.json), for every instance.
 		var settings = dev.orbit.cosmetic.client.OrbitData.readSettings();
-		if (!settings.hasAcceptedTerms() || !settings.checkUpdates || !bool(config, "useBackend", true)) {
+		if (!settings.hasAcceptedTerms() || !UpdateSettings.read().check || !bool(config, "useBackend", true)) {
 			return null;
 		}
 		String baseUrl = dev.orbit.cosmetic.client.net.OrbitCloud.url();
