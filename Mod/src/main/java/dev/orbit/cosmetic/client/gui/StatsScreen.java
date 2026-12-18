@@ -78,6 +78,22 @@ public final class StatsScreen extends OrbitScreen {
 		return true;
 	}
 
+	/** A small window, yet it unfolds from its top as it opens, like Orbit's big screens. */
+	@Override
+	protected boolean animatesOpening() {
+		return true;
+	}
+
+	@Override
+	protected int contentTop() {
+		return top();
+	}
+
+	@Override
+	protected int[] contentSpan() {
+		return new int[] {left(), pw()};
+	}
+
 	/** The page's size: at most 400 by 250, smaller on small windows. */
 	private int pw() {
 		return Math.min(WIDTH, width - 16);

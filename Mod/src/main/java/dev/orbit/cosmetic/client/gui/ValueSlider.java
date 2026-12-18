@@ -14,8 +14,8 @@ import net.minecraft.util.Mth;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleFunction;
 
-/** A flat slider over a numeric range, snapped to {@code step}, with its label inside. */
-final class ValueSlider extends OrbitWidget {
+/** A flat slider over a numeric range, snapped to {@code step}, with its label inside; the wheel moves it a step. */
+final class ValueSlider extends OrbitWidget implements dev.orbit.settings.ui.WheelAdjustable {
 	private final double min;
 	private final double max;
 	private final double step;
@@ -46,6 +46,20 @@ final class ValueSlider extends OrbitWidget {
 			setMessage(label.apply(value));
 			onChange.accept(value);
 		}
+	}
+
+	@Override
+	public boolean wheel(double amount) {
+		if (!active) {
+			return false;
+		}
+		double next = Clamp.clamp(Math.round(value / step) * step + Math.signum(amount) * step, min, max);
+		if (next != value) {
+			value = next;
+			setMessage(label.apply(value));
+			onChange.accept(value);
+		}
+		return true;
 	}
 
 	@Override

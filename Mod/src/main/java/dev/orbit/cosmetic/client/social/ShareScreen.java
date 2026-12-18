@@ -33,8 +33,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * Sends something to friends: a screenshot, a cosmetic (or emote) or an invite to a hosted world, with an
- * optional message. Tick the friends to send it to.
+ * Sends something to friends and group chats: a screenshot, a cosmetic (or emote) or an invite to a hosted world or a
+ * server, with an optional message. Tick the group chats and friends to send it to.
  */
 public final class ShareScreen extends OrbitScreen {
 	private final Component what;
@@ -44,8 +44,26 @@ public final class ShareScreen extends OrbitScreen {
 	private final @Nullable Consumer<Runnable> prepare;
 	private final Set<UUID> chosen = new LinkedHashSet<>();
 	private final List<Hotspot> rows = new ArrayList<>();
+	/** Who the rows are, in order: group chats, then friends. */
+	private final List<Target> targets = new ArrayList<>();
 	private EditBox message;
 	private FlatButton send;
+
+	private record Target(UUID id, String name) {
+	}
+
+	/** The group chats, then the friends. */
+	private static List<Target> targets() {
+		Social social = OrbitClient.get().social();
+		List<Target> all = new ArrayList<>();
+		for (Social.Group group : social.groups()) {
+			all.add(new Target(group.id(), group.name()));
+		}
+		for (Social.Person friend : social.friends()) {
+			all.add(new Target(friend.uuid(), friend.name()));
+		}
+		return all;
+	}
 
 	private ShareScreen(@Nullable Screen parent, Component what, @Nullable Path picture, JsonObject content, @Nullable Consumer<Runnable> prepare) {
 		super(Component.translatable("orbit_cosmetic.social.share.title"), parent);
@@ -149,13 +167,14 @@ public final class ShareScreen extends OrbitScreen {
 		message.setMaxLength(500);
 		message.setTextColor(Theme.TEXT);
 		message.setHint(Component.translatable("orbit_cosmetic.social.share.message").withStyle(ChatFormatting.DARK_GRAY));
-		// Friends to tick, in order: the keyboard goes through them before the message.
+		// Group chats and friends to tick, in order: the keyboard goes through them before the message.
 		rows.clear();
-		List<Social.Person> friends = OrbitClient.get().social().friends();
+		targets.clear();
+		targets.addAll(targets());
 		int y = 42;
-		for (int i = 0; i < friends.size() && y + 24 < height - 60; i++) {
-			UUID uuid = friends.get(i).uuid();
-			rows.add(addRenderableWidget(new Hotspot(Component.literal(friends.get(i).name()), h -> toggle(uuid)).place(x, y, 280, 22)));
+		for (int i = 0; i < targets.size() && y + 24 < height - 60; i++) {
+			UUID uuid = targets.get(i).id();
+			rows.add(addRenderableWidget(new Hotspot(Component.literal(targets.get(i).name()), h -> toggle(uuid)).place(x, y, 280, 22)));
 			y += 24;
 		}
 		addRenderableWidget(message);
@@ -210,19 +229,18 @@ public final class ShareScreen extends OrbitScreen {
 		Theme.panel(graphics, x - 6, 6, 292, height - 12);
 		graphics.text(font, title, x, 14, Theme.TEXT, false);
 		graphics.text(font, Theme.clip(font, what.copy().withStyle(ChatFormatting.GRAY), 280), x, 26, Theme.TEXT, false);
-		Social social = OrbitClient.get().social();
-		List<Social.Person> friends = social.friends();
-		if (friends.isEmpty()) {
+		if (targets.isEmpty()) {
 			graphics.text(font, Component.translatable("orbit_cosmetic.social.no_friends_short").withStyle(ChatFormatting.GRAY), x, 46, Theme.TEXT, false);
 		}
-		for (int i = 0; i < rows.size() && i < friends.size(); i++) {
-			Social.Person friend = friends.get(i);
+		for (int i = 0; i < rows.size() && i < targets.size(); i++) {
+			Target target = targets.get(i);
 			Hotspot row = rows.get(i);
 			int y = row.getY();
-			boolean on = chosen.contains(friend.uuid());
+			boolean on = chosen.contains(target.id());
 			graphics.fill(x, y, x + 280, y + 22, on ? Theme.PANEL_HOVER : row.isHovered() ? Theme.PANEL_2 : Theme.PANEL);
-			dev.orbit.cosmetic.client.gfx.Faces.face(graphics, social.skin(friend.uuid(), friend.name()), x + 4, y + 3, 16);
-			graphics.text(font, friend.name(), x + 26, y + 7, Theme.TEXT, false);
+			// A friend's face, or the group's picture (its members' heads).
+			SocialPopups.face(graphics, target.id(), target.name(), x + 4, y + 3, 16);
+			graphics.text(font, Theme.clip(font, Component.literal(target.name()), 230), x + 26, y + 7, Theme.TEXT, false);
 			graphics.outline(x + 262, y + 6, 10, 10, on ? Theme.TEXT : Theme.BORDER_LIGHT);
 			if (on) {
 				Theme.icon(graphics, "check_small", x + 263, y + 6, Theme.GREEN);

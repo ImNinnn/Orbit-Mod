@@ -354,6 +354,9 @@ public abstract class OrbitBaseScreen extends Screen {
 			dropdown.scroll(this, amount);
 			return true;
 		}
+		if (wheelAdjusts(mouseX, mouseY, amount)) {
+			return true;
+		}
 		return wheelScrolled(mouseX, mouseY, 0, amount);
 	}
 
@@ -368,6 +371,9 @@ public abstract class OrbitBaseScreen extends Screen {
 			dropdown.scroll(this, scrollY);
 			return true;
 		}
+		if (scrollY != 0 && wheelAdjusts(mouseX, mouseY, scrollY)) {
+			return true;
+		}
 		return wheelScrolled(mouseX, mouseY, scrollX, scrollY);
 	}
 
@@ -376,6 +382,32 @@ public abstract class OrbitBaseScreen extends Screen {
 		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
 	}
 	//?}
+
+	/** When the wheel last scrolled a list: for a moment after, passing over a slider does not change it. */
+	private static long listWheeledAt;
+
+	/** The wheel changes what is under the pointer (a slider), unless a list was scrolled a moment ago. */
+	private boolean wheelAdjusts(double mouseX, double mouseY, double amount) {
+		long now = System.nanoTime();
+		if (now - listWheeledAt > 400_000_000L && adjustByWheel(mouseX, mouseY, amount)) {
+			return true;
+		}
+		listWheeledAt = now;
+		return false;
+	}
+
+	/**
+	 * Changes what is under the pointer by one wheel movement, before the screen's lists scroll: by default a
+	 * {@link WheelAdjustable} widget. False when nothing there takes the wheel.
+	 */
+	protected boolean adjustByWheel(double mouseX, double mouseY, double amount) {
+		for (var child : children()) {
+			if (child instanceof WheelAdjustable adjustable && child.isMouseOver(mouseX, mouseY)) {
+				return adjustable.wheel(amount);
+			}
+		}
+		return false;
+	}
 
 	// ---------------------------------------------------------------- a choice's open list
 

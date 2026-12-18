@@ -315,6 +315,23 @@ public class SettingsScreen extends OrbitPanelScreen {
 		return super.mouseReleased(event);
 	}
 
+	/** The wheel over a row's slider moves it a step. */
+	@Override
+	protected boolean adjustByWheel(double mouseX, double mouseY, double amount) {
+		if (modsOpen || !Theme.inside(mouseX, mouseY, contentX, contentY, contentW, contentH)) {
+			return super.adjustByWheel(mouseX, mouseY, amount);
+		}
+		int y = contentY - (int) scroll;
+		for (SettingRow row : rows) {
+			int height = row.height(this, contentW);
+			if (mouseY >= y && mouseY < y + height) {
+				return row.wheel(this, mouseX, contentX, contentW, amount);
+			}
+			y += height + ROW_GAP;
+		}
+		return false;
+	}
+
 	@Override
 	public boolean wheelScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (!modsOpen) {

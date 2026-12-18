@@ -25,11 +25,17 @@ public final class Motion {
 
 		private double value = Double.NaN;
 		private long last;
+		/** The window's size (in GUI pixels) when last asked: a resized window moves things to their places at once. */
+		private long size;
 
 		/** Where it is this frame, given where it belongs now. */
 		public double towards(double target) {
 			long now = System.nanoTime();
-			if (Double.isNaN(value) || now - last > FORGET_NANOS || !dev.orbit.settings.impl.UiPreferences.get().menuAnimations()) {
+			var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+			long size = (long) window.getGuiScaledWidth() << 32 | window.getGuiScaledHeight();
+			boolean resized = size != this.size;
+			this.size = size;
+			if (Double.isNaN(value) || resized || now - last > FORGET_NANOS || !dev.orbit.settings.impl.UiPreferences.get().menuAnimations()) {
 				value = target;
 			} else {
 				value = target + (value - target) * Math.exp(-SPEED * (now - last) / 1e9);

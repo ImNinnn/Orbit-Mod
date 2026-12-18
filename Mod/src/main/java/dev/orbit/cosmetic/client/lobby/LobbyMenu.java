@@ -186,7 +186,7 @@ public final class LobbyMenu {
 			put(copyright, w - copyright.getWidth() - 2, 3, copyright.getWidth());
 			right = w - copyright.getWidth() - 4;
 		}
-		// The stack: host, social, HUD, content, media, settings, account (see MenuPlayer).
+		// The stack: host, social, media, content, HUD, settings, account (see MenuPlayer).
 		boolean names = w >= 560;
 		List<AbstractWidget> top = new ArrayList<>();
 		// Orbit's settings, then Minecraft's options (wider: the menu's main button up there), then HUD and content.
@@ -198,7 +198,7 @@ public final class LobbyMenu {
 			top.add(vanilla.get("menu.options"));
 		}
 		if (stack != null && stack.size() == 7) {
-			for (int i : new int[] {2, 3}) {
+			for (int i : new int[] {4, 3}) {
 				stack.get(i).setWidth(names ? natural(stack.get(i), 60) : ROW);
 				top.add(stack.get(i));
 			}
@@ -233,7 +233,7 @@ public final class LobbyMenu {
 			x += width + EDGE;
 		}
 		if (stack != null && stack.size() == 7) {
-			for (int i : new int[] {6, 1, 4}) {
+			for (int i : new int[] {6, 1, 2}) {
 				int width = names ? natural(stack.get(i), 60) : ROW;
 				put(stack.get(i), x, bottom, width);
 				x += width + EDGE;

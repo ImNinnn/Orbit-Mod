@@ -83,6 +83,22 @@ public final class HostScreen extends OrbitScreen {
 		return true;
 	}
 
+	/** A small window, yet it unfolds from its top as it opens, like Orbit's big screens. */
+	@Override
+	protected boolean animatesOpening() {
+		return true;
+	}
+
+	@Override
+	protected int contentTop() {
+		return top();
+	}
+
+	@Override
+	protected int[] contentSpan() {
+		return new int[] {left(), WIDTH};
+	}
+
 	private static @Nullable IntegratedServer server() {
 		return Minecraft.getInstance().getSingleplayerServer();
 	}

@@ -111,6 +111,11 @@ public abstract class SettingRow {
 	public void click(SettingsScreen screen, double mouseX, double mouseY, int x, int y, int width, int height) {
 	}
 
+	/** One wheel movement over the row (up is positive): false when the row does not take the wheel there. */
+	public boolean wheel(SettingsScreen screen, double mouseX, int x, int width, double amount) {
+		return false;
+	}
+
 	/** Whether holding the mouse down on it and moving changes it (sliders). */
 	public boolean draggable() {
 		return false;
@@ -236,6 +241,22 @@ public abstract class SettingRow {
 
 		@Override
 		public boolean draggable() {
+			return true;
+		}
+
+		/** Over the slider itself: one step per notch, for values dragging cannot hit. */
+		@Override
+		public boolean wheel(SettingsScreen screen, double mouseX, int x, int width, double amount) {
+			int sx = x + width - 96;
+			if (mouseX < sx - 4 || mouseX > sx + 90) {
+				return false;
+			}
+			double now = value.getAsDouble();
+			double next = Math.max(min, Math.min(max, Math.round(now / step) * step + Math.signum(amount) * step));
+			if (next != now) {
+				setter.accept(next);
+				screen.changed();
+			}
 			return true;
 		}
 

@@ -136,10 +136,20 @@ public final class HudEditorScreen extends OrbitScreen {
 		Compat.setScreen(new HudEditorScreen(parent));
 	}
 
-	/** The HUD is edited in place, over the game: nothing unfolds. */
+	/** Unfolds down the whole window as it opens, like Orbit's other screens (the HUD is edited in place, over the game). */
 	@Override
 	protected boolean animatesOpening() {
-		return false;
+		return true;
+	}
+
+	@Override
+	protected int contentTop() {
+		return 0;
+	}
+
+	@Override
+	protected int[] contentSpan() {
+		return new int[] {0, width};
 	}
 
 	@Override
