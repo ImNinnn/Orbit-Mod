@@ -17,6 +17,7 @@
 		"FoodDataAccessor",
 		"CameraMixin",
 		"UnlockedCameraMixin",
+		"ReadColorMixin",
 		"CameraPositionAccessor",
 		"ArmorLayerMixin",
 		"CapeLayerMixin",

@@ -40,6 +40,15 @@ public final class OrbitMixinPlugin implements IMixinConfigPlugin {
 		if (mixinClassName.endsWith(".LevelRendererMixin")) {
 			return !hasFabricWorldEvents();
 		}
+		// Only 26.3's picture reading turns colour reading off for good.
+		//? if >=26.3 <26.4 {
+		boolean readColor = true;
+		//?} else {
+		/*boolean readColor = false;
+		*///?}
+		if (mixinClassName.endsWith(".ReadColorMixin")) {
+			return readColor;
+		}
 		//? if <26.4 {
 		// Only 26.4 textures lose their pixels (and before 1.21.2 there is no such class); the inventory's creature
 		// drawing moved to EntityPortraitWidget in 26.4.
