@@ -282,6 +282,12 @@ Hold **C** (change it in Controls) to zoom in 3 times. While zooming, the mouse 
 (from 1.25× to 60×), the camera turns smoothly like Minecraft's cinematic camera, and your hand is hidden.
 Releasing the key goes back to your normal view and camera setting.
 
+### Unlock camera
+
+In second or third person (F5), hold **Left Alt** (change it in Controls) and move the mouse to turn the camera
+around yourself without turning your head: you keep looking, and walking, where you did. Releasing the key puts the
+camera back behind you. In first person the key does nothing.
+
 ### Screenshots
 
 Taking a screenshot (F2) shows a preview in the top right corner instead of the chat message. Hover it for

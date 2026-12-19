@@ -16,6 +16,7 @@
 		"BossHealthOverlayAccessor",
 		"FoodDataAccessor",
 		"CameraMixin",
+		"UnlockedCameraMixin",
 		"CameraPositionAccessor",
 		"ArmorLayerMixin",
 		"CapeLayerMixin",

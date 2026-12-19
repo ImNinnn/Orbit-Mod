@@ -203,6 +203,7 @@ public final class OrbitClient {
 		openMenu = OrbitPlatform.key("open_menu", InputConstants.KEY_B);
 		emoteWheel = OrbitPlatform.key("emote_wheel", InputConstants.KEY_R);
 		dev.orbit.cosmetic.client.zoom.Zoom.setKey(OrbitPlatform.key("zoom", InputConstants.KEY_C));
+		dev.orbit.cosmetic.client.camera.UnlockedCamera.setKey(OrbitPlatform.key("unlock_camera", InputConstants.KEY_LALT));
 		OrbitKeys.register();
 
 		OrbitPlatform.onTick(() -> tick(minecraft));

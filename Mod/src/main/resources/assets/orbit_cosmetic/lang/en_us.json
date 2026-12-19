@@ -522,6 +522,7 @@
 	"key.orbit_cosmetic.open_menu": "Wardrobe (the Orbit menu)",
 	"key.orbit_cosmetic.emote_wheel": "Emote wheel (hold)",
 	"key.orbit_cosmetic.zoom": "Zoom (hold; scroll to zoom more or less)",
+	"key.orbit_cosmetic.unlock_camera": "Unlock camera (hold, in second or third person)",
 	"orbit_cosmetic.coins.added": "+%s coins",
 	"orbit_cosmetic.coins.added.detail": "They were added to your balance.",
 	"orbit_cosmetic.coins.short": "Not enough coins",
