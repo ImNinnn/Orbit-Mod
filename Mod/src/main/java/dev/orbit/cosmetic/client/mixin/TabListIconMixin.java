@@ -71,8 +71,8 @@ abstract class TabListIconMixin {
 		orbit$drawn = null;
 		OrbitClient orbit = OrbitClient.get();
 		if (player != null && orbit != null && orbit.config() != null && orbit.showsIcon(player.getProfile().id())) {
-			// 5 pixels square, in the head's bottom right corner.
-			OrbitGraphics.of(graphics).texture(ORBIT$ICON, x + size - 5, y + size - 5, 0, 0, 5, 5, 5, 5);
+			// 5 pixels square, on the head's bottom right corner, one pixel past its right edge so it hides less of the face.
+			OrbitGraphics.of(graphics).texture(ORBIT$ICON, x + size - 4, y + size - 5, 0, 0, 5, 5, 5, 5);
 		}
 	}
 }
