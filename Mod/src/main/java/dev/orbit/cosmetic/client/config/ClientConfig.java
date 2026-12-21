@@ -34,6 +34,8 @@ public final class ClientConfig {
 	public boolean showInFirstPerson = true;
 	public boolean playAnimations = true;
 	public boolean showNameplateIcons = true;
+	/** In the tab list, players' heads are drawn over Orbit's and Essential's icons (which then only show where they stick out). */
+	public boolean tabHeadsOverIcons = false;
 	/** Show your own nameplate in third-person view. */
 	public boolean showOwnNameplate = false;
 	public boolean downloadFromServers = true;

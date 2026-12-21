@@ -435,6 +435,8 @@
 	"orbit_cosmetic.settings.smooth_animations.tooltip": "When one animation follows another (walking, then standing still, then a jump...), fade between them instead of jumping, so parts don't snap or clip.",
 	"orbit_cosmetic.settings.icons": "Nameplate icons",
 	"orbit_cosmetic.settings.icons.tooltip": "Show the Orbit icon next to names of players using Orbit. It only means the player has Orbit; it says nothing about whether their cosmetics are safe or verified.",
+	"orbit_cosmetic.settings.tab_heads_over_icons": "Heads over tab list icons",
+	"orbit_cosmetic.settings.tab_heads_over_icons.tooltip": "In the tab list, draw players' heads in front of Orbit's and Essential's icons, so the icons only show where they stick out past the head.",
 	"orbit_cosmetic.settings.own_nameplate": "Own nameplate",
 	"orbit_cosmetic.settings.own_nameplate.tooltip": "Show your own nameplate in third-person view, as other players see it",
 	"orbit_cosmetic.settings.downloads": "Download cosmetics",

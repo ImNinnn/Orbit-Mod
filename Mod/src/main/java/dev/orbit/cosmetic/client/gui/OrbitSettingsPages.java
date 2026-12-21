@@ -98,6 +98,7 @@ public final class OrbitSettingsPages {
 				page.choice("grid_style", dev.orbit.settings.ui.GridStyle.values(), () -> config.gridStyle, v -> config.gridStyle = v).resetsTo(defaults().gridStyle);
 				page.toggle("vanilla_buttons", () -> config.vanillaButtons, v -> config.vanillaButtons = v).resetsTo(defaults().vanillaButtons);
 				page.toggle("icons", () -> config.showNameplateIcons, v -> config.showNameplateIcons = v).resetsTo(defaults().showNameplateIcons);
+				page.toggle("tab_heads_over_icons", () -> config.tabHeadsOverIcons, v -> config.tabHeadsOverIcons = v).resetsTo(defaults().tabHeadsOverIcons);
 				page.toggle("own_nameplate", () -> config.showOwnNameplate, v -> config.showOwnNameplate = v).resetsTo(defaults().showOwnNameplate);
 				page.choice("attach", ClientConfig.AttachMode.values(), () -> config.attachMode, v -> config.attachMode = v).resetsTo(defaults().attachMode);
 			})
