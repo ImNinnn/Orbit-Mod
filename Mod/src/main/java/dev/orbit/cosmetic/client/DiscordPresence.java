@@ -37,10 +37,10 @@ public final class DiscordPresence {
 	static final String APP_ID = "1564248359328547007";
 	private static final String IMAGE = "https://orbitcosmetics.dev/assets/img/icon-180.png";
 	/**
-	 * With Essential installed: the Discord application named "Orbit & Essential Mod" (empty: Orbit's own is used), and
+	 * With Essential installed: the Discord application named "Orbit & Essential Mod", and
 	 * its picture, Essential's logo then Orbit's.
 	 */
-	static final String ESSENTIAL_APP_ID = "";
+	static final String ESSENTIAL_APP_ID = "1584392374027690047";
 	private static final String ESSENTIAL_IMAGE = "https://orbitcosmetics.dev/assets/img/icon-essential.png";
 	private static final long RETRY_MS = 15_000;
 
