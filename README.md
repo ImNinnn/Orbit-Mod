@@ -61,6 +61,14 @@ News from the Orbit team ("Summer Cosmetics!") shows in a box under **Wardrobe**
 corner on small windows); a new one shows at once. In the Featured
 Catalog, the item you pick shows on the player without a selection tint.
 With Essential installed, your player moves to the left edge of the screen and Orbit's buttons to the right edge.
+
+**With Essential.** A square button beside Options switches the menu between Orbit's buttons and Essential's (it shows
+Essential's own logo, read from Essential); with Essential's menu, the lobby gives way to Minecraft's title screen. On
+the Multiplayer screen Essential's tabs are hidden: Orbit's tabs are **Favorites**, **Friends** (Orbit friends' worlds
+and the servers Essential friends play on), **Recommended** and **Discover** (Essential's). The mod installed last
+gives way once: its keys are unbound and its screenshot preview turned off (you can set them again), and Orbit's
+Discord status, which names both mods, takes the place of Essential's.
+
 When their names don't fit, the buttons turn square (their names show when you point at them); on very small
 windows they line up along the top. In the settings, **Grid background** and **Minecraft buttons** switch Orbit's
 screens to Minecraft's own menu background and button texture, and **Grid style** makes the grid move, in two layers

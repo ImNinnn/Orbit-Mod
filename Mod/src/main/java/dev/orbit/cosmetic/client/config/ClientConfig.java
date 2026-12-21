@@ -134,6 +134,13 @@ public final class ClientConfig {
 	public boolean essentialMenu = false;
 	/** With Essential: its own menu layout ("FULL", "MINIMAL"), given back when its buttons are shown again. */
 	public String essentialLayout = "FULL";
+	/**
+	 * With Essential: which of the two mods came first in this game folder ("orbit" or "essential", empty until known).
+	 * The one that came later gives way: its keys are unbound and its screenshot preview turned off, once.
+	 */
+	public String essentialFirst = "";
+	/** The later mod's keys and screenshot preview were turned off (done once, so the player can set them again). */
+	public boolean essentialSettled = false;
 
 	/** How good recordings look: the encoder's quality level (lower is better, and larger). */
 	public enum RecordQuality {

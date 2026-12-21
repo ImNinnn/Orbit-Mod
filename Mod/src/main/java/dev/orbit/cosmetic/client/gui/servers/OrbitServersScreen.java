@@ -137,6 +137,13 @@ public final class OrbitServersScreen extends OrbitBaseScreen {
 					found.add(new Server(name, hosting.get("address").getAsString(), hosting.has("motd") ? hosting.get("motd").getAsString() : null));
 				}
 			}
+			// And where Essential friends play (Essential's Friends list).
+			for (ServerData server : dev.orbit.cosmetic.client.EssentialMod.friendsServers()) {
+				Server essential = new Server(server.name, server.ip, server.motd == null ? null : server.motd.getString());
+				if (found.stream().noneMatch(each -> each.address().equals(server.ip))) {
+					found.add(essential);
+				}
+			}
 			show(found, Component.translatable(social.isLoaded() ? "orbit_cosmetic.servers.no_friends_hosting" : "orbit_cosmetic.social.loading"));
 		} else if (servers == null) {
 			message = Component.translatable("orbit_cosmetic.social.loading");
@@ -196,7 +203,8 @@ public final class OrbitServersScreen extends OrbitBaseScreen {
 		if (favorite != null) {
 			favorite.active = list.getSelected() != null && !isFavorite(list.getSelected().server.address());
 		}
-		if (tab == ServerTabs.FRIENDS && OrbitClient.get().social().version() != lastVersion) {
+		if (tab == ServerTabs.FRIENDS && (OrbitClient.get().social().version() != lastVersion
+			|| dev.orbit.cosmetic.client.EssentialMod.available() && ++sortedAt % 40 == 0)) {
 			load();
 		} else if (tab == ServerTabs.RECOMMENDED && servers != null && ++sortedAt % 20 == 0) {
 			// The most players first, as the pings answer.

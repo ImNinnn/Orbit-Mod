@@ -30,7 +30,9 @@ public final class Lobby {
 	/** Whether the main menu (and the screens over it) is the lobby now. */
 	public static boolean on() {
 		OrbitClient orbit = OrbitClient.get();
-		if (!available() || orbit == null || orbit.config() == null || Minecraft.getInstance().level != null) {
+		if (!available() || orbit == null || orbit.config() == null || Minecraft.getInstance().level != null
+			// Essential's menu shows Minecraft's own title screen (the lobby comes back with Orbit's buttons).
+			|| dev.orbit.cosmetic.client.gui.EssentialMenu.showing()) {
 			return false;
 		}
 		ClientConfig.LobbyMode mode = orbit.config().lobby;

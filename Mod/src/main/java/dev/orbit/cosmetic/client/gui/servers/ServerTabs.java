@@ -8,6 +8,7 @@ import dev.orbit.settings.input.OrbitKey;
 import dev.orbit.settings.ui.OrbitWidget;
 import dev.orbit.settings.gfx.OrbitGraphics;
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.orbit.cosmetic.client.EssentialMod;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.mixin.JoinMultiplayerScreenAccessor;
@@ -31,13 +32,17 @@ import java.util.WeakHashMap;
  * Three tabs over Minecraft's Multiplayer screen, laid out and drawn like Minecraft's own tab bar (Create World):
  * Favorites (Minecraft's server list, as it is), Friends (worlds friends host) and Recommended (popular servers). The
  * top bar becomes as high as the tabs (they take the title's place), and the selected tab is filled with the list's
- * background, so it opens onto the list under it.
+ * background, so it opens onto the list under it. With Essential, its own tabs are hidden and a fourth, Discover,
+ * shows Essential's discovered servers on Minecraft's screen; Friends lists Essential friends' servers as well.
  */
 public final class ServerTabs {
 	public static final int FAVORITES = 0;
 	public static final int FRIENDS = 1;
 	public static final int RECOMMENDED = 2;
-	private static final String[] KEYS = {"orbit_cosmetic.servers.favorites", "orbit_cosmetic.servers.friends", "orbit_cosmetic.servers.recommended"};
+	/** Essential's Discover list (with Essential only). */
+	public static final int DISCOVER = 3;
+	private static final String[] KEYS = {"orbit_cosmetic.servers.favorites", "orbit_cosmetic.servers.friends", "orbit_cosmetic.servers.recommended",
+		"orbit_cosmetic.servers.discover"};
 	/** The top bar's height with the tabs in it. */
 	public static final int TAB_HEIGHT = 24;
 	private static final int MAX_WIDTH = 400;
@@ -57,6 +62,16 @@ public final class ServerTabs {
 				}
 				JoinMultiplayerScreenAccessor multiplayer = (JoinMultiplayerScreenAccessor) screen;
 				Screen parent = multiplayer.orbit$lastScreen();
+				// Essential's tabs give way to Orbit's: Favorites and Discover are its lists on this screen, its Friends
+				// list is part of Orbit's Friends tab.
+				int selected = FAVORITES;
+				if (EssentialMod.hideTabs(screen)) {
+					int essential = EssentialMod.multiplayerTab();
+					if (essential == EssentialMod.FRIENDS_TAB) {
+						Minecraft.getInstance().execute(() -> open(FRIENDS, parent));
+					}
+					selected = essential == EssentialMod.DISCOVER_TAB ? DISCOVER : FAVORITES;
+				}
 				// The top bar holds the tabs: as high as they are, with the list right under it.
 				//? if >=1.21.9 {
 				multiplayer.orbit$layout().setHeaderHeight(TAB_HEIGHT);
@@ -78,7 +93,7 @@ public final class ServerTabs {
 					list.updateSize(screen.width, screen.height, TAB_HEIGHT, screen.height - 64);
 				}
 				*///?}
-				List<AbstractWidget> tabs = tabs(screen.width, FAVORITES, parent);
+				List<AbstractWidget> tabs = tabs(screen.width, selected, parent);
 				underTabs(multiplayer.orbit$serverList(), tabs);
 				hooks.widgets().addAll(tabs);
 			}
@@ -91,15 +106,19 @@ public final class ServerTabs {
 	}
 
 	/**
-	 * The three tabs at the top of a screen {@code width} wide, as Minecraft lays out its tab bar (at most 400 wide,
-	 * 14 from each side); {@code parent} is where Back goes.
+	 * The tabs at the top of a screen {@code width} wide, as Minecraft lays out its tab bar (at most 400 wide, 14 from
+	 * each side): three, or four with Essential; {@code parent} is where Back goes.
 	 */
 	public static List<AbstractWidget> tabs(int width, int selected, @Nullable Screen parent) {
+		int count = EssentialMod.available() ? 4 : 3;
 		int tabsWidth = Math.min(MAX_WIDTH, width) - MARGIN * 2;
-		int tabWidth = tabsWidth / 3 / 2 * 2;
-		int left = (width - tabWidth * 3) / 2 / 2 * 2;
-		return List.of(new Tab(left, tabWidth, FAVORITES, selected, parent), new Tab(left + tabWidth, tabWidth, FRIENDS, selected, parent),
-			new Tab(left + tabWidth * 2, tabWidth, RECOMMENDED, selected, parent));
+		int tabWidth = tabsWidth / count / 2 * 2;
+		int left = (width - tabWidth * count) / 2 / 2 * 2;
+		List<AbstractWidget> tabs = new java.util.ArrayList<>();
+		for (int tab = 0; tab < count; tab++) {
+			tabs.add(new Tab(left + tabWidth * tab, tabWidth, tab, selected, parent));
+		}
+		return tabs;
 	}
 
 	/** Lists right under the tabs, and where the tabs are (their top line is drawn beside the tabs only). */
@@ -138,6 +157,10 @@ public final class ServerTabs {
 	}
 
 	static void open(int tab, @Nullable Screen parent) {
+		if (tab == FAVORITES || tab == DISCOVER) {
+			// Essential shows its list of the two on Minecraft's screen, as its setting says.
+			EssentialMod.multiplayerTab(tab == DISCOVER ? EssentialMod.DISCOVER_TAB : EssentialMod.FAVORITES_TAB);
+		}
 		Compat.setScreen(switch (tab) {
 			case FRIENDS -> new OrbitServersScreen(parent, FRIENDS);
 			case RECOMMENDED -> new OrbitServersScreen(parent, RECOMMENDED);

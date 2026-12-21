@@ -70,6 +70,10 @@ public final class MenuPlayer {
 			boolean menu = screen instanceof TitleScreen || screen instanceof PauseScreen && !hooks.widgets().isEmpty();
 			*///?}
 			if (menu) {
+				if (!settled) {
+					settled = true;
+					dev.orbit.cosmetic.client.EssentialMod.settle();
+				}
 				EssentialMenu.opened(screen);
 				OPTIONS.put(screen, optionsButton(hooks.widgets()));
 				boolean title = screen instanceof TitleScreen;
@@ -139,13 +143,26 @@ public final class MenuPlayer {
 
 	/** The square switch between Essential's buttons and Orbit's, on each menu (with Essential only). */
 	private static final Map<Screen, FlatButton> SWITCH = new WeakHashMap<>();
+	/** Essential's logo, drawn from Essential's own files (see EssentialMod.drawLogo). */
+	private static final String ESSENTIAL_LOGO = "@essential";
+
+	static {
+		FlatButton.drawnIcon(ESSENTIAL_LOGO, (graphics, x, y, color) -> {
+			if (!dev.orbit.cosmetic.client.EssentialMod.drawLogo(graphics, x + 1, y + 1, dev.orbit.cosmetic.client.EssentialMod.BLUE)) {
+				graphics.text(net.minecraft.client.Minecraft.getInstance().font, "E", x + 2, y + 1, color, false);
+			}
+		});
+	}
+
+	/** Which came first was worked out in this game (see EssentialMod.settle). */
+	private static boolean settled;
 
 	private static void addSwitch(Screen screen, List<AbstractWidget> widgets) {
 		if (!EssentialMenu.available()) {
 			return;
 		}
 		boolean essential = EssentialMenu.showing();
-		FlatButton button = FlatButton.icon(0, 0, 20, essential ? "orbit" : "essential",
+		FlatButton button = FlatButton.icon(0, 0, 20, essential ? "orbit" : ESSENTIAL_LOGO,
 			Component.translatable(essential ? "orbit_cosmetic.menu.show_orbit" : "orbit_cosmetic.menu.show_essential"), FlatButton.Style.SECONDARY,
 			b -> EssentialMenu.toggle(screen));
 		if (essential) {

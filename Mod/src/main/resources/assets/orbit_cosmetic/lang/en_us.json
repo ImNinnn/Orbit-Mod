@@ -1279,6 +1279,7 @@
 	"orbit_cosmetic.servers.favorites": "Favorites",
 	"orbit_cosmetic.servers.friends": "Friends",
 	"orbit_cosmetic.servers.recommended": "Recommended",
+	"orbit_cosmetic.servers.discover": "Discover",
 	"orbit_cosmetic.servers.friend_world": "%s's world",
 	"orbit_cosmetic.servers.friend_world_named": "%s: %s",
 	"orbit_cosmetic.servers.no_friends_hosting": "None of your friends is hosting a world right now.",

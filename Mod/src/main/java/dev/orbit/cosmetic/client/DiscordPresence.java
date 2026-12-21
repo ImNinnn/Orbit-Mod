@@ -36,6 +36,12 @@ public final class DiscordPresence {
 	/** Orbit's Discord application. */
 	static final String APP_ID = "1564248359328547007";
 	private static final String IMAGE = "https://orbitcosmetics.dev/assets/img/icon-180.png";
+	/**
+	 * With Essential installed: the Discord application named "Orbit & Essential Mod" (empty: Orbit's own is used), and
+	 * its picture, Essential's logo then Orbit's.
+	 */
+	static final String ESSENTIAL_APP_ID = "";
+	private static final String ESSENTIAL_IMAGE = "https://orbitcosmetics.dev/assets/img/icon-essential.png";
 	private static final long RETRY_MS = 15_000;
 
 	private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(runnable -> {
@@ -67,7 +73,7 @@ public final class DiscordPresence {
 			}
 		}
 		shown = state;
-		String details = "Orbit Mod - " + dev.orbit.cosmetic.client.platform.OrbitPlatform.version();
+		String details = (EssentialMod.LOADED ? "Orbit & Essential Mod - " : "Orbit Mod - ") + dev.orbit.cosmetic.client.platform.OrbitPlatform.version();
 		String game = Component.translatable("orbit_cosmetic.discord.game", gameLine()).getString();
 		WORKER.execute(() -> send(details, state, game));
 	}
@@ -143,7 +149,7 @@ public final class DiscordPresence {
 				if (pipe == null) {
 					return;
 				}
-				pipe.handshake(APP_ID);
+				pipe.handshake(EssentialMod.LOADED && !ESSENTIAL_APP_ID.isEmpty() ? ESSENTIAL_APP_ID : APP_ID);
 			}
 			JsonObject args = new JsonObject();
 			args.addProperty("pid", ProcessHandle.current().pid());
@@ -156,7 +162,7 @@ public final class DiscordPresence {
 				timestamps.addProperty("start", STARTED);
 				activity.add("timestamps", timestamps);
 				JsonObject assets = new JsonObject();
-				assets.addProperty("large_image", IMAGE);
+				assets.addProperty("large_image", EssentialMod.LOADED ? ESSENTIAL_IMAGE : IMAGE);
 				assets.addProperty("large_text", details);
 				activity.add("assets", assets);
 				args.add("activity", activity);
