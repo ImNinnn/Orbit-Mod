@@ -500,6 +500,22 @@ public final class OrbitClient {
 
 	// ---------------------------------------------------------------- rendering hooks
 
+	/**
+	 * Whether a player is shown with Orbit's icon (by their name, in the tab list): the player themselves while Orbit
+	 * Cloud is used, others who use Orbit and show it; never with the icons turned off in the settings.
+	 */
+	public boolean showsIcon(java.util.UUID id) {
+		if (!config.showNameplateIcons) {
+			return false;
+		}
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.player != null && id.equals(minecraft.player.getUUID())) {
+			return backend.isActive() && !backend.isFullBan();
+		}
+		Wearer wearer = remotes.wearers().get(id);
+		return wearer != null && wearer.showIcon;
+	}
+
 	/** Called from the player renderer after it extracted a player's render state. */
 	public void extract(AbstractClientPlayer player, PlayerState state, float partialTicks) {
 		state.setFrame(null);
@@ -509,7 +525,7 @@ public final class OrbitClient {
 		Minecraft minecraft = Minecraft.getInstance();
 		boolean local = minecraft.player != null && player.getUUID().equals(minecraft.player.getUUID());
 		Wearer wearer = local ? localWearer : remotes.wearers().get(player.getUUID());
-		if (state.nameTag() != null && config.showNameplateIcons && (local ? backend.isActive() && !backend.isFullBan() : wearer != null && wearer.showIcon)) {
+		if (state.nameTag() != null && showsIcon(player.getUUID())) {
 			state.setNameTag(Component.empty().append(NAMEPLATE_ICON).append(state.nameTag()));
 		}
 		// Blocked players' cosmetics are hidden too.
