@@ -213,6 +213,23 @@ public final class EssentialMod {
 		setting("setCurrentMultiplayerTab", int.class, tab);
 	}
 
+	/**
+	 * Switches the Multiplayer screen to one of Essential's lists through Essential itself (which saves the setting and
+	 * rebuilds the screen).
+	 */
+	public static void switchTab(Screen screen, int tab) {
+		Object gui = multiplayer(screen);
+		if (gui == null) {
+			return;
+		}
+		try {
+			gui.getClass().getMethod("switchTab", int.class).invoke(gui, tab);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			// (Not in this version of Essential: the setting alone is the next best thing.)
+			multiplayerTab(tab);
+		}
+	}
+
 	/** Essential's part of a Multiplayer screen (its tabs and lists), or null. */
 	private static @Nullable Object multiplayer(Screen screen) {
 		if (!available()) {

@@ -13,9 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * The game's scoreboard and status effects in Orbit's look, while the HUD has their components (see VanillaHud): drawn
- * in place of the game's own. 26.3 moved the HUD's drawing out of Gui into Hud.
+ * in place of the game's own. 26.2 moved the HUD's drawing out of Gui into Hud.
  */
-//? if >=26.3 {
+//? if >=26.2 {
 @Mixin(net.minecraft.client.gui.Hud.class)
 //?} else
 /*@Mixin(net.minecraft.client.gui.Gui.class)*/

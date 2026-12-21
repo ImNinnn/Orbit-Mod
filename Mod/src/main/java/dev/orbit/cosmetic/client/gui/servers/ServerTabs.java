@@ -48,6 +48,9 @@ public final class ServerTabs {
 	private static final int MAX_WIDTH = 400;
 	private static final int MARGIN = 14;
 
+	/** Which of Favorites and Discover the Multiplayer screen is on (with Essential), as picked in Orbit's tabs. */
+	private static int wanted = FAVORITES;
+
 	private ServerTabs() {
 	}
 
@@ -70,7 +73,13 @@ public final class ServerTabs {
 					if (essential == EssentialMod.FRIENDS_TAB) {
 						Minecraft.getInstance().execute(() -> open(FRIENDS, parent));
 					}
-					selected = essential == EssentialMod.DISCOVER_TAB ? DISCOVER : FAVORITES;
+					if (essential == EssentialMod.DISCOVER_TAB && wanted != DISCOVER) {
+						// Essential opens on Discover by itself while Minecraft's server list is empty: Favorites
+						// stays the list Orbit opens on unless Discover was picked.
+						Minecraft.getInstance().execute(() -> EssentialMod.switchTab(screen, EssentialMod.FAVORITES_TAB));
+					} else if (essential == EssentialMod.DISCOVER_TAB) {
+						selected = DISCOVER;
+					}
 				}
 				// The top bar holds the tabs: as high as they are, with the list right under it.
 				//? if >=1.21.9 {
@@ -158,6 +167,7 @@ public final class ServerTabs {
 
 	static void open(int tab, @Nullable Screen parent) {
 		if (tab == FAVORITES || tab == DISCOVER) {
+			wanted = tab;
 			// Essential shows its list of the two on Minecraft's screen, as its setting says.
 			EssentialMod.multiplayerTab(tab == DISCOVER ? EssentialMod.DISCOVER_TAB : EssentialMod.FAVORITES_TAB);
 		}
