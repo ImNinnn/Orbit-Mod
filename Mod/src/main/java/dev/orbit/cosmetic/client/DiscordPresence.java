@@ -41,7 +41,7 @@ public final class DiscordPresence {
 	 * its picture, Essential's logo then Orbit's.
 	 */
 	static final String ESSENTIAL_APP_ID = "1584392374027690047";
-	private static final String ESSENTIAL_IMAGE = "https://orbitcosmetics.dev/assets/img/icon-essential.png";
+	private static final String ESSENTIAL_IMAGE = "https://orbitcosmetics.dev/assets/img/icon-essential.png?v=2";
 	private static final long RETRY_MS = 15_000;
 
 	private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(runnable -> {
