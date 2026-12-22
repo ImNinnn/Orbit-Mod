@@ -159,6 +159,11 @@ public final class OrbitClient {
 				return config.gridStyle;
 			}
 		});
+		// Videos on settings pages play with the ffmpeg Orbit found or downloaded.
+		dev.orbit.settings.impl.VideoProgram.set(arguments -> {
+			var ffmpeg = dev.orbit.cosmetic.client.video.VideoTools.ffmpeg();
+			return ffmpeg == null ? null : ffmpeg.process(arguments);
+		});
 		// Orbit's own settings, first in the library's list of mods and behind its Configure button.
 		dev.orbit.cosmetic.client.gui.OrbitSettingsPages.mod();
 		dev.orbit.settings.ui.FlatButton.drawnIcon(dev.orbit.settings.ui.FlatButton.OWN_FACE, (graphics, x, y, color) -> {

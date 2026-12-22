@@ -97,7 +97,20 @@ public class FlatButton extends OrbitWidget {
 		DRAWN.put(name, drawer);
 	}
 
+	private dev.orbit.settings.api.@Nullable Icon picture;
+
+	/** Shows this icon (a mod's own picture, an item) in place of a named one. */
+	public FlatButton picture(dev.orbit.settings.api.Icon picture) {
+		this.picture = picture;
+		this.icon = "@picture";
+		return this;
+	}
+
 	private void drawIcon(OrbitGraphics graphics, int x, int y, int color) {
+		if (picture != null) {
+			picture.draw(graphics, x, y, 9, color);
+			return;
+		}
 		IconDrawer drawn = icon == null ? null : DRAWN.get(icon);
 		if (drawn != null) {
 			drawn.draw(graphics, x, y, color);

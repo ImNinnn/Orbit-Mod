@@ -1,5 +1,7 @@
 package dev.orbit.settings.api;
 
+import dev.orbit.settings.ui.ListRows;
+import dev.orbit.settings.ui.MediaRow;
 import dev.orbit.settings.ui.SettingRow;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.Screen;
@@ -10,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
@@ -17,6 +20,7 @@ import java.util.function.DoubleFunction;
 import java.util.function.DoubleSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -26,12 +30,15 @@ import java.util.function.Supplier;
 public final class Page {
 	private final ModSettings mod;
 	private final Screen screen;
+	/** Which part of the settings this fills (its category, its sections): tells apart lists and sections of the same id. */
+	private final String place;
 	private final List<SettingRow> rows = new ArrayList<>();
 
 	/** Made by the settings screen for each page it shows. */
-	public Page(ModSettings mod, Screen screen) {
+	public Page(ModSettings mod, Screen screen, String place) {
 		this.mod = mod;
 		this.screen = screen;
+		this.place = place;
 	}
 
 	/** The settings screen showing this page: the parent for screens a setting opens. */
@@ -100,9 +107,71 @@ public final class Page {
 	}
 
 	/**
+	 * More settings behind a heading of their own, on this same page: clicking it unfolds them under it, and folds them
+	 * away again. {@code build} fills it each time it unfolds. Sections can hold sections.
+	 */
+	public Page section(String id, Consumer<Page> build) {
+		return section(id, false, build);
+	}
+
+	/** The same, unfolded from the start when {@code open} is true. */
+	public Page section(String id, boolean open, Consumer<Page> build) {
+		String inside = place + "/" + id;
+		rows.add(new SettingRow.Section(title(id), description(id), inside, open, () -> {
+			Page page = new Page(mod, screen, inside);
+			build.accept(page);
+			return page.rows();
+		}));
+		return this;
+	}
+
+	/**
+	 * A list of things to tick, each on or off by itself. Long lists scroll, and get a search field and buttons that
+	 * tick or clear everything found.
+	 *
+	 * @param checked whether the entry of this id is ticked
+	 * @param set told when the player ticks (true) or clears (false) one
+	 */
+	public Page checklist(String id, List<ListEntry> entries, Predicate<String> checked, BiConsumer<String, Boolean> set) {
+		rows.add(new ListRows.Checklist(title(id), description(id), place + "/" + id, entries, checked, set));
+		return this;
+	}
+
+	/**
+	 * Two lists side by side, as in Minecraft's resource pack screen: what is available, and what is selected, in an
+	 * order the player chooses.
+	 *
+	 * @param entries everything there is
+	 * @param selected the ids of the selected ones, the top one first (ids that are not in {@code entries} stay in it, unseen)
+	 * @param set given the new list after each change
+	 */
+	public Page packList(String id, List<ListEntry> entries, Supplier<List<String>> selected, Consumer<List<String>> set) {
+		rows.add(new ListRows.PackList(title(id), description(id), place + "/" + id, entries, selected, set));
+		return this;
+	}
+
+	/** A picture or a video on the page. */
+	public Page media(Media media) {
+		rows.add(new MediaRow(media));
+		return this;
+	}
+
+	/**
+	 * A picture or a video of what the setting just added does: it shows by the mouse while it points at the setting's
+	 * name or description.
+	 */
+	public Page showcase(Media media) {
+		if (rows.isEmpty()) {
+			throw new IllegalArgumentException("showcase comes after the setting it is for");
+		}
+		rows.get(rows.size() - 1).showcase(media);
+		return this;
+	}
+
+	/**
 	 * The default of the setting just added: once it is changed, a button by its control puts this back. A toggle's is
-	 * a boolean, a slider's a number, a choice's one of its values, a colour's 0xRRGGBB and a text's a string. Key
-	 * rows know their default themselves.
+	 * a boolean, a slider's a number, a choice's one of its values, a colour's 0xRRGGBB, a text's a string, a checklist's
+	 * the ids ticked (any collection) and a pack list's the list of ids selected. Key rows know their default themselves.
 	 *
 	 * @throws IllegalArgumentException with no row yet, for a row without a value, or a value of the wrong kind
 	 */

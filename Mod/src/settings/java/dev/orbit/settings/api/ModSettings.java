@@ -1,5 +1,6 @@
 package dev.orbit.settings.api;
 
+import dev.orbit.settings.impl.UiCompat;
 import dev.orbit.settings.ui.SettingsScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.locale.Language;
@@ -19,7 +20,7 @@ public final class ModSettings {
 	}
 
 	/** A link in the header's top right corner (a website, a Discord server). */
-	public record Link(String icon, Component label, String url) {
+	public record Link(Icon icon, Component label, String url) {
 	}
 
 	private final String id;
@@ -32,6 +33,11 @@ public final class ModSettings {
 	};
 	private @Nullable Supplier<Component> footer;
 	private @Nullable String shown;
+	private int windowWidth = 520;
+	private int windowHeight = 320;
+	private boolean searchable;
+	private boolean showsVersion = true;
+	private @Nullable Component version;
 
 	ModSettings(String id) {
 		this.id = id;
@@ -82,15 +88,42 @@ public final class ModSettings {
 		return onSave(file::save);
 	}
 
-	/** A link button in the header (an icon of the library's set, and what it says when pointed at). */
+	/**
+	 * How big the settings window is, in GUI pixels (520 by 320 unless set): at least 280 by 140, and never more than
+	 * fits the game's window. Switching between mods whose windows differ, one grows or shrinks into the other.
+	 */
+	public ModSettings window(int width, int height) {
+		windowWidth = Math.max(280, width);
+		windowHeight = Math.max(140, height);
+		return this;
+	}
+
+	/** A search field in the header, which finds settings by name and description in every category, section and sub-page. */
+	public ModSettings searchable() {
+		searchable = true;
+		return this;
+	}
+
+	/** A link button in the header's top right corner: an icon of the library's set, and what it says when pointed at. */
 	public ModSettings link(String icon, Component label, String url) {
+		return link(Icon.of(icon), label, url);
+	}
+
+	/** The same with any icon: a picture of the mod's ({@link Icon#texture}, {@link Icon#tinted}), or an item. */
+	public ModSettings link(Icon icon, Component label, String url) {
 		links.add(new Link(icon, label, url));
 		return this;
 	}
 
-	/** A line under the categories (a version number). */
+	/** A line under the categories, in place of the mod's version. */
 	public ModSettings footer(Supplier<Component> footer) {
 		this.footer = footer;
+		return this;
+	}
+
+	/** Leaves out the mod's version, shown under the categories otherwise. */
+	public ModSettings hideVersion() {
+		showsVersion = false;
 		return this;
 	}
 
@@ -132,8 +165,31 @@ public final class ModSettings {
 		return links;
 	}
 
-	public @Nullable Supplier<Component> footer() {
-		return footer;
+	/** The line under the categories: the mod's own, else its version; null for none. */
+	public @Nullable Component footer() {
+		if (footer != null) {
+			return footer.get();
+		}
+		if (!showsVersion) {
+			return null;
+		}
+		if (version == null) {
+			String known = UiCompat.modVersion(id);
+			version = known == null ? Component.empty() : Component.translatable("orbit_settings_api.version", known);
+		}
+		return version;
+	}
+
+	public int windowWidth() {
+		return windowWidth;
+	}
+
+	public int windowHeight() {
+		return windowHeight;
+	}
+
+	public boolean isSearchable() {
+		return searchable;
 	}
 
 	/** Saves (the mod's own way). */

@@ -3,9 +3,10 @@
 Settings screens in [Orbit](https://orbitcosmetics.dev)'s look, for any Fabric mod. You describe your settings, and
 the library draws them, with your mod's own accent colour and background.
 
-* **Rows:** toggles, sliders, choices, buttons, colours (with a picker), key bindings, text fields, headings and
-  sub-pages.
-* **Layout:** a sidebar of categories, smooth scrolling, and links and a footer if you want them.
+* **Rows:** toggles, sliders, choices, buttons, colours (with a picker), key bindings, text fields, headings,
+  sections that unfold in place, sub-pages, checklists, resource-pack-like lists, and pictures or videos.
+* **Layout:** a sidebar of categories, smooth scrolling, a window of the size you want, your mod's version, and a
+  search field and links if you want them.
 * **Configure buttons:** in Mod Menu's list, for every mod that registers. A mod's own Mod Menu screen still wins.
 * **Other mods:** a dropdown in the header switches to the settings of every other mod using the library (Orbit
   included).
@@ -36,9 +37,9 @@ repositories {
 }
 
 dependencies {
-	implementation 'dev.orbit:orbit-settings-api:1.1.0+mc26.3'
+	implementation 'dev.orbit:orbit-settings-api:1.2.0+mc26.3'
 	// Inside your jar: players need nothing else.
-	include 'dev.orbit:orbit-settings-api:1.1.0+mc26.3'
+	include 'dev.orbit:orbit-settings-api:1.2.0+mc26.3'
 }
 ```
 
@@ -59,7 +60,7 @@ In your `fabric.mod.json`, name the class that registers your settings, and depe
 	"orbit_settings_api": ["com.example.mymod.MySettings"]
 },
 "depends": {
-	"orbit_settings_api": ">=1.1.0"
+	"orbit_settings_api": ">=1.2.0"
 }
 ```
 
@@ -122,9 +123,49 @@ Screen screen = OrbitSettings.screen("my_mod", parent);
 | `key(id, mapping)` | One of the game's key bindings: click, then press a key (Escape unbinds it). |
 | `text(id, get, set)` | A text field: Enter or clicking elsewhere keeps the text, Escape cancels. |
 | `page(id, build)` | A button opening a page of its own (without the sidebar), built like a category. |
+| `section(id[, open], build)` | A row that unfolds more settings under it, on the same page. Sections can hold sections. |
+| `checklist(id, entries, checked, set)` | A list of things to tick. |
+| `packList(id, entries, selected, set)` | Two lists, available and selected in order, as in the resource pack screen. |
+| `media(media)` | A picture or a video. |
 
 A category is built again each time it is shown, so rows can depend on other settings (add a row only
 `if (config.enabled)`).
+
+### Lists
+
+Both lists take `ListEntry`s: an id, a name, and if you like a description, an icon and a lock.
+
+```java
+List<ListEntry> menus = List.of(
+	ListEntry.of("chest", Component.literal("Chest")).icon(Icon.item(() -> new ItemStack(Items.CHEST))),
+	ListEntry.of("anvil", Component.literal("Anvil")).description(Component.literal("And its renaming")));
+
+page.checklist("menus", menus, config.menus::contains, (id, on) -> {
+		if (on) config.menus.add(id); else config.menus.remove(id);
+	}).resetsTo(Set.of("chest"))
+	.packList("packs", packs, () -> config.packs, list -> config.packs = list).resetsTo(List.of());
+```
+
+Long lists scroll in their own box and get a search field. A checklist's All and None buttons change what the search
+found. In a pack list, the first id is the top one; new ones go to the top, arrows move them, and `locked()` entries
+stay where they are. Ids in your list that no entry has (a pack that was removed) are kept.
+
+### Pictures and videos
+
+`Media.of(id)` shows a file of your mod's, by its full path (`my_mod:media/sway.mp4` is
+`assets/my_mod/media/sway.mp4`), and `Media.file(path)` one on the computer: PNG, JPG, GIF, MP4, WebM, MOV or MKV.
+They play over and over, without sound.
+
+```java
+page.media(Media.of(Identifier.fromNamespaceAndPath("my_mod", "media/intro.png")).maxWidth(240).caption(Component.literal("Before and after")))
+	.toggle("sway", () -> config.sway, v -> config.sway = v)
+	// Shown by the mouse while it points at the setting above.
+	.showcase(Media.of(Identifier.fromNamespaceAndPath("my_mod", "media/sway.gif")));
+```
+
+* **Videos need ffmpeg** on the player's computer (or Orbit, which offers to download it). Without it, `poster(media)`
+  shows in its place, or a line saying so. A GIF plays for everyone.
+* `size(width, height)` is the file's size: it keeps the right room while the file loads.
 
 ### Reset buttons
 
@@ -137,8 +178,8 @@ page.toggle("enabled", () -> config.enabled, v -> config.enabled = v).resetsTo(d
 	.slider("strength", 0, 1, 0.05, () -> config.strength, v -> config.strength = v).resetsTo(defaults.strength);
 ```
 
-A toggle takes a boolean, a slider a number, a choice one of its values, a colour `0xRRGGBB` and a text row a
-string. Key rows reset to the binding's own default without being told. Headings, actions and sub-pages have no
+A toggle takes a boolean, a slider a number, a choice one of its values, a colour `0xRRGGBB`, a text row a
+string, a checklist the ticked ids and a pack list the selected ids in order. Key rows reset to the binding's own default without being told. Headings, actions, sections, sub-pages and pictures have no
 value, so `resetsTo` throws on them (as it does for a value of the wrong kind).
 
 ### Texts
@@ -181,10 +222,16 @@ There are two ways:
 
 ### Other options
 
+* `window(width, height)`: the window's size in GUI pixels (520 by 320 unless set; at least 280 by 140, and never
+  more than fits). Switching between mods, one window grows or shrinks into the other.
+* `searchable()`: a search field in the header (Ctrl+F). It finds settings by name and description in every
+  category, section and sub-page.
 * `link(icon, label, url)`: an icon button in the top right corner that opens a web page (Minecraft asks first).
-  The icon is one of the library's: `web`, `github`, `discord`, and more in
-  `assets/orbit_settings_api/textures/gui/sprites/icon`.
-* `footer(() -> text)`: a line at the bottom of the sidebar, such as your version.
+  The icon is one of the library's by name (`web`, `github`, `discord`, and more in
+  `assets/orbit_settings_api/textures/gui/sprites/icon`), or an `Icon`: `Icon.texture(id)` for a picture of yours,
+  `Icon.tinted(id)` for a white one coloured like the others, `Icon.item(() -> stack)` for an item.
+* Your mod's version shows at the bottom of the sidebar. `footer(() -> text)` puts another line there, and
+  `hideVersion()` leaves it empty.
 * `select(categoryId)`: the category to open on next time (by default, the one shown last).
 
 ## Forge and NeoForge

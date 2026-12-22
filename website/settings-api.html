@@ -41,7 +41,10 @@
 			<a href="#add">Add it to your mod</a>
 			<a href="#register">Register your settings</a>
 			<a href="#rows">Rows</a>
+			<a href="#lists">Lists</a>
+			<a href="#media">Pictures and videos</a>
 			<a href="#reset">Reset buttons</a>
+			<a href="#window">Window, search and links</a>
 			<a href="#style">Colours and background</a>
 			<a href="#saving">Saving</a>
 			<a href="#texts">Texts</a>
@@ -56,10 +59,12 @@
 
 			<h2 id="what">What you get</h2>
 			<ul>
-				<li><strong>Rows:</strong> switches, sliders, choices, buttons, colours with a picker, key bindings, text fields, headings and sub-pages, in categories down the side.</li>
+				<li><strong>Rows:</strong> switches, sliders, choices, buttons, colours with a picker, key bindings, text fields, headings, sections that unfold, sub-pages, checklists and resource-pack-like lists, in categories down the side.</li>
 				<li><strong>Reset buttons</strong> beside any setting changed from its default.</li>
-				<li><strong>Your look:</strong> an accent colour, and Minecraft's background, a plain colour, or Orbit's grid, still or moving.</li>
-				<li><strong>One place for every mod:</strong> the header lists every other mod using the library (Orbit too), with a fade between their backgrounds.</li>
+				<li><strong>Pictures and videos</strong> on the page, or by the mouse to show what a setting does.</li>
+				<li><strong>Search</strong> through every setting, your own links, and your mod's version.</li>
+				<li><strong>Your look:</strong> a window of the size you want, an accent colour, and Minecraft's background, a plain colour, or Orbit's grid, still or moving.</li>
+				<li><strong>One place for every mod:</strong> the header lists every other mod using the library (Orbit too), and the window changes to the other mod's size and background as you switch.</li>
 				<li><strong>Saving</strong> to a JSON file in <code>config/</code>, if you want it.</li>
 				<li><strong>Nothing for players to install:</strong> the library goes inside your jar. When several mods carry it, Fabric runs the newest copy, so your mod never needs Orbit.</li>
 				<li><strong>The player decides</strong> about menu animations, Minecraft's buttons and the grid: from Orbit's settings, or the library's own page without Orbit.</li>
@@ -72,9 +77,9 @@
 }
 
 dependencies {
-    implementation 'dev.orbit:orbit-settings-api:1.1.0+mc26.3'
+    implementation 'dev.orbit:orbit-settings-api:1.2.0+mc26.3'
     // Inside your jar: players need nothing else.
-    include 'dev.orbit:orbit-settings-api:1.1.0+mc26.3'
+    include 'dev.orbit:orbit-settings-api:1.2.0+mc26.3'
 }</code></pre>
 			<p>Change <code>mc26.3</code> to your Minecraft version (<code>mc1.21.1</code>, <code>mc1.21.11</code>...). Before 26.1, use <code>modImplementation</code> instead of <code>implementation</code>. Sources jars are published too, so your IDE shows the library's code and comments. The catalogue lists <a href="https://catalog.orbitcosmetics.dev/#/project/orbit-settings-api">every version</a>.</p>
 			<p>Then, in <code>fabric.mod.json</code>, name the class that registers your settings, and depend on the library:</p>
@@ -82,7 +87,7 @@ dependencies {
     "orbit_settings_api": ["com.example.mymod.MySettings"]
 },
 "depends": {
-    "orbit_settings_api": "&gt;=1.1.0"
+    "orbit_settings_api": "&gt;=1.2.0"
 }</code></pre>
 
 			<h2 id="register">Register your settings</h2>
@@ -129,13 +134,43 @@ dependencies {
 						<tr><td><code>key(id, mapping)</code></td><td>One of the game's key bindings.</td></tr>
 						<tr><td><code>text(id, get, set)</code></td><td>A text field.</td></tr>
 						<tr><td><code>page(id, build)</code></td><td>A button opening a page of its own, built like a category.</td></tr>
+						<tr><td><code>section(id[, open], build)</code></td><td>A row that unfolds more settings under it, on the same page.</td></tr>
+						<tr><td><code>checklist(id, entries, checked, set)</code></td><td>A list of things to tick.</td></tr>
+						<tr><td><code>packList(id, entries, selected, set)</code></td><td>Two lists, available and selected in order, as in the resource pack screen.</td></tr>
+						<tr><td><code>media(media)</code></td><td>A picture or a video.</td></tr>
 					</tbody>
 				</table>
 			</div>
 
+			<h2 id="lists">Lists</h2>
+			<p>Both lists take entries with an id, a name, and if you like a description, an icon and a lock. Long ones scroll in their own box and get a search field.</p>
+<pre><code>List&lt;ListEntry&gt; menus = List.of(
+    ListEntry.of("chest", Component.literal("Chest")).icon(Icon.item(() -&gt; new ItemStack(Items.CHEST))),
+    ListEntry.of("anvil", Component.literal("Anvil")).description(Component.literal("And its renaming")));
+
+page.checklist("menus", menus, config.menus::contains, (id, on) -&gt; {
+        if (on) config.menus.add(id); else config.menus.remove(id);
+    })
+    .packList("packs", packs, () -&gt; config.packs, list -&gt; config.packs = list);</code></pre>
+
+			<h2 id="media">Pictures and videos</h2>
+			<p><code>Media.of(id)</code> shows a PNG, JPG, GIF, MP4, WebM, MOV or MKV of your mod's, by its full path. <code>media(...)</code> puts it on the page; <code>showcase(...)</code> right after a setting shows it by the mouse while the player points at that setting.</p>
+<pre><code>page.toggle("sway", () -&gt; config.sway, v -&gt; config.sway = v)
+    .showcase(Media.of(Identifier.fromNamespaceAndPath("my_mod", "media/sway.gif")));</code></pre>
+			<p>Videos need ffmpeg on the player's computer (or Orbit, which offers to download it); without it, the picture given with <code>poster(media)</code> shows instead. GIFs play for everyone.</p>
+
 			<h2 id="reset">Reset buttons</h2>
-			<p>Add <code>.resetsTo(value)</code> right after a setting. Once the player changes it, a reset button shows beside its control and puts the default back. A toggle takes a boolean, a slider a number, a choice one of its values, a colour <code>0xRRGGBB</code> and a text row a string. Key rows reset to the binding's own default by themselves.</p>
+			<p>Add <code>.resetsTo(value)</code> right after a setting. Once the player changes it, a reset button shows beside its control and puts the default back. A toggle takes a boolean, a slider a number, a choice one of its values, a colour <code>0xRRGGBB</code>, a text row a string, a checklist the ticked ids and a pack list the selected ids in order. Key rows reset to the binding's own default by themselves.</p>
 			<img class="shot" src="assets/img/settings-reset.webp" width="960" height="540" loading="lazy" alt="A settings row with its switch turned off and a reset arrow beside it.">
+
+			<h2 id="window">Window, search and links</h2>
+			<p>These go on the mod itself, beside <code>style</code>:</p>
+			<ul>
+				<li><code>window(width, height)</code>: the window's size in GUI pixels (520 by 320 unless set).</li>
+				<li><code>searchable()</code>: a search field in the header, for every category, section and sub-page.</li>
+				<li><code>link(icon, label, url)</code>: a button in the top right corner. The icon is one of the library's by name, or your own with <code>Icon.texture(id)</code> or <code>Icon.tinted(id)</code>.</li>
+				<li>Your mod's version shows at the bottom left. <code>footer(() -&gt; text)</code> puts another line there; <code>hideVersion()</code> leaves it empty.</li>
+			</ul>
 
 			<h2 id="style">Colours and background</h2>
 			<p><code>Style.accent(color)</code> colours switches, sliders, checkboxes and main buttons; text on a light accent turns dark by itself. <code>.background(...)</code> picks what is behind your screen:</p>

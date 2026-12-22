@@ -22,4 +22,15 @@ public final class UiCompat {
 		//?} else
 		/*Minecraft.getInstance().setScreen(screen);*/
 	}
+
+	/** A mod's version as its loader knows it, or null when no such mod is there. */
+	public static @Nullable String modVersion(String modId) {
+		//? if forge {
+		/*return net.minecraftforge.fml.ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getVersion().toString()).orElse(null);
+		*///?} else if neoforge {
+		/*return net.neoforged.fml.ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getVersion().toString()).orElse(null);
+		*///?} else {
+		return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(modId).map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(null);
+		//?}
+	}
 }

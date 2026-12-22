@@ -113,6 +113,9 @@ public abstract class OrbitBaseScreen extends Screen {
 	/** The next screen is the one this one went back to. */
 	private static boolean goingBack;
 
+	/** The next screen takes this one's place without sliding in. */
+	private static boolean inPlace;
+
 	private Opening opening = Opening.NONE;
 	private long openedAt;
 	private final List<SmoothScroll> scrolls = new ArrayList<>();
@@ -141,7 +144,9 @@ public abstract class OrbitBaseScreen extends Screen {
 		Class<?> before = now - lastDrawnAt < 250_000_000L ? lastDrawn : null;
 		boolean back = goingBack;
 		goingBack = false;
-		if (!animatesOpening() || !UiPreferences.get().menuAnimations() || before == getClass()) {
+		boolean replaces = inPlace && before != null;
+		inPlace = false;
+		if (replaces || !animatesOpening() || !UiPreferences.get().menuAnimations() || before == getClass()) {
 			// (The same screen made again, to show a change: nothing moves.)
 			opening = Opening.NONE;
 			return;
@@ -153,6 +158,11 @@ public abstract class OrbitBaseScreen extends Screen {
 	/** The next screen shown is the one this goes back to (it comes in from the other side). */
 	protected static void goingBack() {
 		goingBack = true;
+	}
+
+	/** The next screen shown takes this one's place where it is, as if it were the same one (it moves its parts itself). */
+	protected static void nextInPlace() {
+		inPlace = true;
 	}
 
 	private float seconds() {

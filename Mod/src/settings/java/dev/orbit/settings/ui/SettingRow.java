@@ -1,5 +1,6 @@
 package dev.orbit.settings.ui;
 
+import dev.orbit.settings.api.Media;
 import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.settings.input.OrbitKey;
 import net.minecraft.ChatFormatting;
@@ -9,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
@@ -30,6 +32,9 @@ public abstract class SettingRow {
 	private @Nullable BooleanSupplier changed;
 	private @Nullable Runnable reset;
 
+	/** What shows by the mouse while it points at the row's texts (see {@link dev.orbit.settings.api.Page#showcase}). */
+	private @Nullable Media showcase;
+
 	protected SettingRow(Component title, @Nullable Component description) {
 		this.title = title;
 		this.description = description;
@@ -45,6 +50,24 @@ public abstract class SettingRow {
 		throw new IllegalArgumentException(getClass().getSimpleName() + " rows have no value to reset");
 	}
 
+	public final void showcase(Media media) {
+		this.showcase = media;
+	}
+
+	public final @Nullable Media showcase() {
+		return showcase;
+	}
+
+	/** Whether the mouse is on the row's texts (not its control), where its showcase comes up. */
+	public final boolean overTexts(double mouseX, double mouseY, int x, int y, int width, int height) {
+		return Theme.inside(mouseX, mouseY, x, y, width - controlWidth() - 16, height);
+	}
+
+	/** Everything a search finds the row by. */
+	public String searchText() {
+		return title.getString() + (description == null ? "" : " " + description.getString());
+	}
+
 	/** Gives the row its reset button: shown while {@code changed} says so, {@code reset} puts the default back. */
 	protected final void resettable(BooleanSupplier changed, Runnable reset) {
 		this.changed = changed;
@@ -57,7 +80,7 @@ public abstract class SettingRow {
 	}
 
 	/** The reset button's place (x and y of its 9-pixel icon): just left of the control, in the gap the text keeps. */
-	private int[] resetSpot(int x, int y, int width, int height) {
+	protected int[] resetSpot(int x, int y, int width, int height) {
 		return new int[] {x + width - controlWidth() - 14, y + (height - 9) / 2};
 	}
 
@@ -88,6 +111,14 @@ public abstract class SettingRow {
 		Font font = screen.font();
 		Theme.panel(graphics, x, y, width, height, Theme.PANEL);
 		graphics.text(font, title.copy().withStyle(ChatFormatting.BOLD), x + 8, y + 7, Theme.TEXT, false);
+		if (showcase != null) {
+			// (There is something to see here.)
+			int after = x + 13 + font.width(title.copy().withStyle(ChatFormatting.BOLD));
+			if (after + 9 <= x + width - controlWidth() - 16) {
+				Theme.icon(graphics, showcase.isVideo() || showcase.extension().equals("gif") ? "play" : "image", after, y + 7,
+					overTexts(mouseX, mouseY, x, y, width, height) ? Theme.accent() : Theme.FAINT);
+			}
+		}
 		if (description != null) {
 			int lineY = y + 18;
 			for (FormattedCharSequence line : font.split(description, width - controlWidth() - 24)) {
@@ -112,16 +143,20 @@ public abstract class SettingRow {
 	}
 
 	/** One wheel movement over the row (up is positive): false when the row does not take the wheel there. */
-	public boolean wheel(SettingsScreen screen, double mouseX, int x, int width, double amount) {
+	public boolean wheel(SettingsScreen screen, double mouseX, double mouseY, int x, int y, int width, int height, double amount) {
 		return false;
 	}
 
-	/** Whether holding the mouse down on it and moving changes it (sliders). */
+	/** Whether the mouse, held down on it since its last click, moves something of it (a slider, a list's scroll bar). */
 	public boolean draggable() {
 		return false;
 	}
 
-	public void drag(SettingsScreen screen, double mouseX, int x, int width) {
+	public void drag(SettingsScreen screen, double mouseX, double mouseY, int x, int y, int width, int height) {
+	}
+
+	/** The mouse held on it was let go. */
+	public void released() {
 	}
 
 	/** A key pressed while this row listens for one (see {@link SettingsScreen#listen}); true when it took it. */
@@ -236,7 +271,7 @@ public abstract class SettingRow {
 
 		@Override
 		public void click(SettingsScreen screen, double mouseX, double mouseY, int x, int y, int width, int height) {
-			drag(screen, mouseX, x, width);
+			drag(screen, mouseX, mouseY, x, y, width, height);
 		}
 
 		@Override
@@ -246,7 +281,7 @@ public abstract class SettingRow {
 
 		/** Over the slider itself: one step per notch, for values dragging cannot hit. */
 		@Override
-		public boolean wheel(SettingsScreen screen, double mouseX, int x, int width, double amount) {
+		public boolean wheel(SettingsScreen screen, double mouseX, double mouseY, int x, int y, int width, int height, double amount) {
 			int sx = x + width - 96;
 			if (mouseX < sx - 4 || mouseX > sx + 90) {
 				return false;
@@ -261,7 +296,7 @@ public abstract class SettingRow {
 		}
 
 		@Override
-		public void drag(SettingsScreen screen, double mouseX, int x, int width) {
+		public void drag(SettingsScreen screen, double mouseX, double mouseY, int x, int y, int width, int height) {
 			int sx = x + width - 96;
 			double fraction = Math.max(0, Math.min(1, (mouseX - sx) / 86.0));
 			double raw = min + fraction * (max - min);
@@ -316,6 +351,16 @@ public abstract class SettingRow {
 			this.value = value;
 			this.setter = setter;
 			this.name = name;
+		}
+
+		/** Its values' names too. */
+		@Override
+		public String searchText() {
+			StringBuilder text = new StringBuilder(super.searchText());
+			for (E each : values) {
+				text.append(' ').append(name.apply(each).getString());
+			}
+			return text.toString();
 		}
 
 		@Override
@@ -462,8 +507,8 @@ public abstract class SettingRow {
 
 	/** A line of text, typed in a field on the right (Enter or clicking elsewhere keeps it). */
 	public static final class TextSetting extends SettingRow {
-		final Supplier<String> value;
-		final Consumer<String> setter;
+		private final Supplier<String> value;
+		private final Consumer<String> setter;
 
 		public TextSetting(Component title, @Nullable Component description, Supplier<String> value, Consumer<String> setter) {
 			super(title, description);
@@ -503,7 +548,12 @@ public abstract class SettingRow {
 		@Override
 		public void click(SettingsScreen screen, double mouseX, double mouseY, int x, int y, int width, int height) {
 			if (Theme.inside(mouseX, mouseY, x + width - 130, y + (height - 16) / 2, 122, 16)) {
-				screen.edit(this);
+				screen.edit(this, title, value.get(), null, typed -> {
+					if (!typed.equals(value.get())) {
+						setter.accept(typed);
+						screen.changed();
+					}
+				});
 			}
 		}
 	}
@@ -517,9 +567,8 @@ public abstract class SettingRow {
 			this.build = build;
 		}
 
-		@Override
-		protected int controlWidth() {
-			return 30;
+		Consumer<dev.orbit.settings.api.Page> build() {
+			return build;
 		}
 
 		@Override
@@ -531,6 +580,62 @@ public abstract class SettingRow {
 		@Override
 		public void click(SettingsScreen screen, double mouseX, double mouseY, int x, int y, int width, int height) {
 			screen.openSubPage(title, build);
+		}
+	}
+
+	/** A heading that unfolds more settings under it, on the same page (see {@link dev.orbit.settings.api.Page#section}). */
+	public static final class Section extends SettingRow {
+		/** Which section it is, for the screen to remember it unfolded. */
+		final String key;
+		final boolean openAtFirst;
+		private final Supplier<List<SettingRow>> build;
+		private @Nullable List<SettingRow> rows;
+		private boolean open;
+		private final Motion.Follow unfolded = new Motion.Follow();
+
+		public Section(Component title, @Nullable Component description, String key, boolean openAtFirst, Supplier<List<SettingRow>> build) {
+			super(title, description);
+			this.key = key;
+			this.openAtFirst = openAtFirst;
+			this.build = build;
+		}
+
+		/** Its settings, made as it unfolds (again each time: they may differ). */
+		List<SettingRow> rows() {
+			if (rows == null) {
+				rows = build.get();
+			}
+			return rows;
+		}
+
+		boolean isOpen() {
+			return open;
+		}
+
+		void open(boolean open) {
+			if (open && !this.open) {
+				rows = null;
+			}
+			this.open = open;
+		}
+
+		/** How much of it shows, 0 to 1 (as it unfolds). */
+		double unfolded() {
+			return unfolded.towards(open ? 1000 : 0) / 1000;
+		}
+
+		@Override
+		public void draw(SettingsScreen screen, OrbitGraphics graphics, int x, int y, int width, int height, int mouseX, int mouseY) {
+			super.draw(screen, graphics, x, y, width, height, mouseX, mouseY);
+			if (open) {
+				graphics.fill(x, y, x + 2, y + height, Theme.accent());
+			}
+			Theme.icon(graphics, open ? "chevron_up" : "chevron_down", x + width - 20, y + (height - 9) / 2, Theme.inside(mouseX, mouseY, x, y, width, height) ? Theme.accent() : Theme.MUTED);
+		}
+
+		@Override
+		public void click(SettingsScreen screen, double mouseX, double mouseY, int x, int y, int width, int height) {
+			screen.unfold(this, !open);
 		}
 	}
 }

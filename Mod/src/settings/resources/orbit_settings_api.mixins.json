@@ -4,7 +4,8 @@
 	"package": "dev.orbit.settings.impl.mixin",
 	"compatibilityLevel": "JAVA_${java}",
 	"client": [
-		"UiGraphicsAccessor"
+		"UiGraphicsAccessor",
+		"UiImageAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1
