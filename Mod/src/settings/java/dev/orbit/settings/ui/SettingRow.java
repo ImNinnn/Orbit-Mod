@@ -35,6 +35,8 @@ public abstract class SettingRow {
 	/** What shows by the mouse while it points at the row's texts (see {@link dev.orbit.settings.api.Page#showcase}). */
 	private @Nullable Media showcase;
 
+	private final ScrollText descriptionText = new ScrollText(9);
+
 	protected SettingRow(Component title, @Nullable Component description) {
 		this.title = title;
 		this.description = description;
@@ -97,9 +99,15 @@ public abstract class SettingRow {
 		return true;
 	}
 
+	/** As high as its texts need (a very long description scrolls: see {@link ScrollText}). */
 	public int height(SettingsScreen screen, int width) {
-		int lines = description == null ? 0 : Math.min(3, screen.font().split(description, width - controlWidth() - 24).size());
-		return Math.max(24, 12 + 10 + lines * 9);
+		int textWidth = width - controlWidth() - 24;
+		int lines = description == null ? 0 : descriptionText.lines(screen.font(), description, textWidth);
+		return Math.max(24, 12 + 10 + (titleLines(screen.font(), textWidth).size() - 1 + lines) * 9);
+	}
+
+	private List<FormattedCharSequence> titleLines(Font font, int textWidth) {
+		return font.split(title.copy().withStyle(ChatFormatting.BOLD), Math.max(20, textWidth));
 	}
 
 	/** How wide the control on the right is (the text wraps before it). */
@@ -110,24 +118,25 @@ public abstract class SettingRow {
 	public void draw(SettingsScreen screen, OrbitGraphics graphics, int x, int y, int width, int height, int mouseX, int mouseY) {
 		Font font = screen.font();
 		Theme.panel(graphics, x, y, width, height, Theme.PANEL);
-		graphics.text(font, title.copy().withStyle(ChatFormatting.BOLD), x + 8, y + 7, Theme.TEXT, false);
+		int textWidth = width - controlWidth() - 24;
+		List<FormattedCharSequence> titleLines = titleLines(font, textWidth);
+		int lineY = y + 7;
+		int titleEnd = x + 8;
+		for (FormattedCharSequence line : titleLines) {
+			graphics.text(font, line, x + 8, lineY, Theme.TEXT, false);
+			titleEnd = x + 8 + font.width(line);
+			lineY += 9;
+		}
 		if (showcase != null) {
 			// (There is something to see here.)
-			int after = x + 13 + font.width(title.copy().withStyle(ChatFormatting.BOLD));
+			int after = titleEnd + 5;
 			if (after + 9 <= x + width - controlWidth() - 16) {
-				Theme.icon(graphics, showcase.isVideo() || showcase.extension().equals("gif") ? "play" : "image", after, y + 7,
+				Theme.icon(graphics, showcase.isVideo() || showcase.extension().equals("gif") ? "play" : "image", after, lineY - 9,
 					overTexts(mouseX, mouseY, x, y, width, height) ? Theme.accent() : Theme.FAINT);
 			}
 		}
 		if (description != null) {
-			int lineY = y + 18;
-			for (FormattedCharSequence line : font.split(description, width - controlWidth() - 24)) {
-				if (lineY > y + height - 9) {
-					break;
-				}
-				graphics.text(font, line, x + 8, lineY, Theme.MUTED, false);
-				lineY += 9;
-			}
+			descriptionText.draw(graphics, font, description, x + 8, lineY + 2, textWidth, descriptionText.lines(font, description, textWidth), Theme.MUTED);
 		}
 		if (canReset()) {
 			int[] spot = resetSpot(x, y, width, height);

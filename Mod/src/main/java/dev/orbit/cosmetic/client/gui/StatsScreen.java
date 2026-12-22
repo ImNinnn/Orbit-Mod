@@ -39,6 +39,7 @@ import java.util.UUID;
  * Orbit Cloud, unless turned off in the settings) and can report one.
  */
 public final class StatsScreen extends OrbitScreen {
+	private final dev.orbit.settings.ui.ScrollText descriptionText = new dev.orbit.settings.ui.ScrollText(10);
 	private static final int WIDTH = 400;
 	private static final int HEIGHT = 250;
 	private static final int SIDE = 96;
@@ -197,15 +198,12 @@ public final class StatsScreen extends OrbitScreen {
 			: Component.translatable(problem != null || own && social.problem() != null ? "orbit_cosmetic.account.offline" : "orbit_cosmetic.account.loading");
 		graphics.text(font, since.copy().withStyle(ChatFormatting.GRAY), x + 48, y + 44, Theme.TEXT, false);
 
-		// The description, up to four lines (as many as fit above the tiles).
+		// The description, up to four lines (as many as fit above the tiles); the rest scrolls by.
 		String description = own ? orbit().account().description : text(stats, "description");
 		int dy = y + 66;
 		int lines = Clamp.clamp((y + ph() - 2 * (TILE_H + 4) - 22 - 4 - dy) / 10, 0, 4);
 		if (!description.isBlank()) {
-			for (FormattedCharSequence line : font.split(Component.literal(description), contentW).stream().limit(lines).toList()) {
-				graphics.text(font, line, x + 8, dy, Theme.TEXT, false);
-				dy += 10;
-			}
+			descriptionText.draw(graphics, font, Component.literal(description), x + 8, dy, contentW, lines, Theme.TEXT);
 		} else if (own) {
 			graphics.text(font, Component.translatable("orbit_cosmetic.stats.no_description").withStyle(ChatFormatting.DARK_GRAY), x + 8, dy, Theme.TEXT, false);
 		}

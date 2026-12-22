@@ -191,7 +191,7 @@ Texts come from your language files, under `<mod id>.settings` (`translations(pr
 | `my_mod.settings.title` | Your mod's name in the header and the dropdown (or `name(Component)`; otherwise the mod id). |
 | `my_mod.settings.category.general` | A category's name in the sidebar. |
 | `my_mod.settings.enabled` | A row's title. |
-| `my_mod.settings.enabled.description` | The smaller text under it (optional). |
+| `my_mod.settings.enabled.description` | The smaller text under it (optional). The row grows to fit it; over 100 characters, what does not fit scrolls by. |
 | `my_mod.settings.mode.soft` | A choice's value (the enum constant, lower case). |
 
 A key binding's title is the binding's own name.
