@@ -134,6 +134,12 @@ public final class ServerLinks {
 	 */
 	public ServerData status(String address, @Nullable String name) {
 		ServerData known = servers.get(address);
+		//? if <1.20.2 {
+		/*// Then the pinger only calls back for a new icon: a server without one shows it answered by its player count.
+		if (known != null && ping(known) == Ping.PINGING && (known.players != null || known.status != null && !known.status.getString().isEmpty())) {
+			setPing(known, Ping.ANSWERED);
+		}
+		*///?}
 		if (known != null && ping(known) == Ping.PINGING && System.currentTimeMillis() - pingedAt.getOrDefault(address, 0L) > 10_000) {
 			setPing(known, Ping.UNREACHABLE);
 		}

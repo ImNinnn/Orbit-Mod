@@ -80,6 +80,12 @@ public final class OrbitSettingsPages {
 				dev.orbit.cosmetic.client.OrbitData.settings().discordPresence = v;
 				dev.orbit.cosmetic.client.OrbitData.settings().save();
 			}).resetsTo(dataDefaults().discordPresence);
+			// While on a server: whether Discord may name it (any server's is also on Minecraft's Edit Server screen).
+			var server = net.minecraft.client.Minecraft.getInstance().getCurrentServer();
+			if (server != null && dev.orbit.cosmetic.client.OrbitData.settings().discordPresence) {
+				page.choice("discord_server", dev.orbit.cosmetic.client.ServerPrivacy.Choice.values(), () -> dev.orbit.cosmetic.client.ServerPrivacy.choice(server.ip),
+					v -> dev.orbit.cosmetic.client.ServerPrivacy.choose(server.ip, v)).resetsTo(dev.orbit.cosmetic.client.ServerPrivacy.Choice.AUTOMATIC);
+			}
 			})
 			.category("appearance", page -> {
 				ClientConfig config = config();

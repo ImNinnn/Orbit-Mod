@@ -94,6 +94,9 @@ public final class DiscordPresence {
 	/** What the player does, as shown under the game. */
 	private static String state(Minecraft minecraft) {
 		String[] activity = activity(minecraft);
+		if (activity[0].equals("server") && !ServerPrivacy.isPublic(activity[1])) {
+			return Component.translatable("orbit_cosmetic.discord.private_server").getString();
+		}
 		return activity[1].isEmpty() ? Component.translatable("orbit_cosmetic.discord." + activity[0]).getString()
 			: Component.translatable("orbit_cosmetic.discord." + activity[0], activity[1]).getString();
 	}

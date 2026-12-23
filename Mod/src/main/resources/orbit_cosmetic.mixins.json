@@ -65,6 +65,7 @@
 		"ParticleRainFovMixin",
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeAccessor",
+		"EditServerPrivacyMixin",
 		"MultiplayerTitleMixin",
 		"ModelPartAccessor",
 		"ModelPartCubeAccessor",

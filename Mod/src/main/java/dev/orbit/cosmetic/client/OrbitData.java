@@ -56,6 +56,8 @@ public final class OrbitData {
 		/** The version of the terms of Orbit Cloud accepted, "" for none (Orbit Cloud is not used before). */
 		public String termsAccepted = "";
 		public boolean discordPresence = true;
+		/** The servers the player chose to name on Discord or not, by address (see {@link ServerPrivacy}). */
+		public Map<String, ServerPrivacy.Choice> serverPrivacy = new java.util.TreeMap<>();
 		/** The Discord component may ask Discord who is in the call. */
 		public boolean discordCall = false;
 		public boolean jokeCoins = false;
