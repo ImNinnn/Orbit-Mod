@@ -1,6 +1,5 @@
 package dev.orbit.cosmetic.client.mixin;
 
-import dev.orbit.cosmetic.client.OrbitData;
 import dev.orbit.cosmetic.client.ServerPrivacy;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -21,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Minecraft's screen to add or edit a server also asks whether the Discord status may name it. */
+/** Minecraft's screen to add or edit a server also asks whether Discord and friends in Orbit may see it. */
 //? if >=1.21.9 {
 @Mixin(ManageServerScreen.class)
 //?} else
@@ -42,7 +41,7 @@ abstract class EditServerPrivacyMixin extends Screen {
 
 	@Inject(method = "init", at = @At("TAIL"))
 	private void orbit$addChoice(CallbackInfo ci) {
-		if (!OrbitData.settings().discordPresence) {
+		if (!ServerPrivacy.matters()) {
 			return;
 		}
 		if (orbit$choice == null) {
@@ -52,12 +51,12 @@ abstract class EditServerPrivacyMixin extends Screen {
 		addRenderableWidget(Button.builder(orbit$label(), button -> {
 			orbit$choice = orbit$choice.next();
 			button.setMessage(orbit$label());
-		}).bounds(width / 2 - 100, height / 4 + 94, 200, 18).tooltip(Tooltip.create(Component.translatable("orbit_cosmetic.settings.discord_server.tooltip"))).build());
+		}).bounds(width / 2 - 100, height / 4 + 94, 200, 18).tooltip(Tooltip.create(Component.translatable("orbit_cosmetic.settings.server_privacy.tooltip"))).build());
 	}
 
 	@Unique
 	private Component orbit$label() {
-		return Component.translatable("orbit_cosmetic.servers.discord", orbit$choice.label());
+		return Component.translatable("orbit_cosmetic.servers.privacy", orbit$choice.label());
 	}
 
 	@Inject(method = "onAdd", at = @At("HEAD"))

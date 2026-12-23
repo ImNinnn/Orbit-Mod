@@ -94,16 +94,13 @@ public final class DiscordPresence {
 	/** What the player does, as shown under the game. */
 	private static String state(Minecraft minecraft) {
 		String[] activity = activity(minecraft);
-		if (activity[0].equals("server") && !ServerPrivacy.isPublic(activity[1])) {
-			return Component.translatable("orbit_cosmetic.discord.private_server").getString();
-		}
 		return activity[1].isEmpty() ? Component.translatable("orbit_cosmetic.discord." + activity[0]).getString()
 			: Component.translatable("orbit_cosmetic.discord." + activity[0], activity[1]).getString();
 	}
 
 	/**
-	 * What the player does, as a key ("server", "menu"...) and its argument (a server's address, else empty): shown
-	 * on Discord, and to their friends in Orbit (under their name instead of "Online").
+	 * What the player does, as a key ("server", "menu"...) and its argument (a server's address, or that it is
+	 * private: {@link ServerPrivacy}; else empty): shown on Discord, and to their friends in Orbit (under their name instead of "Online").
 	 */
 	public static String[] activity(Minecraft minecraft) {
 		Screen screen = Compat.screen();
@@ -136,7 +133,8 @@ public final class DiscordPresence {
 			return new String[] {"singleplayer", ""};
 		}
 		ServerData server = minecraft.getCurrentServer();
-		return new String[] {"server", server == null ? "?" : server.ip};
+		// (In the address's place: Orbit Cloud and friends with an older Orbit then say it right as well.)
+		return new String[] {"server", server != null && ServerPrivacy.isPublic(server.ip) ? server.ip : "a private server"};
 	}
 
 	// ---------------------------------------------------------------- the worker thread

@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Whether the Discord status names the server played on, or says "a private server". The player chooses for each
+ * Whether the Discord status, and what friends see in Orbit, name the server played on, or says "a private server". The player chooses for each
  * server; left automatic, only servers anyone could know are named: those of the Recommended tab, and those with an
  * address of words (not numbers) and enough players on them. What is not known yet counts as private. Game thread.
  */
@@ -21,7 +21,7 @@ public final class ServerPrivacy {
 		AUTOMATIC, PUBLIC, PRIVATE;
 
 		public Component label() {
-			return Component.translatable("orbit_cosmetic.settings.discord_server." + name().toLowerCase(Locale.ROOT));
+			return Component.translatable("orbit_cosmetic.settings.server_privacy." + name().toLowerCase(Locale.ROOT));
 		}
 
 		public Choice next() {
@@ -48,6 +48,11 @@ public final class ServerPrivacy {
 	private ServerPrivacy() {
 	}
 
+	/** Whether anyone is told where the player plays: on Discord, or friends in Orbit. */
+	public static boolean matters() {
+		return OrbitData.settings().discordPresence || OrbitClient.get().config().useBackend && OrbitClient.get().config().shareActivity;
+	}
+
 	public static Choice choice(String address) {
 		return OrbitData.settings().serverPrivacy.getOrDefault(key(address), Choice.AUTOMATIC);
 	}
@@ -70,7 +75,7 @@ public final class ServerPrivacy {
 		return address.trim().toLowerCase(Locale.ROOT).replaceAll(":25565$", "").replaceAll("\\.+$", "");
 	}
 
-	/** Whether the Discord status may name this server now (asked again and again while on it). */
+	/** Whether Discord and friends may be told this server now (asked again and again while on it). */
 	static boolean isPublic(String address) {
 		Choice choice = choice(address);
 		if (choice != Choice.AUTOMATIC) {
