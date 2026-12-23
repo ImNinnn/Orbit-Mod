@@ -123,6 +123,12 @@ public final class ClientConfig {
 	/** Minecraft's main menu shows a panorama taken where the player last left a world (instead of its own). */
 	public boolean customPanorama = true;
 
+	/** Minecraft's Key Binds screen shows a keyboard over its list. */
+	public boolean keybindKeyboard = true;
+	public dev.orbit.cosmetic.client.gui.keyboard.KeyboardLayout.Size keyboardSize = dev.orbit.cosmetic.client.gui.keyboard.KeyboardLayout.Size.FULL;
+	/** Whether that keyboard is AZERTY, or null until chosen: then as the computer's own. */
+	public @org.jspecify.annotations.Nullable Boolean keyboardAzerty;
+
 	/** The title of the main menu (either menu). */
 	public enum TitleStyle {
 		MINECRAFT,

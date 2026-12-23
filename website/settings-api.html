@@ -77,9 +77,9 @@
 }
 
 dependencies {
-    implementation 'dev.orbit:orbit-settings-api:1.2.0+mc26.3'
+    implementation 'dev.orbit:orbit-settings-api:1.2.1+mc26.3'
     // Inside your jar: players need nothing else.
-    include 'dev.orbit:orbit-settings-api:1.2.0+mc26.3'
+    include 'dev.orbit:orbit-settings-api:1.2.1+mc26.3'
 }</code></pre>
 			<p>Change <code>mc26.3</code> to your Minecraft version (<code>mc1.21.1</code>, <code>mc1.21.11</code>...). Before 26.1, use <code>modImplementation</code> instead of <code>implementation</code>. Sources jars are published too, so your IDE shows the library's code and comments. The catalogue lists <a href="https://catalog.orbitcosmetics.dev/#/project/orbit-settings-api">every version</a>.</p>
 			<p>Then, in <code>fabric.mod.json</code>, name the class that registers your settings, and depend on the library:</p>

@@ -94,6 +94,7 @@ public final class OrbitSettingsPages {
 				page.toggle("waypoints_in_world", () -> config.waypointsInWorld, v -> config.waypointsInWorld = v).resetsTo(defaults().waypointsInWorld);
 				page.toggle("menu_player", () -> config.menuPlayer, v -> config.menuPlayer = v).resetsTo(defaults().menuPlayer);
 				page.toggle("custom_panorama", () -> config.customPanorama, v -> config.customPanorama = v).resetsTo(defaults().customPanorama);
+				page.toggle("keybind_keyboard", () -> config.keybindKeyboard, v -> config.keybindKeyboard = v).resetsTo(defaults().keybindKeyboard);
 				page.toggle("grid_background", () -> config.gridBackground, v -> config.gridBackground = v).resetsTo(defaults().gridBackground);
 				page.toggle("menu_animations", () -> config.menuAnimations, v -> config.menuAnimations = v).resetsTo(defaults().menuAnimations);
 				if (dev.orbit.cosmetic.client.lobby.Lobby.available()) {
