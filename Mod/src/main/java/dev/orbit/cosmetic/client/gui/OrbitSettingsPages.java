@@ -92,6 +92,7 @@ public final class OrbitSettingsPages {
 				page.toggle("emojis", () -> config.emojis, v -> config.emojis = v).resetsTo(defaults().emojis);
 				page.toggle("chat_bubbles", () -> config.chatBubbles, v -> config.chatBubbles = v).resetsTo(defaults().chatBubbles);
 				page.toggle("waypoints_in_world", () -> config.waypointsInWorld, v -> config.waypointsInWorld = v).resetsTo(defaults().waypointsInWorld);
+				page.toggle("death_waypoint", () -> config.deathWaypoint, v -> config.deathWaypoint = v).resetsTo(defaults().deathWaypoint);
 				page.toggle("menu_player", () -> config.menuPlayer, v -> config.menuPlayer = v).resetsTo(defaults().menuPlayer);
 				page.toggle("custom_panorama", () -> config.customPanorama, v -> config.customPanorama = v).resetsTo(defaults().customPanorama);
 				page.toggle("keybind_keyboard", () -> config.keybindKeyboard, v -> config.keybindKeyboard = v).resetsTo(defaults().keybindKeyboard);
@@ -183,6 +184,7 @@ public final class OrbitSettingsPages {
 				config.shareModList = v;
 				dev.orbit.cosmetic.client.content.ModLists.share();
 			}).resetsTo(defaults().shareModList);
+			page.toggle("share_waypoints", () -> config.shareWaypoints, v -> config.shareWaypoints = v).resetsTo(defaults().shareWaypoints);
 			page.action("curseforge_key", () -> Component.translatable(config.curseForgeKey.isBlank() ? "orbit_cosmetic.settings.curseforge_key.cloud"
 				: "orbit_cosmetic.settings.curseforge_key.own"), () -> Compat.setScreen(new CurseForgeKeyScreen(page.screen())));
 			// Orbit Cloud is connected from launch (friends, messages); servers only add sharing what you wear.

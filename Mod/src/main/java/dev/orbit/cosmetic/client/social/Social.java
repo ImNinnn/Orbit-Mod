@@ -243,6 +243,7 @@ public final class Social {
 				saveMeta();
 				version++;
 			}
+			reportSeenBroadcasts();
 			return;
 		}
 		if (friend != null) {
@@ -264,6 +265,13 @@ public final class Social {
 
 	private @Nullable Party party;
 	private Map<UUID, OpenParty> openParties = Map.of();
+	/**
+	 * The conversations with a party going as of the last state, the player's own included: one they leave goes on
+	 * without them, and is no news then.
+	 */
+	private Set<UUID> partiesGoing = Set.of();
+	/** Since when this game tells of parties that start (seconds). */
+	private double partiesSince = Double.MAX_VALUE;
 
 	public @Nullable Party party() {
 		return party;
@@ -395,9 +403,9 @@ public final class Social {
 			}
 		}
 		if (!first) {
-			// A party just started in one of the player's conversations: they hear about it once.
+			// A party just started in one of the player's conversations: they hear about it once (not of their own).
 			for (OpenParty started : open.values()) {
-				if (!openParties.containsKey(started.chat())) {
+				if (!partiesGoing.contains(started.chat()) && !started.startedBy().equals(me)) {
 					Group group = group(started.chat());
 					Component where = group != null ? Component.literal(group.name()) : Component.translatable("orbit_cosmetic.party.with_you");
 					UUID chat = started.chat();
@@ -410,6 +418,11 @@ public final class Social {
 		}
 		party = now;
 		openParties = open;
+		Set<UUID> going = new HashSet<>(open.keySet());
+		if (now != null) {
+			going.add(now.chat());
+		}
+		partiesGoing = going;
 	}
 
 	public record Group(UUID id, String name, UUID owner, int color, int picture, List<Person> members, int unread) {
@@ -588,8 +601,39 @@ public final class Social {
 		return ORBIT.equals(player);
 	}
 
-	/** Orbit's messages as Orbit Cloud has them now (a taken-back one disappears); new ones pop up. */
-	private void applyBroadcasts(JsonArray list) {
+	/** Orbit Cloud has Orbit's messages sent up to then as read by this player (in any of their games). */
+	private double broadcastsSeenUntil;
+
+	/** Tells Orbit Cloud up to which of Orbit's messages the player has read, unless it knows. */
+	private void reportSeenBroadcasts() {
+		double until = 0;
+		for (Entry entry : broadcasts) {
+			if (!seenBroadcasts.contains(entry.id())) {
+				break;
+			}
+			until = entry.at();
+		}
+		if (until <= broadcastsSeenUntil) {
+			return;
+		}
+		double before = broadcastsSeenUntil;
+		broadcastsSeenUntil = until;
+		JsonObject body = new JsonObject();
+		body.addProperty("until", until);
+		OrbitClient.get().backend().socialCall("POST", "/broadcasts/seen", body, ok -> {
+		}, error -> {
+			// Told again with the next look at them.
+			broadcastsSeenUntil = before;
+			OrbitClient.LOGGER.debug("Friends: Orbit's messages not marked read: {}", error);
+		});
+	}
+
+	/**
+	 * Orbit's messages as Orbit Cloud has them now (a taken-back one disappears); new ones pop up. Those sent up to
+	 * {@code seenUntil} were read in one of the player's games, maybe not this one.
+	 */
+	private void applyBroadcasts(JsonArray list, double seenUntil) {
+		broadcastsSeenUntil = Math.max(broadcastsSeenUntil, seenUntil);
 		List<Entry> entries = new ArrayList<>();
 		for (JsonElement element : list) {
 			JsonObject broadcast = element.getAsJsonObject();
@@ -605,7 +649,18 @@ public final class Social {
 			entries.add(new Entry(id, ORBIT, broadcast.get("at").getAsDouble(), content, false));
 		}
 		entries.sort(Comparator.comparingDouble(Entry::at));
+		boolean read = false;
+		for (Entry entry : entries) {
+			if (entry.at() <= broadcastsSeenUntil) {
+				read |= seenBroadcasts.add(entry.id());
+			}
+		}
 		if (entries.equals(broadcasts)) {
+			if (read) {
+				saveMeta();
+				version++;
+			}
+			reportSeenBroadcasts();
 			return;
 		}
 		// One popup: the newest message not seen yet, if it is recent (not the history of a new computer).
@@ -625,6 +680,7 @@ public final class Social {
 		broadcasts = entries;
 		saveMeta();
 		version++;
+		reportSeenBroadcasts();
 	}
 
 	// ---------------------------------------------------------------- the account
@@ -652,6 +708,7 @@ public final class Social {
 		}
 		long now = System.currentTimeMillis();
 		PartyLink.get().tick(this);
+		dev.orbit.cosmetic.client.waypoint.PartyWaypoints.tick(this);
 		ServerParty.tick(this);
 		PartyVote.tick(this);
 		if (loaded) {
@@ -708,6 +765,10 @@ public final class Social {
 	private void switchAccount(UUID account) {
 		me = account;
 		friends = incoming = outgoing = blocked = List.of();
+		party = null;
+		openParties = Map.of();
+		partiesGoing = Set.of();
+		partiesSince = Double.MAX_VALUE;
 		blockedIds.clear();
 		unread = Map.of();
 		chats.clear();
@@ -732,6 +793,7 @@ public final class Social {
 			since = meta != null && meta.has("since") ? meta.get("since").getAsDouble() : 0;
 			encryptedChats.clear();
 			seenBroadcasts.clear();
+			broadcastsSeenUntil = 0;
 			broadcasts = new ArrayList<>();
 			if (meta != null && meta.get("broadcasts_seen") instanceof JsonArray seen) {
 				seen.forEach(id -> seenBroadcasts.add(id.getAsString()));
@@ -759,7 +821,7 @@ public final class Social {
 		UUID account = me;
 		OrbitClient.get().backend().socialCall("GET", "/broadcasts", null, result -> {
 			if (java.util.Objects.equals(account, me) && result.get("broadcasts") instanceof JsonArray list) {
-				applyBroadcasts(list);
+				applyBroadcasts(list, result.has("seen_until") ? result.get("seen_until").getAsDouble() : 0);
 			}
 		}, error -> {
 		});
@@ -843,6 +905,9 @@ public final class Social {
 			markSeen(viewing, true);
 		}
 		applyParty(state, first);
+		if (first) {
+			partiesSince = System.currentTimeMillis() / 1000.0;
+		}
 		if (state.get("me") instanceof JsonObject meJson && meJson.has("first_seen") && !meJson.get("first_seen").isJsonNull()) {
 			memberSince = meJson.get("first_seen").getAsDouble();
 		}
@@ -1227,7 +1292,10 @@ public final class Social {
 			chat.sort(Comparator.comparingDouble(Entry::at));
 			changed.add(friend);
 			boolean seen = message.has("seen") && !message.get("seen").isJsonNull();
-			if (!history && !seen && !deleted && content != null && !from.equals(me) && !friend.equals(viewing)) {
+			// (A party's invitation has its own notice, with a button to join: see applyParty.)
+			// One sent before this game followed the parties has only this one.
+			boolean invitation = content != null && content.has("party") && at > partiesSince;
+			if (!history && !seen && !deleted && content != null && !invitation && !from.equals(me) && !friend.equals(viewing)) {
 				news.put(friend, content);
 				senders.put(friend, from);
 			}

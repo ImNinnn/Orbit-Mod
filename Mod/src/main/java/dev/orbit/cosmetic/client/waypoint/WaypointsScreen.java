@@ -6,6 +6,7 @@ import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.settings.ui.Hotspot;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
+import dev.orbit.cosmetic.client.social.SocialPopups;
 import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.common.waypoint.Waypoint;
@@ -20,11 +21,16 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** This world's or server's waypoints, the nearest first: show or hide, change, remove, and add one here. */
+/**
+ * This world's or server's waypoints, the nearest first: show or hide, share with the party or not, change, remove,
+ * and add one here. The party's are among them, with the head of whose they are: those can only be shown or hidden.
+ */
 public final class WaypointsScreen extends OrbitScreen {
 	private static final int ROW = 26;
 	private int scroll;
 	private @Nullable Waypoint armed;
+	/** What the rows are made for (the order may change as the player moves, and the party's may come and go). */
+	private List<Waypoint> list = List.of();
 
 	public WaypointsScreen(@Nullable Screen parent) {
 		super(Component.translatable("orbit_cosmetic.waypoints.title"), parent);
@@ -51,10 +57,29 @@ public final class WaypointsScreen extends OrbitScreen {
 		LocalPlayer player = minecraft.player;
 		String dimension = Waypoints.dimension();
 		List<Waypoint> list = new ArrayList<>(Waypoints.here());
+		list.addAll(PartyWaypoints.here());
 		list.sort(Comparator.comparing((Waypoint waypoint) -> !waypoint.dimension.equals(dimension))
 			.thenComparing(waypoint -> waypoint.dimension)
 			.thenComparingDouble(waypoint -> player == null ? 0 : waypoint.distance(player.getX(), player.getY(), player.getZ())));
 		return list;
+	}
+
+	private static java.util.Set<java.util.UUID> ids(List<Waypoint> waypoints) {
+		return waypoints.stream().map(waypoint -> waypoint.id).collect(java.util.stream.Collectors.toSet());
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		List<Waypoint> now = sorted();
+		if (!ids(now).equals(ids(list))) {
+			rebuildWidgets();
+		} else if (now.stream().anyMatch(waypoint -> waypoint.owner != null)) {
+			// A member changed one (its name, say): the same rows, with what they are now.
+			java.util.Map<java.util.UUID, Waypoint> byId = new java.util.HashMap<>();
+			now.forEach(waypoint -> byId.put(waypoint.id, waypoint));
+			list = list.stream().map(waypoint -> byId.getOrDefault(waypoint.id, waypoint)).toList();
+		}
 	}
 
 	@Override
@@ -62,16 +87,30 @@ public final class WaypointsScreen extends OrbitScreen {
 		int[] panel = panel();
 		int x = panel[0] + 8;
 		int w = panel[2] - 16;
-		List<Waypoint> list = sorted();
+		list = sorted();
 		scroll = Clamp.clamp(scroll, 0, Math.max(0, list.size() - visible()));
 		for (int i = 0; i < visible() && scroll + i < list.size(); i++) {
-			Waypoint waypoint = list.get(scroll + i);
+			int row = scroll + i;
+			Waypoint waypoint = list.get(row);
 			int y = panel[1] + 26 + i * ROW;
 			Hotspot toggle = addRenderableWidget(new Hotspot(Component.translatable("orbit_cosmetic.waypoints.shown"), h -> {
+				if (waypoint.owner != null) {
+					PartyWaypoints.show(list.get(row), !list.get(row).shown);
+					return;
+				}
 				waypoint.shown = !waypoint.shown;
 				Waypoints.save();
 			}));
 			toggle.place(x + w - 70, y + 6, 22, 12);
+			if (waypoint.owner != null) {
+				continue;
+			}
+			addRenderableWidget(FlatButton.icon(x + w - 92, y + 3, 16, "party",
+				Component.translatable(waypoint.shared ? "orbit_cosmetic.waypoints.shared.on" : "orbit_cosmetic.waypoints.shared.off"), FlatButton.Style.SECONDARY, b -> {
+					waypoint.shared = !waypoint.shared;
+					Waypoints.save();
+					rebuildWidgets();
+				})).iconColor(waypoint.shared ? Theme.GREEN : Theme.FAINT);
 			addRenderableWidget(FlatButton.icon(x + w - 42, y + 3, 16, "edit", Component.translatable("orbit_cosmetic.waypoints.edit"), FlatButton.Style.SECONDARY,
 				b -> Compat.setScreen(new WaypointEditScreen(this, waypoint, false))));
 			addRenderableWidget(FlatButton.icon(x + w - 22, y + 3, 16, "trash",
@@ -120,7 +159,6 @@ public final class WaypointsScreen extends OrbitScreen {
 		graphics.text(font, title, panel[0] + 8, panel[1] + 9, Theme.TEXT, false);
 		int x = panel[0] + 8;
 		int w = panel[2] - 16;
-		List<Waypoint> list = sorted();
 		LocalPlayer player = minecraft.player;
 		String dimension = Waypoints.dimension();
 		if (list.isEmpty()) {
@@ -132,14 +170,23 @@ public final class WaypointsScreen extends OrbitScreen {
 			int y = panel[1] + 26 + i * ROW;
 			Theme.panel(graphics, x, y, w, ROW - 3, Theme.PANEL_2);
 			Waypoints.drawDiamond(graphics, x + 11, y + 11, 4, waypoint.color, waypoint.shown ? 0xFF : 0x60);
-			graphics.text(font, Theme.clip(font, Component.literal(waypoint.name), w - 110), x + 22, y + 3, waypoint.shown ? Theme.TEXT : Theme.FAINT, false);
+			if (waypoint.owner != null) {
+				SocialPopups.face(graphics, waypoint.owner, waypoint.ownerName, x + 3, y + 3, 7);
+			}
+			graphics.text(font, Theme.clip(font, Component.literal(waypoint.name), w - 122), x + 22, y + 3, waypoint.shown ? Theme.TEXT : Theme.FAINT, false);
 			String where = waypoint.x + ", " + waypoint.y + ", " + waypoint.z;
 			if (!waypoint.dimension.equals(dimension)) {
 				where += " · " + Waypoints.dimensionName(waypoint.dimension);
 			} else if (player != null) {
 				where += " · " + Waypoint.distanceText(waypoint.distance(player.getX(), player.getY(), player.getZ()));
 			}
-			graphics.text(font, Theme.clip(font, Component.literal(where), w - 110), x + 22, y + 13, Theme.MUTED, false);
+			if (waypoint.temporary) {
+				where += " · " + Component.translatable("orbit_cosmetic.waypoints.temporary.short").getString();
+			}
+			if (waypoint.owner != null) {
+				where += " · " + waypoint.ownerName;
+			}
+			graphics.text(font, Theme.clip(font, Component.literal(where), w - 122), x + 22, y + 13, Theme.MUTED, false);
 			Theme.toggleSwitch(graphics, x + w - 70, y + 6, waypoint.shown);
 		}
 		drawWidgets(graphics, mouseX, mouseY, partialTick);

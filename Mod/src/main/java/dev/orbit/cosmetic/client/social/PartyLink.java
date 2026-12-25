@@ -99,6 +99,7 @@ public final class PartyLink implements WebSocket.Listener {
 	private long sentAt;
 	private @Nullable String lastSent;
 	private final StringBuilder incoming = new StringBuilder();
+	private java.util.concurrent.CompletableFuture<?> sending = java.util.concurrent.CompletableFuture.completedFuture(null);
 
 	private PartyLink() {
 	}
@@ -142,6 +143,8 @@ public final class PartyLink implements WebSocket.Listener {
 					socket = opened;
 					retryDelay = 5_000;
 					lastSent = null;
+					sending = java.util.concurrent.CompletableFuture.completedFuture(null);
+					dev.orbit.cosmetic.client.waypoint.PartyWaypoints.sendAgain();
 				}, error -> {
 					connecting = false;
 					retryAt = System.currentTimeMillis() + retryDelay;
@@ -160,7 +163,7 @@ public final class PartyLink implements WebSocket.Listener {
 		}
 		sentAt = now;
 		lastSent = state;
-		open.sendText(state, true);
+		write(open, state);
 	}
 
 	/** This player's status effects (those whose icon shows), with their levels and time left. */
@@ -369,20 +372,26 @@ public final class PartyLink implements WebSocket.Listener {
 	}
 
 	/** A signal with what it carries (a vote's fields). */
-	void signal(String signal, JsonObject fields) {
+	public void signal(String signal, JsonObject fields) {
 		WebSocket open = socket;
 		if (open != null) {
 			JsonObject json = fields.deepCopy();
 			json.addProperty("type", "signal");
 			json.addProperty("signal", signal);
-			open.sendText(json.toString(), true);
+			write(open, json.toString());
 		}
+	}
+
+	/** One message at a time: the link refuses one while another is still going out. */
+	private void write(WebSocket open, String text) {
+		sending = sending.handle((done, error) -> null).thenCompose(ready -> open.sendText(text, true));
 	}
 
 	private void close() {
 		WebSocket open = socket;
 		socket = null;
 		statuses.clear();
+		dev.orbit.cosmetic.client.waypoint.PartyWaypoints.clear();
 		if (open != null) {
 			open.sendClose(WebSocket.NORMAL_CLOSURE, "left the party");
 		}
@@ -404,6 +413,8 @@ public final class PartyLink implements WebSocket.Listener {
 					if (signal.equals("sneak") || signal.equals("jump")) {
 						boolean on = message.has("on") && message.get("on").getAsBoolean();
 						Minecraft.getInstance().execute(() -> dev.orbit.cosmetic.client.lobby.Lobby.moved(player, signal, on));
+					} else if (signal.equals("waypoints")) {
+						Minecraft.getInstance().execute(() -> dev.orbit.cosmetic.client.waypoint.PartyWaypoints.received(player, name, message));
 					} else if (signal.startsWith("vote")) {
 						Minecraft.getInstance().execute(() -> PartyVote.signal(OrbitClient.get().social(), player, name, signal, message));
 					} else {
@@ -413,8 +424,12 @@ public final class PartyLink implements WebSocket.Listener {
 					Minecraft.getInstance().execute(() -> OrbitClient.get().backend().partyDressed());
 				} else if (type.equals("gone")) {
 					statuses.remove(player);
+					Minecraft.getInstance().execute(() -> dev.orbit.cosmetic.client.waypoint.PartyWaypoints.gone(player));
 				} else if (type.equals("status")) {
-					statuses.put(player, readStatus(message));
+					if (statuses.put(player, readStatus(message)) == null) {
+						// Someone new in the party: they do not have this player's waypoints yet.
+						dev.orbit.cosmetic.client.waypoint.PartyWaypoints.sendAgain();
+					}
 				}
 			} catch (RuntimeException e) {
 				OrbitClient.LOGGER.debug("Party: unreadable live message: {}", e.toString());

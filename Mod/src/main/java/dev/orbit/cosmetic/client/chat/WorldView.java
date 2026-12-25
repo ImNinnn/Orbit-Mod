@@ -40,6 +40,12 @@ public final class WorldView {
 	}
 
 
+	/** The way the camera looks: what is under the crosshair is along it. */
+	public static Vec3 look() {
+		Vector3fc forward = axes()[0];
+		return new Vec3(forward.x(), forward.y(), forward.z());
+	}
+
 	/** The projection the world was last drawn with (see ViewProjectionMixin), or null before the first frame. */
 	private static @Nullable Matrix4f projection;
 

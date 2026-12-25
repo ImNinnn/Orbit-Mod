@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Orbit's other keys (Controls, under Orbit): Host (H), Social (J), Screenshots (I), chat peek (Z: the whole chat
- * while held), and, not bound until the player binds them, the quick menu, showing or hiding every cosmetic, and
+ * while held), waypoints (N, and U and Y to place one where the crosshair points), and, not bound until the player binds them, the quick menu, showing or hiding every cosmetic, and
  * one key per emote wheel slot. The wardrobe (B), emote wheel (R) and zoom (C) keys are registered with the rest
  * of Orbit.
  */
@@ -30,6 +30,8 @@ public final class OrbitKeys {
 	private static KeyMapping hudProfile;
 	private static KeyMapping waypoints;
 	private static KeyMapping newWaypoint;
+	private static KeyMapping placeWaypoint;
+	private static KeyMapping placeTemporaryWaypoint;
 	/** The media component's play/pause, next and previous (unset: keyboards' own media keys already work). */
 	private static KeyMapping mediaPlayPause;
 	private static KeyMapping mediaNext;
@@ -50,6 +52,8 @@ public final class OrbitKeys {
 		hudProfile = key("hud_profile", InputConstants.UNKNOWN.getValue());
 		waypoints = key("waypoints", InputConstants.KEY_N);
 		newWaypoint = key("new_waypoint", InputConstants.UNKNOWN.getValue());
+		placeWaypoint = key("place_waypoint", InputConstants.KEY_U);
+		placeTemporaryWaypoint = key("place_temporary_waypoint", InputConstants.KEY_Y);
 		mediaPlayPause = key("media_play_pause", InputConstants.UNKNOWN.getValue());
 		mediaNext = key("media_next", InputConstants.UNKNOWN.getValue());
 		mediaPrevious = key("media_previous", InputConstants.UNKNOWN.getValue());
@@ -119,6 +123,16 @@ public final class OrbitKeys {
 		while (newWaypoint.consumeClick()) {
 			if (free && minecraft.player != null) {
 				Compat.setScreen(new dev.orbit.cosmetic.client.waypoint.WaypointEditScreen(null, dev.orbit.cosmetic.client.waypoint.Waypoints.create(), true));
+			}
+		}
+		while (placeWaypoint.consumeClick()) {
+			if (free) {
+				dev.orbit.cosmetic.client.waypoint.Waypoints.place(false);
+			}
+		}
+		while (placeTemporaryWaypoint.consumeClick()) {
+			if (free) {
+				dev.orbit.cosmetic.client.waypoint.Waypoints.place(true);
 			}
 		}
 		while (screenshots.consumeClick()) {

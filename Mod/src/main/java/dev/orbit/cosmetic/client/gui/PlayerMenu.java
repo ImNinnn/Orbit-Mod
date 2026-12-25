@@ -21,7 +21,7 @@ import java.util.UUID;
 
 /**
  * The menu of a player clicked in the main menu (the normal one or the lobby): what one can do with them, or with
- * oneself, and whom to bring into the party.
+ * oneself, and whom to start a party with.
  */
 public final class PlayerMenu {
 	private static final int WIDTH = 150;
@@ -60,8 +60,8 @@ public final class PlayerMenu {
 		lines.add(Map.entry(Component.translatable("orbit_cosmetic.menu.wardrobe"), () -> Compat.setScreen(new OrbitMenuScreen(screen))));
 		lines.add(Map.entry(Component.translatable("orbit_cosmetic.lobby.statistics"), () -> Compat.setScreen(new StatsScreen(screen))));
 		if (orbit.config().cloudAllowed()) {
-			if (canInvite()) {
-				lines.add(Map.entry(Component.translatable(social.party() == null ? "orbit_cosmetic.lobby.start" : "orbit_cosmetic.lobby.invite"), () -> openInvite(screen, x, y)));
+			if (canStart()) {
+				lines.add(Map.entry(Component.translatable("orbit_cosmetic.lobby.start"), () -> openStart(screen, x, y)));
 			}
 			if (social.party() != null) {
 				lines.add(Map.entry(Component.translatable("orbit_cosmetic.lobby.leave"), social::leaveParty));
@@ -80,61 +80,33 @@ public final class PlayerMenu {
 		}
 	}
 
-	/** Whether the player can bring someone in: a party of their own to come, their group's, or a friend's made a group. */
-	public static boolean canInvite() {
+	/** Whether the player can start a party (or join a friend's or a group's): not while in one. */
+	public static boolean canStart() {
 		Social social = OrbitClient.get().social();
-		Social.Party party = social.party();
-		if (!social.isLoaded()) {
-			return false;
-		}
-		Social.Group group = party == null ? null : social.group(party.chat());
-		return group == null || group.owner().equals(social.me()) && group.members().size() < Social.Group.MAX_MEMBERS;
+		return social.isLoaded() && social.party() == null;
 	}
 
-	/** Whom to start a party with, or to bring into it: the friends who are online (and the groups, for a new one). */
-	public static void openInvite(Screen screen, int x, int y) {
+	/** Whom to start a party with: a friend who is online, or a group. */
+	public static void openStart(Screen screen, int x, int y) {
 		Social social = OrbitClient.get().social();
-		boolean starting = social.party() == null;
 		List<Map.Entry<Component, Runnable>> lines = new ArrayList<>();
 		List<UUID> faces = new ArrayList<>();
 		for (Social.Person friend : social.friends()) {
-			if (!friend.online() || social.inParty(friend.uuid()) || lines.size() >= 10) {
-				continue;
+			if (friend.online() && lines.size() < 10) {
+				faces.add(friend.uuid());
+				lines.add(Map.entry(Component.literal(friend.name()), () -> social.startParty(friend.uuid())));
 			}
-			faces.add(friend.uuid());
-			lines.add(Map.entry(Component.literal(friend.name()), () -> invite(friend.uuid())));
 		}
-		if (starting) {
-			for (Social.Group group : social.groups()) {
-				if (lines.size() < 14) {
-					faces.add(group.id());
-					lines.add(Map.entry(Component.literal(group.title(social.me())), () -> social.startParty(group.id())));
-				}
+		for (Social.Group group : social.groups()) {
+			if (lines.size() < 14) {
+				faces.add(group.id());
+				lines.add(Map.entry(Component.literal(group.title(social.me())), () -> social.startParty(group.id())));
 			}
 		}
 		if (lines.isEmpty()) {
 			lines.add(Map.entry(Component.translatable("orbit_cosmetic.lobby.nobody"), () -> Compat.setScreen(new SocialScreen(screen))));
 		}
-		open(screen, Component.translatable(starting ? "orbit_cosmetic.lobby.start" : "orbit_cosmetic.lobby.invite"), x, y, lines, faces);
-	}
-
-	private static void invite(UUID friend) {
-		Social social = OrbitClient.get().social();
-		Social.Party party = social.party();
-		if (party == null) {
-			// The friend's chat gets an invitation to the party.
-			social.startParty(friend);
-			return;
-		}
-		Social.Group group = social.group(party.chat());
-		if (group != null) {
-			social.addGroupMember(group.id(), friend);
-			return;
-		}
-		// A party of two becomes a group's.
-		List<UUID> members = new ArrayList<>(List.of(friend));
-		party.members().stream().map(Social.Person::uuid).filter(id -> !id.equals(social.me())).forEach(members::add);
-		social.createGroup(members, "", social::startParty);
+		open(screen, Component.translatable("orbit_cosmetic.lobby.start"), x, y, lines, faces);
 	}
 
 	/** A click while a menu is open: a line does its action, anywhere else closes it. False when none is. */

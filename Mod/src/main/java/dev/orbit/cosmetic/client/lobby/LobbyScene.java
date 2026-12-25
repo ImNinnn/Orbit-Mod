@@ -668,7 +668,7 @@ final class LobbyScene {
 
 	// ---------------------------------------------------------------- where things are on the screen
 
-	/** A player on the screen: across, their head and feet; or (no id) where someone can be invited. */
+	/** A player on the screen: across, their head and feet; or (no id) where a party can be started. */
 	record Spot(@Nullable UUID id, String name, int x, int headY, int feetY) {
 	}
 
@@ -677,7 +677,7 @@ final class LobbyScene {
 		for (Member member : standing) {
 			out.add(spot(member.id, name(member.id), member.x, member.y + member.air, member.z, width, height));
 		}
-		if (dev.orbit.cosmetic.client.gui.PlayerMenu.canInvite() && standing.size() < 10) {
+		if (dev.orbit.cosmetic.client.gui.PlayerMenu.canStart() && standing.size() < 10) {
 			float[] at = place(standing.size());
 			out.add(spot(null, "", at[0], at[1], at[2], width, height));
 		}

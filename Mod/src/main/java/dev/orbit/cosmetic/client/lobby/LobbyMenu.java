@@ -483,7 +483,7 @@ public final class LobbyMenu {
 		Theme.dashed(graphics, spot.x() - size / 2, y, size, size, hot ? Theme.TEXT : Theme.FAINT);
 		Theme.icon(graphics, "plus", spot.x() - 4, y + 5, hot ? Theme.TEXT : Theme.MUTED);
 		if (hot) {
-			Component label = Component.translatable("orbit_cosmetic.lobby.invite");
+			Component label = Component.translatable("orbit_cosmetic.lobby.start");
 			int w = font.width(label);
 			graphics.fill(spot.x() - w / 2 - 3, y - 14, spot.x() + w / 2 + 3, y - 3, 0xF0141416);
 			graphics.text(font, label, spot.x() - w / 2, y - 12, Theme.TEXT, false);
@@ -540,7 +540,7 @@ public final class LobbyMenu {
 			return false;
 		}
 		if (spot.id() == null) {
-			PlayerMenu.openInvite(screen, (int) mouseX, (int) mouseY);
+			PlayerMenu.openStart(screen, (int) mouseX, (int) mouseY);
 		} else if (spot.id().equals(Minecraft.getInstance().getUser().getProfileId())) {
 			PlayerMenu.openOwn(screen, (int) mouseX, (int) mouseY);
 		} else {

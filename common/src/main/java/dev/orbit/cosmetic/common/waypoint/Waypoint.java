@@ -15,6 +15,15 @@ public final class Waypoint {
 	public int z;
 	public int color;
 	public boolean shown = true;
+	/** The player's party sees it too (while they play in the same place). */
+	public boolean shared = true;
+	/** Gone when the player gets there, or leaves the world. */
+	public boolean temporary;
+	/** For a temporary one: the player was away from it, so getting near it is arriving (not kept in files). */
+	public boolean leftBehind;
+	/** The party member it is from, and their name; null for the player's own. */
+	public @Nullable UUID owner;
+	public String ownerName = "";
 
 	public Waypoint(UUID id, String name, String dimension, int x, int y, int z, int color) {
 		this.id = id;
@@ -53,6 +62,7 @@ public final class Waypoint {
 		json.addProperty("z", z);
 		json.addProperty("color", color);
 		json.addProperty("shown", shown);
+		json.addProperty("shared", shared);
 		return json;
 	}
 
@@ -61,6 +71,7 @@ public final class Waypoint {
 			Waypoint waypoint = new Waypoint(UUID.fromString(json.get("id").getAsString()), json.get("name").getAsString(), json.get("dimension").getAsString(),
 				json.get("x").getAsInt(), json.get("y").getAsInt(), json.get("z").getAsInt(), json.get("color").getAsInt());
 			waypoint.shown = !json.has("shown") || json.get("shown").getAsBoolean();
+			waypoint.shared = !json.has("shared") || json.get("shared").getAsBoolean();
 			return waypoint;
 		} catch (RuntimeException e) {
 			return null;

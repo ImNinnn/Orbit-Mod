@@ -5,21 +5,28 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.orbit.cosmetic.client.Notifications;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.chat.WorldView;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
+import dev.orbit.cosmetic.client.social.SocialPopups;
 import dev.orbit.cosmetic.common.waypoint.Waypoint;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -96,14 +103,14 @@ public final class Waypoints {
 		return path.isEmpty() ? "" : Character.toUpperCase(path.charAt(0)) + path.substring(1);
 	}
 
-	/** The ones shown in this dimension, the nearest first. */
+	/** The ones shown in this dimension, the party's too, the nearest first. */
 	public static List<Waypoint> shown() {
 		LocalPlayer player = Minecraft.getInstance().player;
 		if (player == null) {
 			return List.of();
 		}
 		String dimension = dimension();
-		return here().stream().filter(waypoint -> waypoint.shown && waypoint.dimension.equals(dimension))
+		return java.util.stream.Stream.concat(here().stream(), PartyWaypoints.here().stream()).filter(waypoint -> waypoint.shown && waypoint.dimension.equals(dimension))
 			.sorted(Comparator.comparingDouble(waypoint -> waypoint.distance(player.getX(), player.getY(), player.getZ()))).toList();
 	}
 
@@ -114,8 +121,85 @@ public final class Waypoints {
 		int x = player == null ? 0 : (int) Math.floor(player.getX());
 		int y = player == null ? 64 : (int) Math.floor(player.getY());
 		int z = player == null ? 0 : (int) Math.floor(player.getZ());
-		return new Waypoint(UUID.randomUUID(), Component.translatable("orbit_cosmetic.waypoints.default", here.size() + 1).getString(), dimension(), x, y, z,
+		long kept = here.stream().filter(waypoint -> !waypoint.temporary).count();
+		return new Waypoint(UUID.randomUUID(), Component.translatable("orbit_cosmetic.waypoints.default", kept + 1).getString(), dimension(), x, y, z,
 			COLORS[here.size() % COLORS.length]);
+	}
+
+	// ---------------------------------------------------------------- quick and temporary ones
+
+	/** How near a temporary waypoint the player has arrived (blocks). */
+	private static final double ARRIVED = 4;
+	private static @Nullable Object connection;
+	private static boolean wasDead;
+
+	/** Places one where the crosshair points to, however far that is in the loaded world. */
+	public static void place(boolean temporary) {
+		Minecraft minecraft = Minecraft.getInstance();
+		LocalPlayer player = minecraft.player;
+		if (player == null || minecraft.level == null) {
+			return;
+		}
+		// From the camera, as the crosshair is (in third person it is not where the player looks from).
+		Vec3 eye = WorldView.eye();
+		double reach = Math.max(128, minecraft.options.getEffectiveRenderDistance() * 16);
+		boolean inFluid = !minecraft.level.getFluidState(BlockPos.containing(eye)).isEmpty();
+		BlockHitResult hit = minecraft.level.clip(new ClipContext(eye, eye.add(WorldView.look().scale(reach)), ClipContext.Block.OUTLINE,
+			inFluid ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY, player));
+		if (hit.getType() == HitResult.Type.MISS) {
+			Notifications.info(Component.translatable("orbit_cosmetic.waypoints.nothing"), Component.translatable("orbit_cosmetic.waypoints.nothing.detail"));
+			return;
+		}
+		Waypoint waypoint = create();
+		// In front of the face pointed at: on the ground, where someone would stand.
+		BlockPos at = hit.getBlockPos().relative(hit.getDirection());
+		waypoint.x = at.getX();
+		waypoint.y = at.getY();
+		waypoint.z = at.getZ();
+		if (temporary) {
+			waypoint.temporary = true;
+			waypoint.name = Component.translatable("orbit_cosmetic.waypoints.temporary").getString();
+		}
+		add(waypoint);
+		if (!OrbitClient.get().config().waypointsInWorld) {
+			// It does not show in the world: said instead.
+			Notifications.info(Component.literal(waypoint.name), Component.literal(waypoint.x + ", " + waypoint.y + ", " + waypoint.z));
+		}
+	}
+
+	/** Every tick: temporary ones go when the player gets there or leaves the world, and a death may leave one. */
+	public static void tick() {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.getConnection() != connection) {
+			connection = minecraft.getConnection();
+			wasDead = false;
+			ALL.values().forEach(list -> list.removeIf(waypoint -> waypoint.temporary));
+		}
+		LocalPlayer player = minecraft.player;
+		if (player == null || minecraft.level == null) {
+			return;
+		}
+		boolean dead = player.isDeadOrDying();
+		if (dead && !wasDead && OrbitClient.get().config().deathWaypoint) {
+			Waypoint waypoint = create();
+			waypoint.temporary = true;
+			waypoint.name = Component.translatable("orbit_cosmetic.waypoints.death").getString();
+			add(waypoint);
+		}
+		wasDead = dead;
+		if (dead) {
+			return;
+		}
+		String dimension = dimension();
+		here().removeIf(waypoint -> {
+			if (!waypoint.temporary) {
+				return false;
+			}
+			boolean near = waypoint.dimension.equals(dimension) && waypoint.distance(player.getX(), player.getY(), player.getZ()) < ARRIVED;
+			// One placed right here (or where the player died) waits until they went away once.
+			waypoint.leftBehind |= !near;
+			return near && waypoint.leftBehind;
+		});
 	}
 
 	public static void add(Waypoint waypoint) {
@@ -162,9 +246,9 @@ public final class Waypoints {
 		load();
 		JsonObject root = new JsonObject();
 		ALL.forEach((place, list) -> {
-			if (!list.isEmpty()) {
-				JsonArray array = new JsonArray();
-				list.forEach(waypoint -> array.add(waypoint.toJson()));
+			JsonArray array = new JsonArray();
+			list.stream().filter(waypoint -> !waypoint.temporary).forEach(waypoint -> array.add(waypoint.toJson()));
+			if (!array.isEmpty()) {
 				root.add(place, array);
 			}
 		});
@@ -211,12 +295,17 @@ public final class Waypoints {
 		drawDiamond(graphics, x, y - 7, 5, waypoint.color, named ? 0xFF : 0xC0);
 		String letter = waypoint.name.isBlank() ? "" : new String(Character.toChars(waypoint.name.strip().codePointAt(0))).toUpperCase(Locale.ROOT);
 		graphics.text(font, letter, x - font.width(letter) / 2, y - 11, 0xFFFFFFFF, true);
+		if (waypoint.owner != null) {
+			// A party member's: their head on its top left corner.
+			graphics.fill(x - 10, y - 16, x - 2, y - 8, 0xFF141416);
+			SocialPopups.face(graphics, waypoint.owner, waypoint.ownerName, x - 9, y - 15, 6);
+		}
 		String text = Waypoint.distanceText(distance);
 		if (named) {
 			String name = font.plainSubstrByWidth(waypoint.name, 140);
 			int w = font.width(name) + 6;
-			graphics.fill(x - w / 2, y - 26, x - w / 2 + w, y - 15, 0x90000000);
-			graphics.text(font, name, x - w / 2 + 3, y - 24, 0xFFFFFFFF, false);
+			graphics.fill(x - w / 2, y - 28, x - w / 2 + w, y - 17, 0x90000000);
+			graphics.text(font, name, x - w / 2 + 3, y - 26, 0xFFFFFFFF, false);
 		}
 		int w = font.width(text);
 		graphics.text(font, text, x - w / 2, y + 1, named ? 0xFFFFFFFF : 0xB0FFFFFF, true);

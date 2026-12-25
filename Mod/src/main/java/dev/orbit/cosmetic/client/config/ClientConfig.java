@@ -52,6 +52,10 @@ public final class ClientConfig {
 	/** What players write in the game's chat shows over their heads. */
 	public boolean chatBubbles = false;
 	public boolean waypointsInWorld = true;
+	/** The player's party sees their waypoints (each can be kept to oneself as well). */
+	public boolean shareWaypoints = true;
+	/** Dying leaves a temporary waypoint there. */
+	public boolean deathWaypoint = false;
 	/** Compared mod lists as one list with who has each mod (or side by side, a column per player). */
 	public boolean modCompareCombined = false;
 	/** Cosmetics on players further away than this many blocks are not rendered. */
