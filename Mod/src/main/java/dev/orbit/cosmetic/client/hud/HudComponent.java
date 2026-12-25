@@ -1038,7 +1038,7 @@ public final class HudComponent {
 		}
 		int y = 3;
 		for (Waypoint waypoint : locations) {
-			dev.orbit.cosmetic.client.waypoint.Waypoints.drawDiamond(graphics, 9, y + 4, 2, waypoint.color, 0xFF);
+			dev.orbit.cosmetic.client.waypoint.Waypoints.drawIcon(graphics, 9, y + 4, 2, waypoint, 0xFF);
 			double px = player == null ? 0 : player.getX();
 			double py = player == null ? 64 : player.getY();
 			double pz = player == null ? 0 : player.getZ();
@@ -1160,7 +1160,7 @@ public final class HudComponent {
 			int px = Math.round(w / 2F + delta * perDegree);
 			// Out of what it shows: smaller, at that end.
 			boolean inside = px >= 4 && px <= w - 4;
-			dev.orbit.cosmetic.client.waypoint.Waypoints.drawDiamond(graphics, Clamp.clamp(px, 4, w - 4), y, inside ? 2 : 1, waypoint.color, inside ? 0xFF : 0x90);
+			dev.orbit.cosmetic.client.waypoint.Waypoints.drawIcon(graphics, Clamp.clamp(px, 4, w - 4), y, inside ? 2 : 1, waypoint, inside ? 0xFF : 0x90);
 		}
 	}
 

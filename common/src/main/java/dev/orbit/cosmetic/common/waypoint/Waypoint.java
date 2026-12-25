@@ -19,6 +19,8 @@ public final class Waypoint {
 	public boolean shared = true;
 	/** Gone when the player gets there, or leaves the world. */
 	public boolean temporary;
+	/** Where the player died: a skull marks it. */
+	public boolean death;
 	/** For a temporary one: the player was away from it, so getting near it is arriving (not kept in files). */
 	public boolean leftBehind;
 	/** The party member it is from, and their name; null for the player's own. */
@@ -63,6 +65,9 @@ public final class Waypoint {
 		json.addProperty("color", color);
 		json.addProperty("shown", shown);
 		json.addProperty("shared", shared);
+		if (death) {
+			json.addProperty("death", true);
+		}
 		return json;
 	}
 
@@ -72,6 +77,7 @@ public final class Waypoint {
 				json.get("x").getAsInt(), json.get("y").getAsInt(), json.get("z").getAsInt(), json.get("color").getAsInt());
 			waypoint.shown = !json.has("shown") || json.get("shown").getAsBoolean();
 			waypoint.shared = !json.has("shared") || json.get("shared").getAsBoolean();
+			waypoint.death = json.has("death") && json.get("death").getAsBoolean();
 			return waypoint;
 		} catch (RuntimeException e) {
 			return null;

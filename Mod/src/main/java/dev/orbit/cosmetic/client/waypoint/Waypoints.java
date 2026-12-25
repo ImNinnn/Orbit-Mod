@@ -183,6 +183,8 @@ public final class Waypoints {
 		if (dead && !wasDead && OrbitClient.get().config().deathWaypoint) {
 			Waypoint waypoint = create();
 			waypoint.temporary = true;
+			waypoint.death = true;
+			waypoint.color = 0xFFFFFF;
 			waypoint.name = Component.translatable("orbit_cosmetic.waypoints.death").getString();
 			add(waypoint);
 		}
@@ -292,8 +294,8 @@ public final class Waypoints {
 	}
 
 	private static void drawMark(OrbitGraphics graphics, Font font, Waypoint waypoint, int x, int y, double distance, boolean named) {
-		drawDiamond(graphics, x, y - 7, 5, waypoint.color, named ? 0xFF : 0xC0);
-		String letter = waypoint.name.isBlank() ? "" : new String(Character.toChars(waypoint.name.strip().codePointAt(0))).toUpperCase(Locale.ROOT);
+		drawIcon(graphics, x, y - 7, 5, waypoint, named ? 0xFF : 0xC0);
+		String letter = waypoint.death || waypoint.name.isBlank() ? "" : new String(Character.toChars(waypoint.name.strip().codePointAt(0))).toUpperCase(Locale.ROOT);
 		graphics.text(font, letter, x - font.width(letter) / 2, y - 11, 0xFFFFFFFF, true);
 		if (waypoint.owner != null) {
 			// A party member's: their head on its top left corner.
@@ -311,8 +313,57 @@ public final class Waypoints {
 		graphics.text(font, text, x - w / 2, y + 1, named ? 0xFFFFFFFF : 0xB0FFFFFF, true);
 	}
 
+	private static final String[] SKULL = {
+		".#######.",
+		"#########",
+		"#########",
+		"#..###..#",
+		"#..###..#",
+		"####.####",
+		".#######.",
+		".#.#.#.#.",
+		".#.#.#.#."};
+	private static final String[] SMALL_SKULL = {
+		".###.",
+		"#####",
+		"#.#.#",
+		".###.",
+		".#.#."};
+
+	/** A waypoint's icon around a place, about {@code size} pixels each way: a diamond, or a skull where someone died. */
+	public static void drawIcon(OrbitGraphics graphics, int x, int y, int size, Waypoint waypoint, int alpha) {
+		if (!waypoint.death) {
+			drawDiamond(graphics, x, y, size, waypoint.color, alpha);
+			return;
+		}
+		String[] skull = size < 4 ? SMALL_SKULL : SKULL;
+		int left = x - skull.length / 2;
+		int top = y - skull.length / 2;
+		if (size >= 4) {
+			// A dark edge (which fills the eyes too), so it stands out from sky and snow.
+			int dark = 0x141416 | alpha << 24;
+			drawPixels(graphics, skull, left - 1, top, dark);
+			drawPixels(graphics, skull, left + 1, top, dark);
+			drawPixels(graphics, skull, left, top - 1, dark);
+			drawPixels(graphics, skull, left, top + 1, dark);
+		}
+		drawPixels(graphics, skull, left, top, waypoint.color | alpha << 24);
+	}
+
+	private static void drawPixels(OrbitGraphics graphics, String[] rows, int x, int y, int color) {
+		for (int row = 0; row < rows.length; row++) {
+			String line = rows[row];
+			for (int from = line.indexOf('#'); from >= 0; ) {
+				int to = line.indexOf('.', from);
+				to = to < 0 ? line.length() : to;
+				graphics.fill(x + from, y + row, x + to, y + row + 1, color);
+				from = line.indexOf('#', to);
+			}
+		}
+	}
+
 	/** A diamond around a place, {@code size} pixels each way. */
-	public static void drawDiamond(OrbitGraphics graphics, int x, int y, int size, int color, int alpha) {
+	private static void drawDiamond(OrbitGraphics graphics, int x, int y, int size, int color, int alpha) {
 		for (int row = -size; row <= size; row++) {
 			int half = size - Math.abs(row);
 			graphics.fill(x - half, y + row, x + half + 1, y + row + 1, color & 0xFFFFFF | alpha << 24);

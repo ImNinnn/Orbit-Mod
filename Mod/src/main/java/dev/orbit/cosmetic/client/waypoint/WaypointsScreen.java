@@ -169,7 +169,7 @@ public final class WaypointsScreen extends OrbitScreen {
 			Waypoint waypoint = list.get(scroll + i);
 			int y = panel[1] + 26 + i * ROW;
 			Theme.panel(graphics, x, y, w, ROW - 3, Theme.PANEL_2);
-			Waypoints.drawDiamond(graphics, x + 11, y + 11, 4, waypoint.color, waypoint.shown ? 0xFF : 0x60);
+			Waypoints.drawIcon(graphics, x + 11, y + 11, 4, waypoint, waypoint.shown ? 0xFF : 0x60);
 			if (waypoint.owner != null) {
 				SocialPopups.face(graphics, waypoint.owner, waypoint.ownerName, x + 3, y + 3, 7);
 			}
