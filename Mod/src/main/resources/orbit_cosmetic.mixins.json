@@ -13,6 +13,7 @@
 		"AbstractWidgetAccessor",
 		"AvatarRendererMixin",
 		"AvatarRenderStateMixin",
+		"BiomeManagerAccessor",
 		"BossHealthOverlayAccessor",
 		"FoodDataAccessor",
 		"CameraMixin",

@@ -221,6 +221,7 @@ public final class OrbitClient {
 			registry.releaseAll();
 		});
 		MenuPlayer.register();
+		dev.orbit.cosmetic.client.map.WorldMap.register();
 		TermsScreen.register();
 		dev.orbit.cosmetic.client.gui.TutorialScreen.register();
 		dev.orbit.cosmetic.client.gui.servers.ServerTabs.register();
@@ -426,6 +427,7 @@ public final class OrbitClient {
 		dev.orbit.cosmetic.client.gui.MenuPlayer.tick();
 		OrbitKeys.tick(minecraft);
 		dev.orbit.cosmetic.client.waypoint.Waypoints.tick();
+		dev.orbit.cosmetic.client.map.WorldMap.tick();
 		DiscordPresence.tick(minecraft);
 		DiscordVoice.tick(minecraft);
 		while (openMenu.consumeClick()) {

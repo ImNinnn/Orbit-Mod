@@ -67,7 +67,7 @@ public final class Waypoints {
 	}
 
 	/** The world or server being played; empty outside one. */
-	private static String place() {
+	public static String place() {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft.level == null) {
 			return "";

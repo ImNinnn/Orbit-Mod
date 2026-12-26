@@ -91,6 +91,8 @@ public final class OrbitSettingsPages {
 				ClientConfig config = config();
 				page.toggle("emojis", () -> config.emojis, v -> config.emojis = v).resetsTo(defaults().emojis);
 				page.toggle("chat_bubbles", () -> config.chatBubbles, v -> config.chatBubbles = v).resetsTo(defaults().chatBubbles);
+				page.toggle("world_map", dev.orbit.cosmetic.client.map.WorldMap::enabled, v -> config.worldMap = v).resetsTo(!dev.orbit.cosmetic.client.map.WorldMap.otherMapMod());
+				page.choice("map_style", dev.orbit.cosmetic.common.map.MapStyle.values(), () -> config.mapStyle, v -> config.mapStyle = v).resetsTo(defaults().mapStyle);
 				page.toggle("waypoints_in_world", () -> config.waypointsInWorld, v -> config.waypointsInWorld = v).resetsTo(defaults().waypointsInWorld);
 				page.toggle("death_waypoint", () -> config.deathWaypoint, v -> config.deathWaypoint = v).resetsTo(defaults().deathWaypoint);
 				page.toggle("menu_player", () -> config.menuPlayer, v -> config.menuPlayer = v).resetsTo(defaults().menuPlayer);

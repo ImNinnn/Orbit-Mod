@@ -52,6 +52,11 @@ public final class ClientConfig {
 	/** What players write in the game's chat shows over their heads. */
 	public boolean chatBubbles = false;
 	public boolean waypointsInWorld = true;
+	/** The world map: records where one goes, N opens it. Null: on, unless another map mod is installed. */
+	public @org.jspecify.annotations.Nullable Boolean worldMap;
+	public dev.orbit.cosmetic.common.map.MapStyle mapStyle = dev.orbit.cosmetic.common.map.MapStyle.ACCURATE;
+	/** Under a roof the map shows the cave (the map screen's button switches it). */
+	public boolean mapCaves = true;
 	/** The player's party sees their waypoints (each can be kept to oneself as well). */
 	public boolean shareWaypoints = true;
 	/** Dying leaves a temporary waypoint there. */

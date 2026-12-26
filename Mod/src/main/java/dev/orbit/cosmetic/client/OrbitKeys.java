@@ -66,6 +66,11 @@ public final class OrbitKeys {
 		return OrbitPlatform.key(name, key);
 	}
 
+	/** Opens the world map (the waypoints while the map is off). */
+	public static KeyMapping waypointsKey() {
+		return waypoints;
+	}
+
 	public static KeyMapping quickMenuKey() {
 		return quickMenu;
 	}
@@ -117,7 +122,8 @@ public final class OrbitKeys {
 		}
 		while (waypoints.consumeClick()) {
 			if (free && minecraft.player != null) {
-				Compat.setScreen(new dev.orbit.cosmetic.client.waypoint.WaypointsScreen(null));
+				Compat.setScreen(dev.orbit.cosmetic.client.map.WorldMap.enabled() ? new dev.orbit.cosmetic.client.map.WorldMapScreen(null)
+					: new dev.orbit.cosmetic.client.waypoint.WaypointsScreen(null));
 			}
 		}
 		while (newWaypoint.consumeClick()) {
