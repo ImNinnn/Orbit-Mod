@@ -1,6 +1,5 @@
 package dev.orbit.cosmetic.client.map;
 
-import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.waypoint.Waypoints;
 import dev.orbit.cosmetic.common.map.MapStyle;
 import dev.orbit.cosmetic.common.waypoint.Waypoint;

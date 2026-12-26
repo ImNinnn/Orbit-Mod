@@ -10,7 +10,6 @@ import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.chat.WorldView;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.settings.gfx.OrbitGraphics;
-import dev.orbit.settings.ui.Theme;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import dev.orbit.cosmetic.client.social.SocialPopups;
 import dev.orbit.cosmetic.common.waypoint.Waypoint;

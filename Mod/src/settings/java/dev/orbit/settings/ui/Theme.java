@@ -348,12 +348,12 @@ public final class Theme {
 		return Component.literal(plain.substring(0, keep) + ellipsis).withStyle(text.getStyle()).getVisualOrderText();
 	}
 
-	/** Mixes two ARGB colors. */
 	/** Whether a colour is light (text in it gets a shadow; text on it is dark). */
 	public static boolean isLight(int color) {
 		return ((color >> 16 & 0xFF) * 299 + (color >> 8 & 0xFF) * 587 + (color & 0xFF) * 114) / 1000 > 128;
 	}
 
+	/** Mixes two ARGB colors. */
 	public static int mix(int a, int b, float t) {
 		int alpha = Math.round(((a >>> 24) & 0xFF) * (1 - t) + ((b >>> 24) & 0xFF) * t);
 		int red = Math.round(((a >> 16) & 0xFF) * (1 - t) + ((b >> 16) & 0xFF) * t);
