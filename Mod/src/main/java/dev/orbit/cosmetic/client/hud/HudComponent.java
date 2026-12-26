@@ -61,6 +61,8 @@ public final class HudComponent {
 		BIOME(true),
 		/** The dimension the player is in. */
 		DIMENSION(true),
+		/** The weather over the player, with its icon (see Weather). */
+		WEATHER(true),
 		LOOKING_AT(true),
 		LAST_HIT(true),
 		PARTY(false, "full", "compact", "vanilla"),
@@ -466,6 +468,7 @@ public final class HudComponent {
 			case LOCATIONS -> 120;
 			case ENTITIES -> 120;
 			case MINIMAP -> map.round ? Math.min(map.width, map.height) : map.width;
+			case WEATHER -> steady(font.width(weather().label()) + 26);
 			case BATTERY -> Math.max(40, font.width(batteryText()) + 30);
 			case CHAT_TABS -> sample ? 150 : chatBounds()[2];
 			case SCOREBOARD, EFFECTS -> sample ? VanillaHud.sampleSize(this)[0] : restyleBounds()[2];
@@ -483,7 +486,7 @@ public final class HudComponent {
 	public int height() {
 		return switch (type) {
 			case FPS -> snug() ? 9 : 14;
-			case TIME, BIOME, DIMENSION -> 14;
+			case TIME, BIOME, DIMENSION, WEATHER -> 14;
 			case COORDINATES -> is("line") ? 14 : 34;
 			case ROTATION -> is("line") ? 14 : 34;
 			case KEYSTROKES -> is("all_keys") ? 16 : 64;
@@ -635,6 +638,7 @@ public final class HudComponent {
 			case LOCATIONS -> !locations().isEmpty();
 			case ENTITIES -> !nearEntities().isEmpty();
 			case MINIMAP -> dev.orbit.cosmetic.client.map.Minimap.available();
+			case WEATHER -> Weather.now() != null;
 			case BATTERY -> Battery.state().percent() >= 0 && Battery.state().percent() <= batteryMost;
 			// The chat itself is drawn in its place.
 			case CHAT_TABS, SCOREBOARD, EFFECTS -> false;
@@ -838,6 +842,12 @@ public final class HudComponent {
 			case NOTES -> drawNote(graphics, font);
 			case LOCATIONS -> drawLocations(graphics, font);
 			case ENTITIES -> drawEntities(graphics, font, screenX, screenY, scale);
+			case WEATHER -> {
+				drawFrame(graphics, 0, 0, w, h, 1);
+				Weather weather = weather();
+				weather.draw(graphics, 6, 3);
+				graphics.text(font, weather.label(), 20, 3, text(), !background);
+			}
 			case BATTERY -> drawBattery(graphics, font);
 			case CHAT_TABS -> {
 				// In a world the chat itself is there.
@@ -1143,6 +1153,12 @@ public final class HudComponent {
 			graphics.text(font, distance, dx, y + 4, Theme.MUTED, false);
 			y += 17;
 		}
+	}
+
+	/** The weather now, or rain as an example. */
+	private Weather weather() {
+		Weather now = sample ? null : Weather.now();
+		return now == null ? Weather.RAIN : now;
 	}
 
 	private String batteryText() {

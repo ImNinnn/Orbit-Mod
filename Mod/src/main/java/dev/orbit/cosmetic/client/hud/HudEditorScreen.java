@@ -407,7 +407,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		PLAYER("player", HudComponent.Type.ARMOR, HudComponent.Type.ITEM, HudComponent.Type.ITEM_COUNT, HudComponent.Type.SPACE_LEFT, HudComponent.Type.INVENTORY, HudComponent.Type.PAPERDOLL,
 			HudComponent.Type.PLAYER_NAME, HudComponent.Type.KEYSTROKES, HudComponent.Type.CPS_MOUSE),
 		WORLD("web", HudComponent.Type.LOOKING_AT, HudComponent.Type.LAST_HIT, HudComponent.Type.ENTITIES, HudComponent.Type.LOCATIONS, HudComponent.Type.BIOME,
-			HudComponent.Type.DIMENSION),
+			HudComponent.Type.DIMENSION, HudComponent.Type.WEATHER),
 		SOCIAL("social", HudComponent.Type.CHAT_TABS, HudComponent.Type.CHAT, HudComponent.Type.PARTY, HudComponent.Type.DISCORD),
 		MEDIA("speaker", HudComponent.Type.MEDIA, HudComponent.Type.RECORDING, HudComponent.Type.NOTES);
 
