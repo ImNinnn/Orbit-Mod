@@ -193,6 +193,8 @@ public final class Waypoints {
 			return;
 		}
 		String dimension = dimension();
+		settle(here(), dimension, player);
+		settle(PartyWaypoints.here(), dimension, player);
 		here().removeIf(waypoint -> {
 			if (!waypoint.temporary) {
 				return false;
@@ -202,6 +204,22 @@ public final class Waypoints {
 			waypoint.leftBehind |= !near;
 			return near && waypoint.leftBehind;
 		});
+	}
+
+	/** Those without a height yet go up and down with the player, until the map knows the ground there. */
+	private static void settle(List<Waypoint> waypoints, String dimension, LocalPlayer player) {
+		boolean settled = false;
+		for (Waypoint waypoint : waypoints) {
+			if (waypoint.floating && waypoint.dimension.equals(dimension)) {
+				Integer ground = dev.orbit.cosmetic.client.map.WorldMap.ground(waypoint.x, waypoint.z);
+				waypoint.y = ground == null ? player.getBlockY() : ground + 1;
+				waypoint.floating = ground == null;
+				settled |= ground != null && waypoint.owner == null;
+			}
+		}
+		if (settled) {
+			save();
+		}
 	}
 
 	public static void add(Waypoint waypoint) {
@@ -363,7 +381,7 @@ public final class Waypoints {
 	}
 
 	/** A diamond around a place, {@code size} pixels each way. */
-	private static void drawDiamond(OrbitGraphics graphics, int x, int y, int size, int color, int alpha) {
+	public static void drawDiamond(OrbitGraphics graphics, int x, int y, int size, int color, int alpha) {
 		for (int row = -size; row <= size; row++) {
 			int half = size - Math.abs(row);
 			graphics.fill(x - half, y + row, x + half + 1, y + row + 1, color & 0xFFFFFF | alpha << 24);

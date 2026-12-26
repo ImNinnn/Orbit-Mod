@@ -71,7 +71,7 @@ public final class WaypointEditScreen extends OrbitScreen {
 		field(0, x, panel[1] + 38, w, "orbit_cosmetic.waypoints.name", waypoint.name, 48);
 		int third = (w - 12) / 3;
 		field(1, x, panel[1] + 72, third, "orbit_cosmetic.waypoints.x", String.valueOf(waypoint.x), 9);
-		field(2, x + third + 6, panel[1] + 72, third, "orbit_cosmetic.waypoints.y", String.valueOf(waypoint.y), 9);
+		field(2, x + third + 6, panel[1] + 72, third, "orbit_cosmetic.waypoints.y", waypoint.floating ? "~" : String.valueOf(waypoint.y), 9);
 		field(3, x + 2 * (third + 6), panel[1] + 72, third, "orbit_cosmetic.waypoints.z", String.valueOf(waypoint.z), 9);
 		int chosen = color == null ? waypoint.color : color.color();
 		color = new ColorRow(font, x, panel[1] + 94, chosen, Waypoints.COLORS, picked -> {
@@ -95,8 +95,13 @@ public final class WaypointEditScreen extends OrbitScreen {
 		}
 	}
 
+	/** "~": wherever the ground is, once it is seen. */
+	private boolean floating() {
+		return boxes[2].getValue().strip().equals("~");
+	}
+
 	private boolean valid() {
-		return !boxes[0].getValue().isBlank() && number(boxes[1].getValue()) != null && number(boxes[2].getValue()) != null && number(boxes[3].getValue()) != null;
+		return !boxes[0].getValue().isBlank() && number(boxes[1].getValue()) != null && (floating() || number(boxes[2].getValue()) != null) && number(boxes[3].getValue()) != null;
 	}
 
 	private void save() {
@@ -105,7 +110,10 @@ public final class WaypointEditScreen extends OrbitScreen {
 		}
 		waypoint.name = boxes[0].getValue().strip();
 		waypoint.x = number(boxes[1].getValue());
-		waypoint.y = number(boxes[2].getValue());
+		waypoint.floating = floating();
+		if (!waypoint.floating) {
+			waypoint.y = number(boxes[2].getValue());
+		}
 		waypoint.z = number(boxes[3].getValue());
 		waypoint.color = color.color();
 		waypoint.shared = shared;

@@ -21,6 +21,8 @@ public final class Waypoint {
 	public boolean temporary;
 	/** Where the player died: a skull marks it. */
 	public boolean death;
+	/** Placed where the map knows nothing: at the player's own height ("~") until the ground there is seen. */
+	public boolean floating;
 	/** For a temporary one: the player was away from it, so getting near it is arriving (not kept in files). */
 	public boolean leftBehind;
 	/** The party member it is from, and their name; null for the player's own. */
@@ -35,6 +37,11 @@ public final class Waypoint {
 		this.y = y;
 		this.z = z;
 		this.color = color & 0xFFFFFF;
+	}
+
+	/** "10, 64, -20", or "10, ~, -20" while its height is not known. */
+	public String place() {
+		return x + ", " + (floating ? "~" : y) + ", " + z;
 	}
 
 	public double distance(double px, double py, double pz) {
@@ -68,6 +75,9 @@ public final class Waypoint {
 		if (death) {
 			json.addProperty("death", true);
 		}
+		if (floating) {
+			json.addProperty("floating", true);
+		}
 		return json;
 	}
 
@@ -78,6 +88,7 @@ public final class Waypoint {
 			waypoint.shown = !json.has("shown") || json.get("shown").getAsBoolean();
 			waypoint.shared = !json.has("shared") || json.get("shared").getAsBoolean();
 			waypoint.death = json.has("death") && json.get("death").getAsBoolean();
+			waypoint.floating = json.has("floating") && json.get("floating").getAsBoolean();
 			return waypoint;
 		} catch (RuntimeException e) {
 			return null;

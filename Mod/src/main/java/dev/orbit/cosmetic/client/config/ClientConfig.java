@@ -57,6 +57,8 @@ public final class ClientConfig {
 	public dev.orbit.cosmetic.common.map.MapStyle mapStyle = dev.orbit.cosmetic.common.map.MapStyle.ACCURATE;
 	/** Under a roof the map shows the cave (the map screen's button switches it). */
 	public boolean mapCaves = true;
+	/** The map shows the waypoints (its button hides them). */
+	public boolean mapWaypoints = true;
 	/** The player's party sees their waypoints (each can be kept to oneself as well). */
 	public boolean shareWaypoints = true;
 	/** Dying leaves a temporary waypoint there. */

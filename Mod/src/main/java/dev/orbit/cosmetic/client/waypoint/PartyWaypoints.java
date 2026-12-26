@@ -75,6 +75,10 @@ public final class PartyWaypoints {
 				json.remove("shown");
 				json.remove("shared");
 				json.addProperty("temporary", waypoint.temporary);
+				if (waypoint.floating) {
+					// (It goes up and down with this player: not worth telling each time.)
+					json.addProperty("y", 64);
+				}
 				list.add(json);
 			}
 		}

@@ -46,7 +46,8 @@ public final class PlayerMenu {
 		open = null;
 	}
 
-	private static void open(Screen screen, Component title, int x, int y, List<Map.Entry<Component, Runnable>> lines, List<UUID> faces) {
+	/** Any menu of this look: its lines, with a head before each of the first ones when given. */
+	public static void open(Screen screen, Component title, int x, int y, List<Map.Entry<Component, Runnable>> lines, List<UUID> faces) {
 		int h = lines.size() * ROW + 20;
 		open = new Open(screen, title, Clamp.clamp(x, 4, Math.max(4, screen.width - WIDTH - 4)), Clamp.clamp(y, 4, Math.max(4, screen.height - h - 4)), lines, faces);
 	}

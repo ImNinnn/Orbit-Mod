@@ -174,7 +174,7 @@ public final class WaypointsScreen extends OrbitScreen {
 				SocialPopups.face(graphics, waypoint.owner, waypoint.ownerName, x + 3, y + 3, 7);
 			}
 			graphics.text(font, Theme.clip(font, Component.literal(waypoint.name), w - 122), x + 22, y + 3, waypoint.shown ? Theme.TEXT : Theme.FAINT, false);
-			String where = waypoint.x + ", " + waypoint.y + ", " + waypoint.z;
+			String where = waypoint.place();
 			if (!waypoint.dimension.equals(dimension)) {
 				where += " · " + Waypoints.dimensionName(waypoint.dimension);
 			} else if (player != null) {

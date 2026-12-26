@@ -92,6 +92,11 @@ public final class RecordKey {
 		screenshotIn = 3;
 	}
 
+	/** Takes one of what is on the screen now (the world map's export). */
+	public static void screenshotNow() {
+		screenshot();
+	}
+
 	private static void screenshot() {
 		Minecraft minecraft = Minecraft.getInstance();
 		fromMenu = true;

@@ -216,6 +216,11 @@ public final class WorldMap {
 		return out;
 	}
 
+	/** The folder there is (or would be) of a dimension by its ID. */
+	static String folderOf(String dimension) {
+		return dimensions().stream().filter(folder -> id(folder).equals(dimension)).findFirst().orElse(folderName(dimension));
+	}
+
 	/** One of {@link #dimensions}. */
 	static @Nullable Dimension open(String folder) {
 		Path in = root;

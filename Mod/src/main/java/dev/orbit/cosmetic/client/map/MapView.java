@@ -93,9 +93,10 @@ final class MapView {
 		int baseZ = (int) Math.floor(z);
 		float unit = (float) unit();
 		graphics.push();
-		graphics.translate(left + width / 2F, top + height / 2F);
+		// On whole pixels of the screen: halfway between two, the tiles' edges would show the row past them.
+		double gui = Minecraft.getInstance().getWindow().getGuiScale();
+		graphics.translate((float) (Math.round((left + width / 2.0) * gui + (baseX - x) * scale) / gui), (float) (Math.round((top + height / 2.0) * gui + (baseZ - z) * scale) / gui));
 		graphics.scale(unit, unit);
-		graphics.translate((float) (baseX - x), (float) (baseZ - z));
 		int x1 = Math.floorDiv((int) Math.ceil(x + reachX), blocks);
 		int z1 = Math.floorDiv((int) Math.ceil(z + reachZ), blocks);
 		for (int tz = Math.floorDiv((int) Math.floor(z - reachZ), blocks); tz <= z1; tz++) {
