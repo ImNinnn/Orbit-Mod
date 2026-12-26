@@ -67,6 +67,8 @@ public final class ClientConfig {
 	public boolean mapWaypoints = true;
 	/** The player's party sees their waypoints (each can be kept to oneself as well). */
 	public boolean shareWaypoints = true;
+	/** The party sees where this player is, and gets the parts of their map it does not have. */
+	public boolean shareMap = true;
 	/** Dying leaves a temporary waypoint there. */
 	public boolean deathWaypoint = false;
 	/** Compared mod lists as one list with who has each mod (or side by side, a column per player). */

@@ -289,8 +289,18 @@ public final class WorldMapScreen extends OrbitScreen {
 		LocalPlayer self = minecraft.player;
 		List<Map.Entry<Component, Runnable>> lines = new ArrayList<>();
 		List<UUID> faces = new ArrayList<>();
+		List<PartyMap.Member> party = PartyMap.members();
+		for (PartyMap.Member member : party) {
+			// The party first, wherever on the server they are.
+			WorldMap.Dimension here = WorldMap.here();
+			faces.add(member.uuid);
+			lines.add(Map.entry(Component.literal(here != null && here.id.equals(member.dimension) ? member.name : member.name + " · " + Waypoints.dimensionName(member.dimension)), () -> {
+				double[] at = member.place(1);
+				show(member.dimension, (int) Math.floor(at[0]), (int) Math.floor(at[1]));
+			}));
+		}
 		if (self != null && minecraft.level != null) {
-			minecraft.level.players().stream().filter(player -> player != self && !player.isInvisible()).sorted(Comparator.comparingDouble(player -> player.distanceToSqr(self))).limit(14)
+			minecraft.level.players().stream().filter(player -> player != self && !player.isInvisible() && party.stream().noneMatch(member -> member.uuid.equals(player.getUUID()))).sorted(Comparator.comparingDouble(player -> player.distanceToSqr(self))).limit(14)
 				.forEach(player -> {
 					faces.add(player.getUUID());
 					lines.add(Map.entry(Component.literal(player.getGameProfile().name()), () -> {
@@ -323,15 +333,19 @@ public final class WorldMapScreen extends OrbitScreen {
 
 	/** Brings the view to a waypoint, in its dimension. */
 	private void show(Waypoint waypoint) {
+		show(waypoint.dimension, waypoint.x, waypoint.z);
+	}
+
+	private void show(String id, int x, int z) {
 		WorldMap.Dimension dimension = dimension();
-		if (dimension == null || !dimension.id.equals(waypoint.dimension)) {
+		if (dimension == null || !dimension.id.equals(id)) {
 			WorldMap.Dimension here = WorldMap.here();
-			elsewhere = here != null && here.id.equals(waypoint.dimension) ? null : WorldMap.folderOf(waypoint.dimension);
-			view.x = waypoint.x + 0.5;
-			view.z = waypoint.z + 0.5;
+			elsewhere = here != null && here.id.equals(id) ? null : WorldMap.folderOf(id);
+			view.x = x + 0.5;
+			view.z = z + 0.5;
 			rebuildWidgets();
 		}
-		show(waypoint.x, waypoint.z);
+		show(x, z);
 	}
 
 	/** The one drawn under the pointer, or null. */
@@ -442,6 +456,25 @@ public final class WorldMapScreen extends OrbitScreen {
 				int w = font.width(name);
 				graphics.fill(x - w / 2 - 2, y + 7, x - w / 2 + w + 2, y + 17, waypoint == hot ? 0xE0141416 : 0x90141416);
 				graphics.text(font, name, x - w / 2, y + 8, 0xFFFFFFFF, false);
+			}
+		}
+	}
+
+	private void drawParty(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		WorldMap.Dimension dimension = dimension();
+		if (dimension == null) {
+			return;
+		}
+		for (PartyMap.Member member : PartyMap.in(dimension)) {
+			double[] at = member.place(partialTick);
+			int x = (int) Math.round(view.screenX(at[0]));
+			int y = (int) Math.round(view.screenY(at[1]));
+			if (x < -20 || y < -20 || x > width + 20 || y > height + 20) {
+				continue;
+			}
+			PartyMap.draw(graphics, member, x, y, 12);
+			if (exporting < 0 && Math.abs(mouseX - x) <= 7 && Math.abs(mouseY - y) <= 8 && !PlayerMenu.isOpen(this)) {
+				graphics.tooltip(font, Component.literal(PartyMap.describe(member)), mouseX, mouseY);
 			}
 		}
 	}
@@ -711,6 +744,7 @@ public final class WorldMapScreen extends OrbitScreen {
 			MapView.arrow(graphics, view.screenX(x), view.screenY(z), player.getYRot(), 0xFFFFFFFF);
 		}
 		drawWaypoints(graphics, mouseX, mouseY);
+		drawParty(graphics, mouseX, mouseY, partialTick);
 		drawMarked(graphics);
 		if (exporting >= 0) {
 			// Without the buttons, for the picture (taken in tick).

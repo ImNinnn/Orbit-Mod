@@ -124,7 +124,8 @@ public final class MapPainter {
 
 	private int vanilla(MapChunk chunk, int at, int x, int z) {
 		int height = chunk.height[at];
-		int color = chunk.over[at] == 0 ? 0 : looks.look(chunk.over[at]).mapColor;
+		BlockLook over = chunk.over[at] == 0 ? null : looks.look(chunk.over[at]);
+		int color = over == null || over.unknown ? 0 : over.mapColor;
 		if (color == 0) {
 			color = looks.look(chunk.top[at]).mapColor;
 		}
@@ -154,7 +155,8 @@ public final class MapPainter {
 		BlockLook top = looks.look(chunk.top[at]);
 		BlockLook floor = depth > 0 && chunk.floor[at] != 0 ? looks.look(chunk.floor[at]) : null;
 		BlockLook over = chunk.over[at] == 0 ? null : looks.look(chunk.over[at]);
-		if (over != null && over.standing && over.isTinted()) {
+		// (One not known is left out rather than a grey square over known ground.)
+		if (over != null && (over.unknown || over.standing && over.isTinted())) {
 			over = null;
 		}
 		int topTint = tint(top, x, z);

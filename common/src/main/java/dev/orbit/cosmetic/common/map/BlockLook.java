@@ -14,6 +14,8 @@ public final class BlockLook {
 
 	/** RGB on Minecraft's maps; 0 for blocks they leave out. */
 	public final int mapColor;
+	/** A block this game does not have (a mod's, another version's). */
+	public final boolean unknown;
 	public final Tint tint;
 	public final int fixedTint;
 	/** A plant seen from the side: only drawn when it is a flower (grass would hide the ground). */
@@ -23,6 +25,11 @@ public final class BlockLook {
 	private final boolean tinted;
 
 	public BlockLook(int mapColor, BlockTops.@Nullable Top top, Tint tint, int fixedTint) {
+		this(mapColor, top, tint, fixedTint, false);
+	}
+
+	public BlockLook(int mapColor, BlockTops.@Nullable Top top, Tint tint, int fixedTint, boolean unknown) {
+		this.unknown = unknown;
 		this.mapColor = mapColor;
 		this.tint = tint;
 		this.fixedTint = fixedTint;

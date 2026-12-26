@@ -99,13 +99,25 @@ public final class MapCodec {
 		}
 	}
 
-	/** Reads what {@link #write} wrote; anything out of place (it may come from another player) is an exception. */
+	/** Unpacked, a region is under 900 KB with all its names. */
+	private static final int MOST_SENT = 2_000_000;
+
+	/** Reads what another player sent: no more than a region could be, however well it is packed. */
+	public static List<Placed> readSent(InputStream from) throws IOException {
+		return read(from, MOST_SENT);
+	}
+
+	/** Reads what {@link #write} wrote; anything out of place is an exception. */
 	public static List<Placed> read(InputStream from) throws IOException {
+		return read(from, Long.MAX_VALUE);
+	}
+
+	private static List<Placed> read(InputStream from, long most) throws IOException {
 		DataInputStream head = new DataInputStream(from);
 		if (head.readInt() != MAGIC || head.readByte() != VERSION) {
 			throw new IOException("Not a map of this version");
 		}
-		DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new InflaterInputStream(from), 1 << 14));
+		DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new Limited(new InflaterInputStream(from), most), 1 << 14));
 		char[] states = names(in, MapPalette.STATES);
 		char[] biomes = names(in, MapPalette.BIOMES);
 		int count = in.readUnsignedShort();
@@ -129,6 +141,32 @@ public final class MapCodec {
 			out.add(new Placed(x, z, new MapChunk(time, top, over, floor, height, depth, numbers(in, biomes, 16))));
 		}
 		return out;
+	}
+
+	/** Ends with an exception after so many bytes. */
+	private static final class Limited extends java.io.FilterInputStream {
+		private long left;
+
+		Limited(InputStream in, long most) {
+			super(in);
+			this.left = most;
+		}
+
+		@Override
+		public int read() throws IOException {
+			byte[] one = new byte[1];
+			return read(one, 0, 1) < 0 ? -1 : one[0] & 255;
+		}
+
+		@Override
+		public int read(byte[] to, int at, int count) throws IOException {
+			int got = super.read(to, at, count);
+			left -= Math.max(0, got);
+			if (left < 0) {
+				throw new IOException("Too much for a part of the map");
+			}
+			return got;
+		}
 	}
 
 	private static char[] names(DataInputStream in, MapPalette palette) throws IOException {

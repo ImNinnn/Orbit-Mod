@@ -709,6 +709,7 @@ public final class Social {
 		long now = System.currentTimeMillis();
 		PartyLink.get().tick(this);
 		dev.orbit.cosmetic.client.waypoint.PartyWaypoints.tick(this);
+		dev.orbit.cosmetic.client.map.PartyMap.tick(this);
 		ServerParty.tick(this);
 		PartyVote.tick(this);
 		if (loaded) {

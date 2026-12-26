@@ -145,6 +145,7 @@ public final class PartyLink implements WebSocket.Listener {
 					lastSent = null;
 					sending = java.util.concurrent.CompletableFuture.completedFuture(null);
 					dev.orbit.cosmetic.client.waypoint.PartyWaypoints.sendAgain();
+					dev.orbit.cosmetic.client.map.PartyMap.sendAgain();
 				}, error -> {
 					connecting = false;
 					retryAt = System.currentTimeMillis() + retryDelay;
@@ -392,6 +393,7 @@ public final class PartyLink implements WebSocket.Listener {
 		socket = null;
 		statuses.clear();
 		dev.orbit.cosmetic.client.waypoint.PartyWaypoints.clear();
+		dev.orbit.cosmetic.client.map.PartyMap.clear();
 		if (open != null) {
 			open.sendClose(WebSocket.NORMAL_CLOSURE, "left the party");
 		}
@@ -415,6 +417,10 @@ public final class PartyLink implements WebSocket.Listener {
 						Minecraft.getInstance().execute(() -> dev.orbit.cosmetic.client.lobby.Lobby.moved(player, signal, on));
 					} else if (signal.equals("waypoints")) {
 						Minecraft.getInstance().execute(() -> dev.orbit.cosmetic.client.waypoint.PartyWaypoints.received(player, name, message));
+					} else if (signal.equals("position")) {
+						Minecraft.getInstance().execute(() -> dev.orbit.cosmetic.client.map.PartyMap.received(player, name, message));
+					} else if (signal.equals("map")) {
+						Minecraft.getInstance().execute(() -> dev.orbit.cosmetic.client.map.PartyMap.message(player, message));
 					} else if (signal.startsWith("vote")) {
 						Minecraft.getInstance().execute(() -> PartyVote.signal(OrbitClient.get().social(), player, name, signal, message));
 					} else {
@@ -424,11 +430,15 @@ public final class PartyLink implements WebSocket.Listener {
 					Minecraft.getInstance().execute(() -> OrbitClient.get().backend().partyDressed());
 				} else if (type.equals("gone")) {
 					statuses.remove(player);
-					Minecraft.getInstance().execute(() -> dev.orbit.cosmetic.client.waypoint.PartyWaypoints.gone(player));
+					Minecraft.getInstance().execute(() -> {
+						dev.orbit.cosmetic.client.waypoint.PartyWaypoints.gone(player);
+						dev.orbit.cosmetic.client.map.PartyMap.gone(player);
+					});
 				} else if (type.equals("status")) {
 					if (statuses.put(player, readStatus(message)) == null) {
 						// Someone new in the party: they do not have this player's waypoints yet.
 						dev.orbit.cosmetic.client.waypoint.PartyWaypoints.sendAgain();
+						dev.orbit.cosmetic.client.map.PartyMap.sendAgain();
 					}
 				}
 			} catch (RuntimeException e) {

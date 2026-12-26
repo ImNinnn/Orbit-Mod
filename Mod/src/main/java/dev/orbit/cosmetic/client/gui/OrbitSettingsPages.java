@@ -190,6 +190,7 @@ public final class OrbitSettingsPages {
 				config.shareModList = v;
 				dev.orbit.cosmetic.client.content.ModLists.share();
 			}).resetsTo(defaults().shareModList);
+			page.toggle("share_map", () -> config.shareMap, v -> config.shareMap = v).resetsTo(defaults().shareMap);
 			page.toggle("share_waypoints", () -> config.shareWaypoints, v -> config.shareWaypoints = v).resetsTo(defaults().shareWaypoints);
 			page.action("curseforge_key", () -> Component.translatable(config.curseForgeKey.isBlank() ? "orbit_cosmetic.settings.curseforge_key.cloud"
 				: "orbit_cosmetic.settings.curseforge_key.own"), () -> Compat.setScreen(new CurseForgeKeyScreen(page.screen())));

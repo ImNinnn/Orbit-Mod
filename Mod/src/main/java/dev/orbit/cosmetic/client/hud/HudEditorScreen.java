@@ -1024,6 +1024,7 @@ public final class HudEditorScreen extends OrbitScreen {
 			cells.add(cell(toggleButton(half, "star", "orbit_cosmetic.hud.minimap.compass", () -> map.compass, on -> map.compass = on)));
 			cells.add(cell(toggleButton(half, "pin", "orbit_cosmetic.hud.minimap.waypoints", () -> map.waypoints, on -> map.waypoints = on)));
 			cells.add(cell(toggleButton(half, "eye", "orbit_cosmetic.hud.minimap.entities", () -> map.entities, on -> map.entities = on)));
+			cells.add(cell(toggleButton(half, "party", "orbit_cosmetic.hud.minimap.party", () -> map.party, on -> map.party = on)));
 		}
 		if (component.type == HudComponent.Type.ENTITIES) {
 			cells.add(stepper(wide, "orbit_cosmetic.hud.entities.radius", () -> component.entityRadius,

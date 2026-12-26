@@ -90,6 +90,22 @@ final class MapLooks implements MapPainter.Looks, MapScan.Kinds {
 		return property.getName(state.getValue(property));
 	}
 
+	/** Blocks renamed between the versions Orbit is for: a map may come from a member on another one, or an older world. */
+	private static final String[][] RENAMED = {{"minecraft:grass", "minecraft:short_grass"}, {"minecraft:chain", "minecraft:iron_chain"}};
+
+	/** A name as this version has it. */
+	private static String present(String name) {
+		String block = MapPalette.block(name);
+		for (String[] pair : RENAMED) {
+			int was = pair[0].equals(block) ? 0 : pair[1].equals(block) ? 1 : -1;
+			Identifier id = was < 0 ? null : Identifier.tryParse(block);
+			if (id != null && !BuiltInRegistries.BLOCK.containsKey(id)) {
+				return pair[1 - was] + name.substring(block.length());
+			}
+		}
+		return name;
+	}
+
 	/** The state of a name, as far as this game knows it; null for a block it does not have. */
 	private static @Nullable BlockState state(String name) {
 		Identifier id = Identifier.tryParse(MapPalette.block(name));
@@ -132,7 +148,7 @@ final class MapLooks implements MapPainter.Looks, MapScan.Kinds {
 	}
 
 	private static byte find(char number) {
-		BlockState state = number == 0 ? null : state(MapPalette.STATES.name(number));
+		BlockState state = number == 0 ? null : state(present(MapPalette.STATES.name(number)));
 		if (state == null) {
 			// Nothing, or a block of a mod that is gone.
 			return number == 0 ? MapScan.AIR : MapScan.SOLID;
@@ -174,7 +190,7 @@ final class MapLooks implements MapPainter.Looks, MapScan.Kinds {
 		if (known != null) {
 			return known;
 		}
-		BlockLook made = make(MapPalette.STATES.name(number));
+		BlockLook made = make(present(MapPalette.STATES.name(number)));
 		looks.put(number, made);
 		return made;
 	}
@@ -205,7 +221,7 @@ final class MapLooks implements MapPainter.Looks, MapScan.Kinds {
 		} catch (RuntimeException e) {
 			OrbitClient.LOGGER.debug("Map: no picture of {}", name, e);
 		}
-		return new BlockLook(mapColor, top, tint(block), fixedTint(block, name));
+		return new BlockLook(mapColor, top, tint(block), fixedTint(block, name), state == null);
 	}
 
 	/** Where a block's tinted parts take their colour: as Minecraft's own list has it. */

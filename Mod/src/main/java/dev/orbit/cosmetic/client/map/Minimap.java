@@ -22,6 +22,7 @@ public final class Minimap {
 		public boolean compass = true;
 		public boolean waypoints = true;
 		public boolean entities = true;
+		public boolean party = true;
 		public MapStyle style = MapStyle.ACCURATE;
 		/** Real pixels a block. */
 		public double zoom = 2;
@@ -109,6 +110,14 @@ public final class Minimap {
 					Waypoints.drawDiamond(graphics, px, py, 4, 0x141416, 0xFF);
 				}
 				Waypoints.drawIcon(graphics, px, py, 3, waypoint, 0xFF);
+			}
+		}
+		if (look.party) {
+			for (PartyMap.Member member : PartyMap.in(dimension)) {
+				double[] place = member.place(partialTick);
+				double[] at = at(view, place[0], place[1], sin, cos);
+				double out = Math.max(1, outside(look, at, w, h, 7));
+				PartyMap.draw(graphics, member, (int) Math.round(cx + at[0] / out), (int) Math.round(cy + at[1] / out), 8);
 			}
 		}
 		MapView.arrow(graphics, cx, cy, look.turns ? 180 : yaw, 0xFFFFFFFF);

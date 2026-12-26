@@ -79,6 +79,16 @@ final class MapLayer implements MapPainter.Chunks {
 		return known.contains(key(x, z));
 	}
 
+	/** When a region's file last changed (seconds); now for one not saved yet. */
+	long changedAt(int x, int z) {
+		Path in = folder;
+		try {
+			return in == null ? 0 : Files.getLastModifiedTime(file(in, x, z)).toMillis() / 1000;
+		} catch (IOException e) {
+			return System.currentTimeMillis() / 1000;
+		}
+	}
+
 	Set<Long> known() {
 		return known;
 	}

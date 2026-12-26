@@ -2636,6 +2636,7 @@ public final class HudComponent {
 			look.addProperty("compass", map.compass);
 			look.addProperty("waypoints", map.waypoints);
 			look.addProperty("entities", map.entities);
+			look.addProperty("party", map.party);
 			look.addProperty("style", map.style.name());
 			look.addProperty("zoom", map.zoom);
 			json.add("map", look);
@@ -2720,6 +2721,7 @@ public final class HudComponent {
 				component.map.compass = look.get("compass").getAsBoolean();
 				component.map.waypoints = look.get("waypoints").getAsBoolean();
 				component.map.entities = look.get("entities").getAsBoolean();
+				component.map.party = !look.has("party") || look.get("party").getAsBoolean();
 				component.map.style = dev.orbit.cosmetic.common.map.MapStyle.valueOf(look.get("style").getAsString());
 				component.map.zoom = Clamp.clamp(look.get("zoom").getAsDouble(), 0.5, 16);
 			}

@@ -246,6 +246,90 @@ public final class WorldMap {
 		return chunk == null || chunk.top(x & 15, z & 15) == 0 ? null : chunk.height(x & 15, z & 15);
 	}
 
+	// ---------------------------------------------------------------- for the party (see PartyMap)
+
+	/** On the map's own thread; nothing any more once the game is closing (all is saved by then). */
+	static void later(Runnable task) {
+		try {
+			FILES.execute(task);
+		} catch (java.util.concurrent.RejectedExecutionException e) {
+			OrbitClient.LOGGER.debug("Map: the game is closing");
+		}
+	}
+
+	static @Nullable Path root() {
+		return root;
+	}
+
+	/** The names of a dimension's cave sheets. */
+	static List<String> caves(String folder) {
+		Path in = root;
+		if (in == null || !Files.isDirectory(in.resolve(folder))) {
+			return List.of();
+		}
+		try (Stream<Path> folders = Files.list(in.resolve(folder))) {
+			return folders.filter(Files::isDirectory).map(cave -> cave.getFileName().toString()).filter(name -> name.startsWith("cave")).sorted().limit(64).toList();
+		} catch (IOException e) {
+			return List.of();
+		}
+	}
+
+	/** Keeps a chunk someone else saw, unless this player knows that place already. On the map's own thread. */
+	static boolean keepMissing(MapLayer layer, int x, int z, MapChunk chunk) {
+		if (layer.chunk(x, z) != null || chunk.isEmpty()) {
+			return false;
+		}
+		keep(layer, x, z, chunk, false);
+		return true;
+	}
+
+	/**
+	 * Which folder here is the world a member has in one of theirs: told by the seeds, never by guessing (a part of
+	 * another world on this map would stay there). Where there are none (or other ones every time), only when both
+	 * know a single world of that dimension on this very server. Null when it is not certain.
+	 */
+	static @Nullable String match(String theirs, List<String> seeds, boolean only, boolean sameServer) {
+		Path in = root;
+		String id = id(theirs);
+		if (in == null || !id.matches("[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,64}") || id.contains("..")) {
+			return null;
+		}
+		List<String> same = dimensions().stream().filter(folder -> id(folder).equals(id)).toList();
+		boolean told = !seeds.isEmpty();
+		for (String folder : same) {
+			List<String> ours = seedsOf(open(folder));
+			if (ours.stream().anyMatch(seeds::contains)) {
+				return folder;
+			}
+			told &= !ours.isEmpty() && (ours.size() < 5 || seeds.size() < 5);
+		}
+		String name = folderName(id);
+		if (told || same.isEmpty()) {
+			if (seeds.isEmpty() && (!only || !sameServer || in.getFileName().toString().equals("hosted by friends"))) {
+				return null;
+			}
+			// One this player has not been in yet.
+			int copy = 1;
+			while (same.contains(copy == 1 ? name : name + "~" + copy)) {
+				copy++;
+			}
+			String made = copy == 1 ? name : name + "~" + copy;
+			Path folder = in.resolve(made);
+			// (At once: the next question about it finds it.)
+			List<String> known = seeds.subList(0, Math.min(20, seeds.size())).stream().filter(seed -> seed.matches("[0-9a-f]{1,16}")).toList();
+			try {
+				Files.createDirectories(folder);
+				Files.write(folder.resolve("seeds.txt"), known);
+			} catch (IOException e) {
+				OrbitClient.LOGGER.warn("Map: {} cannot be written", folder, e);
+				return null;
+			}
+			SEEDS.remove(folder);
+			return made;
+		}
+		return same.size() == 1 && only && sameServer && !in.getFileName().toString().equals("hosted by friends") ? same.get(0) : null;
+	}
+
 	// ---------------------------------------------------------------- every tick
 
 	public static void tick() {
@@ -272,7 +356,7 @@ public final class WorldMap {
 		if (now - lastSave > SAVE_EVERY_MS) {
 			lastSave = now;
 			List<Dimension> open = List.copyOf(OPEN.values());
-			FILES.execute(() -> open.forEach(Dimension::save));
+			later(() -> open.forEach(Dimension::save));
 		}
 	}
 
@@ -284,7 +368,7 @@ public final class WorldMap {
 			if (!first) {
 				MapLooks.INSTANCE.forgetPictures();
 				List<Dimension> open = List.copyOf(OPEN.values());
-				FILES.execute(() -> {
+				later(() -> {
 					open.forEach(dimension -> dimension.surface.forgetSmalls());
 					MapTiles.allChanged();
 				});
@@ -303,7 +387,7 @@ public final class WorldMap {
 		OPEN.clear();
 		root = null;
 		MapTiles.clear();
-		FILES.execute(() -> open.forEach(Dimension::save));
+		later(() -> open.forEach(Dimension::save));
 	}
 
 	/** Where a world's or server's maps are kept. */
@@ -352,6 +436,9 @@ public final class WorldMap {
 		String name = folderName(id);
 		if (minecraft.getSingleplayerServer() != null) {
 			here = open(name);
+			// (For the party: friends who join tell this world from others by it.)
+			String seed = seed(now);
+			later(() -> remember(in.resolve(name), seed));
 			fillFromSave(minecraft, now, here);
 			return;
 		}
@@ -368,11 +455,17 @@ public final class WorldMap {
 		if (same.isEmpty()) {
 			here = open(name);
 			Path folder = in.resolve(name);
-			FILES.execute(() -> remember(folder, seed));
+			later(() -> remember(folder, seed));
 			return;
 		}
 		here = new Dimension(id, null);
 		telling = true;
+	}
+
+	/** Of the world being played (see below), or empty. */
+	static String seed() {
+		ClientLevel now = Minecraft.getInstance().level;
+		return now == null ? "" : seed(now);
 	}
 
 	/** What the server says of the world's seed (hashed); empty where the game is no longer told (26.4). */
@@ -381,6 +474,14 @@ public final class WorldMap {
 		/*return "";
 		*///?} else
 		return Long.toHexString(((BiomeManagerAccessor) level.getBiomeManager()).orbit$seed());
+	}
+
+	/** Those read so far (asked for while drawing). */
+	private static final Map<Path, List<String>> SEEDS = new ConcurrentHashMap<>();
+
+	static List<String> seedsOf(@Nullable Dimension dimension) {
+		Path folder = dimension == null ? null : dimension.folder;
+		return folder == null ? List.of() : SEEDS.computeIfAbsent(folder, WorldMap::seeds);
 	}
 
 	private static List<String> seeds(Path folder) {
@@ -402,6 +503,7 @@ public final class WorldMap {
 				Files.createDirectories(folder);
 				// (A server that makes one up every time: the last ones are enough.)
 				Files.write(folder.resolve("seeds.txt"), seeds.subList(Math.max(0, seeds.size() - 20), seeds.size()));
+				SEEDS.remove(folder);
 			}
 		} catch (IOException e) {
 			OrbitClient.LOGGER.warn("Map: {} cannot be written", folder, e);
@@ -420,7 +522,7 @@ public final class WorldMap {
 		String seed = seed(now);
 		List<String> same = dimensions().stream().filter(folder -> id(folder).equals(unknown.id)).toList();
 		Minecraft minecraft = Minecraft.getInstance();
-		FILES.execute(() -> {
+		later(() -> {
 			List<MapCodec.Placed> seen = unknown.surface.all();
 			String found = null;
 			String perhaps = null;
@@ -466,7 +568,7 @@ public final class WorldMap {
 				Dimension known = open(folder);
 				here = known;
 				telling = false;
-				FILES.execute(() -> {
+				later(() -> {
 					for (MapCodec.Placed placed : unknown.surface.all()) {
 						keep(known.surface, placed.x(), placed.z(), placed.chunk(), false);
 					}
@@ -533,7 +635,7 @@ public final class WorldMap {
 				MapChunk map = MapScan.scan(new Live(level, chunk, caveTop), MapLooks.INSTANCE, CAVE_REACH, true, now);
 				MapLayer layer = dimension.cave(slice());
 				SEEN_CAVES.put(key, new SeenCave(caveTop, now));
-				FILES.execute(() -> keep(layer, x, z, map, true));
+				later(() -> keep(layer, x, z, map, true));
 			}
 			if (seen != null && seen.chunk() == chunk && now - seen.at() < (near <= 3 ? 2_000 : near <= 8 ? 15_000 : 60_000)) {
 				continue;
@@ -541,7 +643,7 @@ public final class WorldMap {
 			MapChunk map = surface(level, chunk, now);
 			SEEN.put(key, new Seen(chunk, now));
 			MapLayer layer = dimension.surface;
-			FILES.execute(() -> keep(layer, x, z, map, false));
+			later(() -> keep(layer, x, z, map, false));
 			if (telling && ++seenWhileTelling >= ENOUGH_TO_TELL && !askedToTell) {
 				tell();
 			}
@@ -673,7 +775,7 @@ public final class WorldMap {
 		Path region = DimensionType.getStorageFolder(level.dimension(), integrated.getWorldPath(LevelResource.ROOT)).resolve("region");
 		boolean ceiling = level.dimensionType().hasCeiling();
 		int roof = bottom(level) + level.dimensionType().logicalHeight() - 1;
-		FILES.execute(() -> {
+		later(() -> {
 			List<Path> files = new ArrayList<>();
 			if (Files.isDirectory(region)) {
 				try (Stream<Path> list = Files.list(region)) {
@@ -727,9 +829,7 @@ public final class WorldMap {
 		}
 		int nextRow = row == 31 ? 0 : row + 1;
 		int nextFile = row == 31 ? at + 1 : at;
-		if (!FILES.isShutdown()) {
-			FILES.execute(() -> fill(files, nextFile, nextRow, to, dimension, roof));
-		}
+		later(() -> fill(files, nextFile, nextRow, to, dimension, roof));
 	}
 
 	private static MapScan.Blocks under(MapScan.Blocks blocks, int roof) {
