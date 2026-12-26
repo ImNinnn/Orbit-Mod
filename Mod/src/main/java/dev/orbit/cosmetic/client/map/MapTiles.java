@@ -233,6 +233,15 @@ final class MapTiles {
 		});
 	}
 
+	/** All of a sheet looks different now. Any thread. */
+	static void changed(MapLayer layer) {
+		TILES.forEach((key, tile) -> {
+			if (key.layer() == layer) {
+				tile.stale = true;
+			}
+		});
+	}
+
 	/** Everything is painted again (other resource packs). */
 	static void allChanged() {
 		TILES.values().forEach(tile -> tile.stale = true);

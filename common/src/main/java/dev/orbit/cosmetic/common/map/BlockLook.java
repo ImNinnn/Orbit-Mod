@@ -16,6 +16,8 @@ public final class BlockLook {
 	public final int mapColor;
 	/** A block this game does not have (a mod's, another version's). */
 	public final boolean unknown;
+	/** Nothing shows through it. */
+	public final boolean opaque;
 	public final Tint tint;
 	public final int fixedTint;
 	/** A plant seen from the side: only drawn when it is a flower (grass would hide the ground). */
@@ -34,6 +36,7 @@ public final class BlockLook {
 		this.tint = tint;
 		this.fixedTint = fixedTint;
 		this.standing = top != null && top.standing();
+		this.opaque = top == null || top.opaque();
 		boolean anyTint = false;
 		for (int level = 0; level < SIZES.length; level++) {
 			int size = SIZES[level];

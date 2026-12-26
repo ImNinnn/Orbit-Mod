@@ -2,6 +2,7 @@ package dev.orbit.cosmetic.client.waypoint;
 
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
+import dev.orbit.cosmetic.client.map.WorldMapScreen;
 import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.settings.ui.Hotspot;
@@ -34,6 +35,36 @@ public final class WaypointsScreen extends OrbitScreen {
 
 	public WaypointsScreen(@Nullable Screen parent) {
 		super(Component.translatable("orbit_cosmetic.waypoints.title"), parent);
+	}
+
+	@Override
+	protected boolean animatesOpening() {
+		return true;
+	}
+
+	/** Opened from the map: in front of it, not instead of it. */
+	@Override
+	protected void drawBackground(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		WorldMapScreen map = WorldMapScreen.under(parent);
+		if (map == null) {
+			super.drawBackground(graphics, mouseX, mouseY, partialTick);
+		} else {
+			map.drawUnder(graphics, width, height, partialTick);
+		}
+	}
+
+	@Override
+	public void onClose() {
+		if (parent instanceof WorldMapScreen) {
+			// The map is there already: nothing slides in.
+			nextInPlace();
+		}
+		super.onClose();
+	}
+
+	/** The screen it is over, or null. */
+	public @Nullable Screen over() {
+		return parent;
 	}
 
 	@Override

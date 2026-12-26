@@ -64,15 +64,15 @@ final class MapArt {
 	}
 
 	/** The sky with its grid, round; {@code size} and the place in the screen's real pixels, as {@code gui} of them make one. */
-	static void sky(OrbitGraphics graphics, String dimension, int size, int gui) {
-		int kind = dimension.equals("minecraft:the_nether") ? 1 : dimension.equals("minecraft:the_end") ? 2 : 0;
+	static void sky(OrbitGraphics graphics, String dimension, boolean cave, int size, int gui) {
+		int kind = dimension.equals("minecraft:the_nether") ? 1 : dimension.equals("minecraft:the_end") ? 2 : cave ? 3 : 0;
 		double middle = size / 2.0;
 		int grid = Theme.GRID_SIZE * gui;
 		Identifier id = get("sky" + kind + "/" + gui, size, (x, y) -> {
 			if (Math.hypot(x - middle, y - middle) > middle - 1) {
 				return 0;
 			}
-			int color = kind == 1 ? 0xFF330808 : kind == 2 ? 0xFF100C16 : Theme.mix(0xFF78A7FF, 0xFFC0D8FF, (float) (y / size));
+			int color = kind == 3 ? Theme.mix(MapView.CAVE_TOP, MapView.CAVE_BOTTOM, (float) (y / size)) : kind == 1 ? 0xFF330808 : kind == 2 ? 0xFF100C16 : Theme.mix(0xFF78A7FF, 0xFFC0D8FF, (float) (y / size));
 			return x % grid < gui || y % grid < gui ? Theme.mix(color, 0xFFFFFFFF, kind == 0 ? 0.12F : 0.05F) : color;
 		});
 		graphics.image(id, -size / 2, -size / 2, size - size / 2, size - size / 2, 0, 1, 0, 1);

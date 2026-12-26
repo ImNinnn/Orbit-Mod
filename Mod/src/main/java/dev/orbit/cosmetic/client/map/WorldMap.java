@@ -44,6 +44,8 @@ import java.util.stream.Stream;
 public final class WorldMap {
 	/** How far down a cave is looked at from over the player's head (blocks). */
 	private static final int CAVE_REACH = 40;
+	/** So many chunks around are looked at for caves. */
+	private static final int CAVE_NEAR = 6;
 	/** The time a tick may take for looking at chunks. */
 	private static final long BUDGET_NS = 1_500_000;
 	private static final long SAVE_EVERY_MS = 20_000;
@@ -118,6 +120,9 @@ public final class WorldMap {
 	private static boolean inCave;
 	private static int caveFor;
 	private static int caveTop;
+	/** Caves show always, from this height; null while they do not. What is seen from there is kept apart: at one height it is exact. */
+	private static @Nullable Integer chosenY;
+	private static MapLayer chosen = new MapLayer(null);
 
 	private WorldMap() {
 	}
@@ -162,11 +167,74 @@ public final class WorldMap {
 
 	/** Whether the map shows the cave the player is in. */
 	static boolean showsCave() {
-		return inCave && OrbitClient.get().config().mapCaves && MapRules.caves();
+		return MapRules.caves() && (chosenY != null || inCave && OrbitClient.get().config().mapCaves);
+	}
+
+	/** When the map shows caves: under a roof, always (looking down from a chosen height), or never. */
+	enum Caves {
+		AUTO, ALWAYS, NEVER
+	}
+
+	static Caves caves() {
+		return chosenY != null ? Caves.ALWAYS : OrbitClient.get().config().mapCaves ? Caves.AUTO : Caves.NEVER;
+	}
+
+	/** ALWAYS is for this visit of the world only. */
+	static void caves(Caves when) {
+		ClientLevel now = level;
+		LocalPlayer player = Minecraft.getInstance().player;
+		chosenY = null;
+		if (when == Caves.ALWAYS && now != null && player != null) {
+			chosen = new MapLayer(null);
+			SEEN_CAVES.clear();
+			chooseY(player.getBlockY() + 3);
+			return;
+		}
+		OrbitClient.get().config().mapCaves = when == Caves.AUTO;
+		OrbitClient.get().config().save();
+	}
+
+	/** The height looked down from where caves show always, or null. */
+	static @Nullable Integer chosenY() {
+		return chosenY;
+	}
+
+	/** The lowest and highest that can be chosen. */
+	static int[] heights() {
+		ClientLevel now = level;
+		int low = now == null ? 0 : bottom(now);
+		return new int[] {low + 1, now == null ? 255 : Math.min(256, low + now.dimensionType().logicalHeight() - 1)};
+	}
+
+	static void chooseY(int y) {
+		int[] heights = heights();
+		y = Math.max(heights[0], Math.min(heights[1], y));
+		LocalPlayer player = Minecraft.getInstance().player;
+		Dimension dimension = here;
+		if (dimension == null || player == null || chosenY != null && chosenY == y) {
+			return;
+		}
+		chosenY = y;
+		next = 0;
+		MapLayer layer = chosen;
+		int slice = slice();
+		int x = player.getBlockX() >> 4;
+		int z = player.getBlockZ() >> 4;
+		later(() -> {
+			// What is near is drawn up again from the new height; farther away, what was seen around that height.
+			layer.behind(dimension.cave(slice));
+			layer.keepNear(x, z, CAVE_NEAR);
+			MapTiles.changed(layer);
+		});
+	}
+
+	private static int caveTop() {
+		Integer y = chosenY;
+		return y != null ? y : caveTop;
 	}
 
 	private static int slice() {
-		return Math.floorDiv(caveTop, 16);
+		return Math.floorDiv(caveTop(), 16);
 	}
 
 	/**
@@ -176,6 +244,9 @@ public final class WorldMap {
 	static List<MapLayer> layers(Dimension dimension) {
 		if (dimension != here || !showsCave()) {
 			return List.of(dimension.surface);
+		}
+		if (chosenY != null) {
+			return List.of(chosen);
 		}
 		List<MapLayer> out = new ArrayList<>();
 		if (level != null && level.dimensionType().hasCeiling()) {
@@ -381,6 +452,7 @@ public final class WorldMap {
 		here = null;
 		telling = false;
 		inCave = false;
+		chosenY = null;
 		SEEN.clear();
 		SEEN_CAVES.clear();
 		List<Dimension> open = List.copyOf(OPEN.values());
@@ -428,6 +500,7 @@ public final class WorldMap {
 		SEEN.clear();
 		SEEN_CAVES.clear();
 		inCave = false;
+		chosenY = null;
 		telling = false;
 		seenWhileTelling = 0;
 		askedToTell = false;
@@ -614,7 +687,11 @@ public final class WorldMap {
 		long began = System.nanoTime();
 		long now = System.currentTimeMillis();
 		boolean cave = showsCave();
-		for (int i = 0; i < 400 && System.nanoTime() - began < BUDGET_NS; i++) {
+		int caveTop = caveTop();
+		MapLayer exact = chosenY != null ? chosen : null;
+		// (Quicker while the height is being chosen: one sees it follow.)
+		long budget = exact != null ? 2 * BUDGET_NS : BUDGET_NS;
+		for (int i = 0; i < 400 && System.nanoTime() - began < budget; i++) {
 			if (next >= offsets.length / 2) {
 				next = 0;
 			}
@@ -630,12 +707,18 @@ public final class WorldMap {
 			long key = MapLayer.key(x, z);
 			Seen seen = SEEN.get(key);
 			int near = Math.max(Math.abs(dx), Math.abs(dz));
-			SeenCave seenCave = cave && near <= 6 ? SEEN_CAVES.get(key) : null;
-			if (cave && near <= 6 && (seenCave == null || seenCave.top() != caveTop || now - seenCave.at() > (near <= 2 ? 1_500 : 6_000))) {
+			SeenCave seenCave = cave && near <= CAVE_NEAR ? SEEN_CAVES.get(key) : null;
+			if (cave && near <= CAVE_NEAR && (seenCave == null || seenCave.top() != caveTop || now - seenCave.at() > (near <= 2 ? 1_500 : 6_000))) {
 				MapChunk map = MapScan.scan(new Live(level, chunk, caveTop), MapLooks.INSTANCE, CAVE_REACH, true, now);
 				MapLayer layer = dimension.cave(slice());
 				SEEN_CAVES.put(key, new SeenCave(caveTop, now));
-				later(() -> keep(layer, x, z, map, true));
+				later(() -> {
+					keep(layer, x, z, map, true);
+					if (exact != null) {
+						exact.show(x, z, map);
+						MapTiles.changed(exact, x, z);
+					}
+				});
 			}
 			if (seen != null && seen.chunk() == chunk && now - seen.at() < (near <= 3 ? 2_000 : near <= 8 ? 15_000 : 60_000)) {
 				continue;

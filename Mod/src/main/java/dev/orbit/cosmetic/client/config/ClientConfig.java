@@ -59,6 +59,9 @@ public final class ClientConfig {
 	public boolean mapCaves = true;
 	/** The world map shows entities, and which ones the maps show. */
 	public boolean mapEntities = true;
+	/** Entities farther away than this many blocks are not on the maps; the most is no limit. */
+	public static final int MAP_ENTITY_RANGE_MOST = 256;
+	public int mapEntityRange = 64;
 	public boolean mapPlayers = true;
 	public boolean mapMobs = true;
 	public boolean mapItems = true;

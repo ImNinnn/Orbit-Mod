@@ -19,8 +19,10 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import org.jspecify.annotations.Nullable;
 
@@ -147,6 +149,12 @@ final class MapLooks implements MapPainter.Looks, MapScan.Kinds {
 		return kind;
 	}
 
+	@Override
+	public boolean inWater(char number) {
+		BlockState state = number == 0 ? null : state(present(MapPalette.STATES.name(number)));
+		return state != null && state.hasProperty(BlockStateProperties.WATERLOGGED) && !state.is(BlockTags.LEAVES) && mapColor(state) != 0;
+	}
+
 	private static byte find(char number) {
 		BlockState state = number == 0 ? null : state(present(MapPalette.STATES.name(number)));
 		if (state == null) {
@@ -167,7 +175,12 @@ final class MapLooks implements MapPainter.Looks, MapScan.Kinds {
 			return MapScan.OVER;
 		}
 		try {
-			return state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty() ? MapScan.OVER : MapScan.SOLID;
+			if (state.is(BlockTags.LEAVES)) {
+				return MapScan.SOLID;
+			}
+			// The ground shows beside a fence, a dripstone or a lantern, and through glass and ice.
+			return state.canOcclude() && state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).toAabbs().stream()
+				.anyMatch(box -> box.minX <= 0 && box.minZ <= 0 && box.maxX >= 1 && box.maxZ >= 1) ? MapScan.SOLID : MapScan.OVER;
 		} catch (RuntimeException e) {
 			// A mod's block that asks the world for its shape.
 			return MapScan.SOLID;

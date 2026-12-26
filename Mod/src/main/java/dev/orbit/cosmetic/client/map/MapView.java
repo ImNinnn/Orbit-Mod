@@ -56,8 +56,11 @@ final class MapView {
 		return z + (screenY - top - height / 2.0) / unit();
 	}
 
-	/** The sky where nothing is known, with Orbit's grid over it, as behind the main menu's lobby. */
-	static void sky(OrbitGraphics graphics, String dimension, int x0, int y0, int x1, int y1) {
+	static final int CAVE_TOP = 0xFF0E0F13;
+	static final int CAVE_BOTTOM = 0xFF1B1D24;
+
+	/** The sky where nothing is known (dark in a cave), with Orbit's grid over it, as behind the main menu's lobby. */
+	static void sky(OrbitGraphics graphics, String dimension, boolean cave, int x0, int y0, int x1, int y1) {
 		if (dimension.equals("minecraft:the_end")) {
 			int tile = 128;
 			graphics.enableScissor(x0, y0, x1, y1);
@@ -70,7 +73,7 @@ final class MapView {
 		} else if (dimension.equals("minecraft:the_nether")) {
 			graphics.fill(x0, y0, x1, y1, 0xFF330808);
 		} else {
-			graphics.fillGradient(x0, y0, x1, y1, 0xFF78A7FF, 0xFFC0D8FF);
+			graphics.fillGradient(x0, y0, x1, y1, cave ? CAVE_TOP : 0xFF78A7FF, cave ? CAVE_BOTTOM : 0xFFC0D8FF);
 		}
 		Theme.grid(graphics, x0, y0, x1, y1, OrbitClient.get().config().gridStyle);
 	}
@@ -159,6 +162,64 @@ final class MapView {
 					cut(graphics, tile.texture(), px0, py0, px1, py1, -half, from, half, far);
 					cut(graphics, tile.texture(), px0, py0, px1, py1, -far, -half, -from, half);
 					cut(graphics, tile.texture(), px0, py0, px1, py1, from, -half, far, half);
+				}
+			}
+		}
+		graphics.pop();
+	}
+
+	/** How much of the map shows at a distance from the middle (GUI pixels), 0 to 1. */
+	interface Shown {
+		float at(double distance);
+	}
+
+	/** Whether the middle is painted. */
+	boolean ready(java.util.List<MapLayer> layers, MapStyle style) {
+		int level = MapTiles.level(scale, style);
+		int tx = Math.floorDiv((int) Math.floor(x), MapTiles.BLOCKS[level]);
+		int tz = Math.floorDiv((int) Math.floor(z), MapTiles.BLOCKS[level]);
+		boolean ready = true;
+		for (MapLayer layer : layers) {
+			ready &= MapTiles.get(layer, style, level, tx, tz).known();
+		}
+		return ready;
+	}
+
+	/** The map as it opens: in small squares, each as see-through as its distance from the middle says. */
+	void opening(OrbitGraphics graphics, java.util.List<MapLayer> layers, MapStyle style, Shown shown) {
+		int level = MapTiles.level(scale, style);
+		int blocks = MapTiles.BLOCKS[level];
+		double gui = Minecraft.getInstance().getWindow().getGuiScale();
+		// In real pixels from the middle.
+		int halfW = (int) Math.ceil(width / 2.0 * gui);
+		int halfH = (int) Math.ceil(height / 2.0 * gui);
+		int square = Math.max(8, (int) Math.sqrt(4.0 * halfW * halfH / 1600));
+		graphics.push();
+		graphics.translate((float) (Math.round((left + width / 2.0) * gui) / gui), (float) (Math.round((top + height / 2.0) * gui) / gui));
+		graphics.scale((float) (1 / gui), (float) (1 / gui));
+		for (MapLayer layer : layers) {
+			for (int tz = (int) Math.floor((z - halfH / scale) / blocks); tz <= (int) Math.floor((z + halfH / scale) / blocks); tz++) {
+				int py0 = (int) Math.round(((double) tz * blocks - z) * scale);
+				int py1 = (int) Math.round(((tz + 1.0) * blocks - z) * scale);
+				for (int tx = (int) Math.floor((x - halfW / scale) / blocks); tx <= (int) Math.floor((x + halfW / scale) / blocks); tx++) {
+					Identifier texture = MapTiles.get(layer, style, level, tx, tz).texture();
+					if (texture == null) {
+						continue;
+					}
+					int px0 = (int) Math.round(((double) tx * blocks - x) * scale);
+					int px1 = (int) Math.round(((tx + 1.0) * blocks - x) * scale);
+					for (int sy = Math.floorDiv(Math.max(py0, -halfH), square); sy * square < Math.min(py1, halfH); sy++) {
+						for (int sx = Math.floorDiv(Math.max(px0, -halfW), square); sx * square < Math.min(px1, halfW); sx++) {
+							int alpha = Math.round(255 * shown.at(Math.hypot((sx + 0.5) * square, (sy + 0.5) * square) / gui));
+							int x0 = Math.max(px0, sx * square);
+							int y0 = Math.max(py0, sy * square);
+							int x1 = Math.min(px1, (sx + 1) * square);
+							int y1 = Math.min(py1, (sy + 1) * square);
+							if (alpha > 0 && x0 < x1 && y0 < y1) {
+								graphics.texture(texture, x0, y0, x0 - px0, y0 - py0, x1 - x0, y1 - y0, px1 - px0, py1 - py0, alpha << 24 | 0xFFFFFF);
+							}
+						}
+					}
 				}
 			}
 		}

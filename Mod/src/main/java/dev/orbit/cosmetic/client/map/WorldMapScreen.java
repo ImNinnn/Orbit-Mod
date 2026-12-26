@@ -7,6 +7,7 @@ import dev.orbit.cosmetic.client.config.ClientConfig;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.PlayerMenu;
+import dev.orbit.cosmetic.client.gui.ValueSlider;
 import dev.orbit.cosmetic.client.social.SocialPopups;
 import dev.orbit.cosmetic.client.waypoint.PartyWaypoints;
 import dev.orbit.cosmetic.client.waypoint.WaypointEditScreen;
@@ -45,6 +46,9 @@ public final class WorldMapScreen extends OrbitScreen {
 	private static boolean attached;
 	/** How wide a waypoint in the bar can be. */
 	private static final int CHIP = 96;
+	private static final String[] CAVES = {"cave.auto", "cave.always", "cave.never"};
+	/** What the entities menu goes through (blocks). */
+	private static final int[] RANGES = {32, 64, 96, 128, ClientConfig.MAP_ENTITY_RANGE_MOST};
 
 	static {
 		FlatButton.drawnIcon("@you", (graphics, x, y, color) -> MapView.arrow(graphics, x + 4.5, y + 4.5, 180, color));
@@ -94,7 +98,81 @@ public final class WorldMapScreen extends OrbitScreen {
 
 	@Override
 	protected boolean animatesOpening() {
-		return false;
+		return true;
+	}
+
+	/** The buttons come from the top; no line runs over the map. */
+	@Override
+	protected int contentTop() {
+		return 0;
+	}
+
+	@Override
+	protected int[] contentSpan() {
+		return new int[] {0, 0};
+	}
+
+	// ---------------------------------------------------------------- opening
+
+	private static final float SPREAD_SECONDS = 0.8F;
+	/** How wide the edge is where the map fades in (GUI pixels). */
+	private static final float SPREAD_EDGE = 70;
+	/** When the screen was first drawn, and when the map began to spread; -1 once it is all there. */
+	private long firstDrawnAt;
+	private long spreadAt;
+
+	/** How much of the map shows this far from the middle: the middle fades in, then it spreads faster and faster. */
+	private float shown(double distance) {
+		if (spreadAt == -1) {
+			return 1;
+		}
+		float t = spreadAt == 0 ? 0 : Math.min(1, (System.nanoTime() - spreadAt) / 1e9F / SPREAD_SECONDS);
+		double spread = Math.max(0, (t - 0.15) / 0.85);
+		double front = Math.min(1, t * 3.5) * SPREAD_EDGE + spread * spread * spread * Math.hypot(width / 2.0, height / 2.0);
+		return (float) Clamp.clamp((front - distance) / SPREAD_EDGE, 0, 1);
+	}
+
+	/** Whether the map shows at a place of the screen yet. */
+	private boolean open(double x, double y) {
+		return spreadAt == -1 || shown(Math.hypot(x - width / 2.0, y - height / 2.0)) > 0.5F;
+	}
+
+	private void drawMap(OrbitGraphics graphics, WorldMap.Dimension dimension) {
+		List<MapLayer> layers = WorldMap.layers(dimension);
+		MapStyle style = OrbitClient.get().config().mapStyle;
+		long now = System.nanoTime();
+		if (firstDrawnAt == 0) {
+			firstDrawnAt = now;
+			spreadAt = OrbitClient.get().config().menuAnimations ? 0 : -1;
+		}
+		if (spreadAt == 0 && (view.ready(layers, style) || now - firstDrawnAt > 500_000_000L)) {
+			spreadAt = now;
+		}
+		if (spreadAt > 0 && (now - spreadAt) / 1e9F > SPREAD_SECONDS) {
+			spreadAt = -1;
+		}
+		if (spreadAt == -1) {
+			view.draw(graphics, layers, style);
+		} else {
+			view.opening(graphics, layers, style, this::shown);
+		}
+	}
+
+	// ---------------------------------------------------------------- behind the waypoints' screens
+
+	/** The map a screen was opened over (itself, or from the waypoints' list over it), or null. */
+	public static @Nullable WorldMapScreen under(@Nullable Screen parent) {
+		return parent instanceof WorldMapScreen map ? map : parent instanceof WaypointsScreen list ? under(list.over()) : null;
+	}
+
+	/** Draws the map without its buttons, a little darker, for a window over it. */
+	public void drawUnder(OrbitGraphics graphics, int width, int height, float partialTick) {
+		this.width = width;
+		this.height = height;
+		view.place(0, 0, width, height);
+		drawBackground(graphics, -1000, -1000, partialTick);
+		drawContents(graphics, -1000, -1000, partialTick);
+		graphics.fill(0, 0, width, height, 0x70000000);
 	}
 
 	@Override
@@ -119,7 +197,7 @@ public final class WorldMapScreen extends OrbitScreen {
 			placed = true;
 			toPlayer();
 		}
-		String[] names = {"return", "attach", "go", "dimension", "cave"};
+		String[] names = {"return", "attach", "go", "dimension", CAVES[WorldMap.caves().ordinal()]};
 		int wide = 0;
 		for (String name : names) {
 			wide += font.width(Component.translatable("orbit_cosmetic.map." + name)) + 29;
@@ -143,12 +221,20 @@ public final class WorldMapScreen extends OrbitScreen {
 			rebuildWidgets();
 		});
 		x = button(x, words, "web", "dimension", false, this::pickDimension);
-		button(x, words, "@cave", "cave", OrbitClient.get().config().mapCaves, b -> {
-			ClientConfig config = OrbitClient.get().config();
-			config.mapCaves = !config.mapCaves;
-			config.save();
+		int caveX = x;
+		WorldMap.Caves caves = WorldMap.caves();
+		button(x, words, "@cave", CAVES[caves.ordinal()], caves != WorldMap.Caves.NEVER, b -> {
+			WorldMap.Caves following = WorldMap.Caves.values()[(caves.ordinal() + 1) % 3];
+			// (A server that doesn't allow caves on maps: only on or off, for when one is back elsewhere.)
+			WorldMap.caves(following == WorldMap.Caves.ALWAYS && !MapRules.caves() ? WorldMap.Caves.NEVER : following);
 			rebuildWidgets();
 		});
+		Integer chosenY = WorldMap.chosenY();
+		if (chosenY != null) {
+			int[] heights = WorldMap.heights();
+			addRenderableWidget(new ValueSlider(Math.min(caveX, width - 76 - 150), asking ? 50 : 29, 150, heights[0], heights[1], 1, chosenY,
+				y -> Component.translatable("orbit_cosmetic.map.cave.y", (int) Math.round(y)), y -> WorldMap.chooseY((int) Math.round(y))));
+		}
 		where = null;
 		if (asking) {
 			where = new EditBox(font, askX + 5, 35, 130, 10, Component.translatable("orbit_cosmetic.map.go"));
@@ -271,7 +357,21 @@ public final class WorldMapScreen extends OrbitScreen {
 		lines.add(kind("mobs", config.mapMobs, () -> config.mapMobs = !config.mapMobs));
 		lines.add(kind("items", config.mapItems, () -> config.mapItems = !config.mapItems));
 		lines.add(kind("others", config.mapOthers, () -> config.mapOthers = !config.mapOthers));
+		lines.add(Map.entry(Component.translatable("orbit_cosmetic.map.entities.range", range(config.mapEntityRange)), () -> {
+			int next = 0;
+			while (next < RANGES.length && RANGES[next] <= config.mapEntityRange) {
+				next++;
+			}
+			config.mapEntityRange = RANGES[next % RANGES.length];
+			config.save();
+			pickEntities();
+		}));
 		PlayerMenu.open(this, Component.translatable("orbit_cosmetic.map.entities"), width - BUTTON - 6 - 156, entitiesAt, lines, List.of());
+	}
+
+	/** How far entities are shown, in words. */
+	public static Component range(int blocks) {
+		return blocks >= ClientConfig.MAP_ENTITY_RANGE_MOST ? Component.translatable("orbit_cosmetic.map.entities.any") : Component.translatable("orbit_cosmetic.map.entities.blocks", blocks);
 	}
 
 	private Map.Entry<Component, Runnable> kind(String name, boolean on, Runnable change) {
@@ -439,7 +539,7 @@ public final class WorldMapScreen extends OrbitScreen {
 		for (Waypoint waypoint : waypoints()) {
 			int x = (int) Math.round(view.screenX(waypoint.x + 0.5));
 			int y = (int) Math.round(view.screenY(waypoint.z + 0.5));
-			if (!waypoint.shown || !waypoint.dimension.equals(dimension.id) || x < -60 || y < -20 || x > width + 60 || y > height + 20) {
+			if (!waypoint.shown || !waypoint.dimension.equals(dimension.id) || x < -60 || y < -20 || x > width + 60 || y > height + 20 || !open(x, y)) {
 				continue;
 			}
 			if (!waypoint.death) {
@@ -469,7 +569,7 @@ public final class WorldMapScreen extends OrbitScreen {
 			double[] at = member.place(partialTick);
 			int x = (int) Math.round(view.screenX(at[0]));
 			int y = (int) Math.round(view.screenY(at[1]));
-			if (x < -20 || y < -20 || x > width + 20 || y > height + 20) {
+			if (x < -20 || y < -20 || x > width + 20 || y > height + 20 || !open(x, y)) {
 				continue;
 			}
 			PartyMap.draw(graphics, member, x, y, 12);
@@ -719,33 +819,21 @@ public final class WorldMapScreen extends OrbitScreen {
 	protected void drawBackground(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		step(partialTick);
 		WorldMap.Dimension dimension = dimension();
-		MapView.sky(graphics, dimension == null ? "" : dimension.id, 0, 0, width, height);
+		float shown = backgroundShown();
+		if (shown < 1) {
+			drawMinecraftBackground(graphics, mouseX, mouseY, partialTick);
+		}
+		float was = OrbitGraphics.fade(shown);
+		MapView.sky(graphics, dimension == null ? "" : dimension.id, elsewhere == null && WorldMap.showsCave(), 0, 0, width, height);
+		OrbitGraphics.endFade(was);
 		if (dimension != null) {
-			view.draw(graphics, WorldMap.layers(dimension), OrbitClient.get().config().mapStyle);
+			drawMap(graphics, dimension);
 		}
 	}
 
 	@Override
 	protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		LocalPlayer player = minecraft.player;
-		if (self() != null && OrbitClient.get().config().mapEntities) {
-			Entity under = MapEntities.draw(graphics, (x, z) -> {
-				double sx = view.screenX(x);
-				double sy = view.screenY(z);
-				return sx < -4 || sy < -4 || sx > width + 4 || sy > height + 4 ? null : new double[] {sx, sy};
-			}, partialTick, mouseX, mouseY);
-			if (under != null && exporting < 0 && !PlayerMenu.isOpen(this)) {
-				graphics.tooltip(font, under.getDisplayName(), mouseX, mouseY);
-			}
-		}
-		if (self() != null && player != null) {
-			double x = player.xo + (player.getX() - player.xo) * partialTick;
-			double z = player.zo + (player.getZ() - player.zo) * partialTick;
-			MapView.arrow(graphics, view.screenX(x), view.screenY(z), player.getYRot(), 0xFFFFFFFF);
-		}
-		drawWaypoints(graphics, mouseX, mouseY);
-		drawParty(graphics, mouseX, mouseY, partialTick);
-		drawMarked(graphics);
+		drawContents(graphics, mouseX, mouseY, partialTick);
 		if (exporting >= 0) {
 			// Without the buttons, for the picture (taken in tick).
 			exporting++;
@@ -765,6 +853,29 @@ public final class WorldMapScreen extends OrbitScreen {
 		drawBar(graphics, mouseX, mouseY);
 		drawWidgets(graphics, mouseX, mouseY, partialTick);
 		PlayerMenu.draw(this, graphics, mouseX, mouseY);
+	}
+
+	/** What is on the map: entities, the player, waypoints, the party. */
+	private void drawContents(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		LocalPlayer player = minecraft.player;
+		if (self() != null && OrbitClient.get().config().mapEntities) {
+			Entity under = MapEntities.draw(graphics, (x, z) -> {
+				double sx = view.screenX(x);
+				double sy = view.screenY(z);
+				return sx < -4 || sy < -4 || sx > width + 4 || sy > height + 4 || !open(sx, sy) ? null : new double[] {sx, sy};
+			}, partialTick, mouseX, mouseY);
+			if (under != null && exporting < 0 && !PlayerMenu.isOpen(this)) {
+				graphics.tooltip(font, under.getDisplayName(), mouseX, mouseY);
+			}
+		}
+		if (self() != null && player != null) {
+			double x = player.xo + (player.getX() - player.xo) * partialTick;
+			double z = player.zo + (player.getZ() - player.zo) * partialTick;
+			MapView.arrow(graphics, view.screenX(x), view.screenY(z), player.getYRot(), 0xFFFFFFFF);
+		}
+		drawWaypoints(graphics, mouseX, mouseY);
+		drawParty(graphics, mouseX, mouseY, partialTick);
+		drawMarked(graphics);
 	}
 
 	/** A ring closing in on the place just gone to. */

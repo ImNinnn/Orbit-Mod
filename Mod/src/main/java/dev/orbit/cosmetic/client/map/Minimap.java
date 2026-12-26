@@ -59,7 +59,7 @@ public final class Minimap {
 		yaw = player.getViewYRot(partialTick);
 		MapView view = new MapView();
 		view.place(x, y, w, h);
-		view.scale = look.zoom * scale;
+		view.scale = look.zoom * scale * caveZoom();
 		view.x = player.xo + (player.getX() - player.xo) * partialTick;
 		view.z = player.zo + (player.getZ() - player.zo) * partialTick;
 		float turned = look.turns ? 180 - yaw : 0;
@@ -69,14 +69,14 @@ public final class Minimap {
 			graphics.push();
 			graphics.translate(x + w / 2F, y + h / 2F);
 			graphics.scale(1F / gui, 1F / gui);
-			MapArt.sky(graphics, dimension.id, w * gui, gui);
+			MapArt.sky(graphics, dimension.id, WorldMap.showsCave(), w * gui, gui);
 			graphics.pop();
 			for (MapLayer layer : layers) {
 				view.disc(graphics, layer, look.style, turned);
 			}
 		} else {
 			graphics.enableScissor(x, y, x + w, y + h);
-			MapView.sky(graphics, dimension.id, x, y, x + w, y + h);
+			MapView.sky(graphics, dimension.id, WorldMap.showsCave(), x, y, x + w, y + h);
 			double reachX = w / 2.0 / view.unit();
 			double reachZ = h / 2.0 / view.unit();
 			if (turned != 0) {
@@ -121,6 +121,20 @@ public final class Minimap {
 			}
 		}
 		MapView.arrow(graphics, cx, cy, look.turns ? 180 : yaw, 0xFFFFFFFF);
+	}
+
+	private static double caveZoom = 1;
+	private static long caveZoomAt;
+
+	/** In a cave everything is twice as large (gliding there). Not all of the Nether, which has a roof everywhere. */
+	private static double caveZoom() {
+		var level = Minecraft.getInstance().level;
+		double wanted = WorldMap.showsCave() && level != null && (!level.dimensionType().hasCeiling() || WorldMap.chosenY() != null) ? 2 : 1;
+		long now = System.nanoTime();
+		double seconds = (now - caveZoomAt) / 1e9;
+		caveZoomAt = now;
+		caveZoom = seconds > 0.5 || Math.abs(caveZoom - wanted) < 0.005 ? wanted : wanted + (caveZoom - wanted) * Math.exp(-seconds * 6);
+		return caveZoom;
 	}
 
 	private static float partialTick(Minecraft minecraft) {

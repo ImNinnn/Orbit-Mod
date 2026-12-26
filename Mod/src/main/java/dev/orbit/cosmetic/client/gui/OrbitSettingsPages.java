@@ -93,6 +93,8 @@ public final class OrbitSettingsPages {
 				page.toggle("chat_bubbles", () -> config.chatBubbles, v -> config.chatBubbles = v).resetsTo(defaults().chatBubbles);
 				page.toggle("world_map", dev.orbit.cosmetic.client.map.WorldMap::enabled, v -> config.worldMap = v).resetsTo(!dev.orbit.cosmetic.client.map.WorldMap.otherMapMod());
 				page.choice("map_style", dev.orbit.cosmetic.common.map.MapStyle.values(), () -> config.mapStyle, v -> config.mapStyle = v).resetsTo(defaults().mapStyle);
+				page.slider("map_entity_range", 16, dev.orbit.cosmetic.client.config.ClientConfig.MAP_ENTITY_RANGE_MOST, 8, () -> config.mapEntityRange, v -> config.mapEntityRange = (int) Math.round(v),
+					v -> dev.orbit.cosmetic.client.map.WorldMapScreen.range((int) Math.round(v)).getString()).resetsTo((double) defaults().mapEntityRange);
 				page.toggle("map_players", () -> config.mapPlayers, v -> config.mapPlayers = v).resetsTo(defaults().mapPlayers);
 				page.toggle("map_mobs", () -> config.mapMobs, v -> config.mapMobs = v).resetsTo(defaults().mapMobs);
 				page.toggle("map_items", () -> config.mapItems, v -> config.mapItems = v).resetsTo(defaults().mapItems);

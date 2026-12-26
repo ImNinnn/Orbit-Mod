@@ -1,6 +1,7 @@
 package dev.orbit.cosmetic.client.waypoint;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.orbit.cosmetic.client.map.WorldMapScreen;
 import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.settings.ui.ColorRow;
 import dev.orbit.settings.ui.FlatButton;
@@ -36,6 +37,31 @@ public final class WaypointEditScreen extends OrbitScreen {
 		this.added = added;
 		this.shared = waypoint.shared;
 		this.temporary = waypoint.temporary;
+	}
+
+	@Override
+	protected boolean animatesOpening() {
+		return true;
+	}
+
+	/** Opened from the map: in front of it, not instead of it. */
+	@Override
+	protected void drawBackground(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		WorldMapScreen map = WorldMapScreen.under(parent);
+		if (map == null) {
+			super.drawBackground(graphics, mouseX, mouseY, partialTick);
+		} else {
+			map.drawUnder(graphics, width, height, partialTick);
+		}
+	}
+
+	@Override
+	public void onClose() {
+		if (parent instanceof WorldMapScreen) {
+			// The map is there already: nothing slides in.
+			nextInPlace();
+		}
+		super.onClose();
 	}
 
 	@Override

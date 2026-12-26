@@ -15,7 +15,7 @@ import java.util.function.DoubleConsumer;
 import java.util.function.DoubleFunction;
 
 /** A flat slider over a numeric range, snapped to {@code step}, with its label inside; the wheel moves it a step. */
-final class ValueSlider extends OrbitWidget implements dev.orbit.settings.ui.WheelAdjustable {
+public final class ValueSlider extends OrbitWidget implements dev.orbit.settings.ui.WheelAdjustable {
 	private final double min;
 	private final double max;
 	private final double step;
@@ -23,7 +23,7 @@ final class ValueSlider extends OrbitWidget implements dev.orbit.settings.ui.Whe
 	private final DoubleConsumer onChange;
 	private double value;
 
-	ValueSlider(int x, int y, int width, double min, double max, double step, double current, DoubleFunction<Component> label, DoubleConsumer onChange) {
+	public ValueSlider(int x, int y, int width, double min, double max, double step, double current, DoubleFunction<Component> label, DoubleConsumer onChange) {
 		super(x, y, width, 20, Component.empty());
 		this.min = min;
 		this.max = max;

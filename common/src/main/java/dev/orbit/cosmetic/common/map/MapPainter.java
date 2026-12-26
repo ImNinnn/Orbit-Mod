@@ -125,14 +125,16 @@ public final class MapPainter {
 	private int vanilla(MapChunk chunk, int at, int x, int z) {
 		int height = chunk.height[at];
 		BlockLook over = chunk.over[at] == 0 ? null : looks.look(chunk.over[at]);
-		int color = over == null || over.unknown ? 0 : over.mapColor;
+		// (Minecraft's maps show the water over what stands in it.)
+		boolean inWater = over != null && chunk.depth[at] != 0 && MapPalette.STATES.name(chunk.over[at]).contains("waterlogged=true");
+		int color = over == null || over.unknown || inWater ? 0 : over.mapColor;
 		if (color == 0) {
 			color = looks.look(chunk.top[at]).mapColor;
 		}
 		int checker = x + z & 1;
 		int light = 220;
 		int depth = chunk.depth[at] & 255;
-		if (depth > 0 && chunk.over[at] == 0) {
+		if (depth > 0 && (over == null || inWater)) {
 			double shade = depth * 0.1 + checker * 0.2;
 			light = shade < 0.5 ? 255 : shade > 0.9 ? 180 : 220;
 		} else {
@@ -140,6 +142,23 @@ public final class MapPainter {
 			light = slope > 0.6 ? 255 : slope < -0.6 ? 180 : 220;
 		}
 		return 0xFF000000 | scale(color, light);
+	}
+
+	private static final int[][] SIDES = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}, {1, 1}, {-1, -1}, {0, 2}, {2, 0}, {0, -2}, {-2, 0}};
+
+	/** The nearest ground nothing shows through, or null. */
+	private @Nullable BlockLook beside(int x, int z) {
+		for (int[] side : SIDES) {
+			MapChunk chunk = chunk(x + side[0], z + side[1]);
+			int at = (z + side[1] & 15) << 4 | x + side[0] & 15;
+			if (chunk != null && chunk.top[at] != 0 && chunk.depth[at] == 0) {
+				BlockLook look = looks.look(chunk.top[at]);
+				if (look.opaque && !look.unknown) {
+					return look;
+				}
+			}
+		}
+		return null;
 	}
 
 	private static int scale(int rgb, int by) {
@@ -160,6 +179,10 @@ public final class MapPainter {
 			over = null;
 		}
 		int topTint = tint(top, x, z);
+		// Seen through a dripstone or a fence that is all that is known of its column: the ground beside it. (Leaves
+		// keep the dark between them.)
+		BlockLook beside = top.opaque || floor != null || top.tint == BlockLook.Tint.FOLIAGE || top.tint == BlockLook.Tint.FIXED ? null : beside(x, z);
+		int besideTint = beside == null ? 0 : tint(beside, x, z);
 		int floorTint = floor == null ? 0 : tint(floor, x, z);
 		int overTint = over == null ? 0 : tint(over, x, z);
 		// Lit from the north-west, as Minecraft's maps are from the north.
@@ -180,8 +203,10 @@ public final class MapPainter {
 				int pixel = j * size + i;
 				int color = tinted(top, level, pixel, topTint);
 				if (floor != null) {
-					int ground = lit(tinted(floor, level, pixel, floorTint), 0.8F);
+					int ground = lit(BlockTops.over(tinted(floor, level, pixel, floorTint), 0xFF000000 | scale(floor.mapColor == 0 ? 0x707070 : floor.mapColor, 160)), 0.8F);
 					color = mix(color, ground, clear);
+				} else if (color >>> 24 < 255 && beside != null) {
+					color = BlockTops.over(color, tinted(beside, level, pixel, besideTint));
 				} else if (color >>> 24 < 255) {
 					// Past a fence or a slab's gap: dark ground.
 					color = BlockTops.over(color, 0xFF000000 | scale(top.mapColor == 0 ? 0x707070 : top.mapColor, 120));

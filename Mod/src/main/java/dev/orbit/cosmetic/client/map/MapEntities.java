@@ -49,11 +49,14 @@ final class MapEntities {
 		}
 		ClientConfig config = OrbitClient.get().config();
 		boolean cave = WorldMap.showsCave();
+		Integer chosen = WorldMap.chosenY();
+		double floor = chosen == null ? self.getY() : chosen - FLOOR;
+		double range = config.mapEntityRange >= ClientConfig.MAP_ENTITY_RANGE_MOST ? Double.MAX_VALUE : (double) config.mapEntityRange * config.mapEntityRange;
 		Entity under = null;
 		int drawn = 0;
 		for (Entity entity : minecraft.level.entitiesForRendering()) {
 			int color = entity == self ? 0 : color(entity, config);
-			if (color == 0 || entity.isInvisibleTo(self) || cave && Math.abs(entity.getY() - self.getY()) > FLOOR) {
+			if (color == 0 || entity.isInvisibleTo(self) || cave && Math.abs(entity.getY() - floor) > FLOOR || entity.distanceToSqr(self) > range) {
 				continue;
 			}
 			double[] at = place.at(entity.xo + (entity.getX() - entity.xo) * partialTick, entity.zo + (entity.getZ() - entity.zo) * partialTick);

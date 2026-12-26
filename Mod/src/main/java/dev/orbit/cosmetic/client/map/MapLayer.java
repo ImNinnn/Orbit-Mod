@@ -51,6 +51,9 @@ final class MapLayer implements MapPainter.Chunks {
 	private final Set<Long> known = ConcurrentHashMap.newKeySet();
 	private final Map<Long, int[]> smalls = new ConcurrentHashMap<>();
 
+	/** What shows where this one knows nothing (for the cave at a chosen height), or null. */
+	private volatile @Nullable MapLayer behind;
+
 	MapLayer(@Nullable Path folder) {
 		this.folder = folder;
 		if (folder != null && Files.isDirectory(folder)) {
@@ -76,7 +79,34 @@ final class MapLayer implements MapPainter.Chunks {
 	}
 
 	boolean hasRegion(int x, int z) {
-		return known.contains(key(x, z));
+		MapLayer under = behind;
+		return known.contains(key(x, z)) || under != null && under.hasRegion(x, z);
+	}
+
+	void behind(@Nullable MapLayer layer) {
+		behind = layer;
+		smalls.clear();
+	}
+
+	/** Takes a chunk's place whatever was there: one with nothing in it hides what is behind. */
+	void show(int x, int z, MapChunk chunk) {
+		region(x >> 4, z >> 4, true).chunks.set((z & 15) << 4 | x & 15, chunk);
+		known.add(key(x >> 4, z >> 4));
+		smalls.clear();
+	}
+
+	/** Forgets the chunks farther from one than this. */
+	void keepNear(int x, int z, int reach) {
+		regions.forEach((key, region) -> {
+			for (int i = 0; i < REGION * REGION; i++) {
+				int cx = ((int) (key >> 32) << 4) + (i & 15);
+				int cz = ((int) (long) key << 4) + (i >> 4);
+				if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) > reach) {
+					region.chunks.set(i, null);
+				}
+			}
+		});
+		smalls.clear();
 	}
 
 	/** When a region's file last changed (seconds); now for one not saved yet. */
@@ -96,13 +126,17 @@ final class MapLayer implements MapPainter.Chunks {
 	@Override
 	public @Nullable MapChunk chunk(int x, int z) {
 		Region region = region(x >> 4, z >> 4, false);
-		return region == null ? null : region.chunks.get((z & 15) << 4 | x & 15);
+		MapChunk chunk = region == null ? null : region.chunks.get((z & 15) << 4 | x & 15);
+		MapLayer under = behind;
+		return chunk == null && under != null ? under.chunk(x, z) : chunk;
 	}
 
 	/** The chunk if its region is in memory, for the game's thread: never reads a file. */
 	@Nullable MapChunk peek(int x, int z) {
 		Region region = regions.get(key(x >> 4, z >> 4));
-		return region == null ? null : region.chunks.get((z & 15) << 4 | x & 15);
+		MapChunk chunk = region == null ? null : region.chunks.get((z & 15) << 4 | x & 15);
+		MapLayer under = behind;
+		return chunk == null && under != null ? under.peek(x, z) : chunk;
 	}
 
 	private @Nullable Region region(int x, int z, boolean make) {

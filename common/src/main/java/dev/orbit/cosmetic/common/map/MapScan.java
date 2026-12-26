@@ -27,6 +27,11 @@ public final class MapScan {
 
 	public interface Kinds {
 		byte kind(char state);
+
+		/** Something standing in the water (a waterlogged fence or dripstone), not the water itself. */
+		default boolean inWater(char state) {
+			return false;
+		}
 	}
 
 	private static final char WATER_BLOCK = MapPalette.STATES.of("minecraft:water");
@@ -64,6 +69,10 @@ public final class MapScan {
 					char state = blocks.state(x, y, z);
 					byte kind = kinds.kind(state);
 					if (kind == AIR) {
+						if (cave) {
+							// It hangs from the ceiling: not what stands on the ground.
+							over[i] = 0;
+						}
 						continue;
 					}
 					if (kind == OVER) {
@@ -78,10 +87,24 @@ public final class MapScan {
 					if (kind == WATER) {
 						top[i] = WATER_BLOCK;
 						int surface = y;
+						if (over[i] == 0 && kinds.inWater(state)) {
+							// It reaches out of the water: seen over it.
+							over[i] = state;
+						}
 						while (y > bottom && kinds.kind(blocks.state(x, y, z)) == WATER) {
 							y--;
 						}
-						floor[i] = blocks.state(x, y, z);
+						int ground = y;
+						while (ground > bottom && kinds.kind(blocks.state(x, ground, z)) == OVER) {
+							ground--;
+						}
+						if (kinds.kind(blocks.state(x, ground, z)) != SOLID) {
+							ground = y;
+						} else if (ground < y && over[i] == 0 && surface - y <= 2) {
+							// Just under the surface: it shows, with the ground around it.
+							over[i] = blocks.state(x, y, z);
+						}
+						floor[i] = blocks.state(x, ground, z);
 						depth[i] = (byte) Math.min(255, surface - y);
 					}
 					break;
