@@ -139,6 +139,7 @@ public final class WorldMap {
 	}
 
 	public static void register() {
+		MapRules.register();
 		OrbitPlatform.onStopping(() -> {
 			leave();
 			FILES.shutdown();
@@ -161,7 +162,7 @@ public final class WorldMap {
 
 	/** Whether the map shows the cave the player is in. */
 	static boolean showsCave() {
-		return inCave && OrbitClient.get().config().mapCaves;
+		return inCave && OrbitClient.get().config().mapCaves && MapRules.caves();
 	}
 
 	private static int slice() {

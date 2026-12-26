@@ -79,6 +79,8 @@ public final class HudComponent {
 		/** The nearest waypoints (see Waypoints). */
 		LOCATIONS(true),
 		ENTITIES(true, "all", "players"),
+		/** The map around the player (see Minimap). */
+		MINIMAP(true),
 		BATTERY(false),
 		/** Not placed: tabs over the game's chat, for the party's and friends' conversations (see ChatTabs). */
 		CHAT_TABS(true),
@@ -246,6 +248,8 @@ public final class HudComponent {
 	public int noteH = 60;
 	public int batteryMost = 100;
 	public int entityRadius = 32;
+	/** The minimap's size and what it shows. */
+	public final dev.orbit.cosmetic.client.map.Minimap.Look map = new dev.orbit.cosmetic.client.map.Minimap.Look();
 	/** How many rows the locations and entities show. */
 	public int rowsMost = 5;
 	/** What the Discord component leaves out. */
@@ -310,6 +314,8 @@ public final class HudComponent {
 		chatH = CHAT_H;
 		noteW = 120;
 		noteH = 60;
+		map.width = 100;
+		map.height = 100;
 	}
 
 	/** Its name in lists: what it shows, and whose conversation. */
@@ -459,6 +465,7 @@ public final class HudComponent {
 			case NOTES -> noteW;
 			case LOCATIONS -> 120;
 			case ENTITIES -> 120;
+			case MINIMAP -> map.round ? Math.min(map.width, map.height) : map.width;
 			case BATTERY -> Math.max(40, font.width(batteryText()) + 30);
 			case CHAT_TABS -> sample ? 150 : chatBounds()[2];
 			case SCOREBOARD, EFFECTS -> sample ? VanillaHud.sampleSize(this)[0] : restyleBounds()[2];
@@ -503,6 +510,7 @@ public final class HudComponent {
 			case LOCATIONS -> Math.max(1, locations().size()) * 12 + 4;
 			case ENTITIES -> Math.max(1, nearEntities().size()) * 17 + 3;
 			case BATTERY -> 14;
+			case MINIMAP -> map.round ? Math.min(map.width, map.height) : map.height;
 			case CHAT_TABS -> sample ? 80 : chatBounds()[3];
 			case SCOREBOARD, EFFECTS -> sample ? VanillaHud.sampleSize(this)[1] : restyleBounds()[3];
 		};
@@ -626,6 +634,7 @@ public final class HudComponent {
 			case RECORDING -> dev.orbit.cosmetic.client.video.Recorder.get().isRecording();
 			case LOCATIONS -> !locations().isEmpty();
 			case ENTITIES -> !nearEntities().isEmpty();
+			case MINIMAP -> dev.orbit.cosmetic.client.map.Minimap.available();
 			case BATTERY -> Battery.state().percent() >= 0 && Battery.state().percent() <= batteryMost;
 			// The chat itself is drawn in its place.
 			case CHAT_TABS, SCOREBOARD, EFFECTS -> false;
@@ -658,6 +667,11 @@ public final class HudComponent {
 			} else if (preview) {
 				drawDollPlaceholder(graphics, x, y, w, h);
 			}
+			return;
+		}
+		if (type == Type.MINIMAP) {
+			// In the screen's own pixels, to stay as sharp as the screen.
+			dev.orbit.cosmetic.client.map.Minimap.draw(graphics, map, x, y, Math.round(width() * scale), Math.round(height() * scale), scale, background, accent, sample);
 			return;
 		}
 		if (type == Type.CHAT) {
@@ -2613,6 +2627,19 @@ public final class HudComponent {
 		json.addProperty("batteryMost", batteryMost);
 		json.addProperty("entityRadius", entityRadius);
 		json.addProperty("rowsMost", rowsMost);
+		if (type == Type.MINIMAP) {
+			JsonObject look = new JsonObject();
+			look.addProperty("width", map.width);
+			look.addProperty("height", map.height);
+			look.addProperty("round", map.round);
+			look.addProperty("turns", map.turns);
+			look.addProperty("compass", map.compass);
+			look.addProperty("waypoints", map.waypoints);
+			look.addProperty("entities", map.entities);
+			look.addProperty("style", map.style.name());
+			look.addProperty("zoom", map.zoom);
+			json.add("map", look);
+		}
 		json.addProperty("dock", dock);
 		if (dock == DOCK_GAME && game != null) {
 			json.addProperty("game", game);
@@ -2685,6 +2712,17 @@ public final class HudComponent {
 			component.batteryMost = json.has("batteryMost") ? Clamp.clamp(json.get("batteryMost").getAsInt(), 5, 100) : 100;
 			component.entityRadius = json.has("entityRadius") ? Clamp.clamp(json.get("entityRadius").getAsInt(), 4, 128) : 32;
 			component.rowsMost = json.has("rowsMost") ? Clamp.clamp(json.get("rowsMost").getAsInt(), 1, 12) : 5;
+			if (json.get("map") instanceof JsonObject look) {
+				component.map.width = Clamp.clamp(look.get("width").getAsInt(), 40, 600);
+				component.map.height = Clamp.clamp(look.get("height").getAsInt(), 40, 600);
+				component.map.round = look.get("round").getAsBoolean();
+				component.map.turns = look.get("turns").getAsBoolean();
+				component.map.compass = look.get("compass").getAsBoolean();
+				component.map.waypoints = look.get("waypoints").getAsBoolean();
+				component.map.entities = look.get("entities").getAsBoolean();
+				component.map.style = dev.orbit.cosmetic.common.map.MapStyle.valueOf(look.get("style").getAsString());
+				component.map.zoom = Clamp.clamp(look.get("zoom").getAsDouble(), 0.5, 16);
+			}
 			component.discordParts = json.has("discordParts") ? json.get("discordParts").getAsInt() & 15 : 0;
 			component.mediaParts = json.has("mediaParts") ? json.get("mediaParts").getAsInt() & MEDIA_ALL : MEDIA_ALL;
 			component.avoid = json.has("avoid") ? json.get("avoid").getAsInt() & 3 : 0;

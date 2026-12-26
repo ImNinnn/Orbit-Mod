@@ -23,11 +23,13 @@ abstract class ChatComponentMixin {
 	@Inject(method = "addClientSystemMessage", at = @At("HEAD"))
 	private void orbit$clientLine(Component message, CallbackInfo ci) {
 		Hosting.chatLine(message);
+		dev.orbit.cosmetic.client.map.MapRules.heard(message);
 	}
 
 	@Inject(method = "addServerSystemMessage", at = @At("HEAD"))
 	private void orbit$serverLine(Component message, CallbackInfo ci) {
 		Hosting.chatLine(message);
+		dev.orbit.cosmetic.client.map.MapRules.heard(message);
 	}
 
 	// (Since 26.4 the chat is not told where the mouse is: one int, the ticks, instead of three.)
@@ -46,6 +48,7 @@ abstract class ChatComponentMixin {
 	@Inject(method = "addMessage(Lnet/minecraft/network/chat/Component;)V", at = @At("HEAD"))
 	private void orbit$systemLine(Component message, CallbackInfo ci) {
 		Hosting.chatLine(message);
+		dev.orbit.cosmetic.client.map.MapRules.heard(message);
 	}
 	*///?}
 

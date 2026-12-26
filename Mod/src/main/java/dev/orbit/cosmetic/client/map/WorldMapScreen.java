@@ -24,6 +24,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -78,6 +79,8 @@ public final class WorldMapScreen extends OrbitScreen {
 	private String asked = "";
 	private @Nullable EditBox where;
 	private boolean focusWhere;
+	/** Where the entities button is: a right click on it chooses which ones. */
+	private int entitiesAt;
 	private int askX;
 	/** How far the waypoints' bar is scrolled (pixels). */
 	private double barScroll;
@@ -161,6 +164,14 @@ public final class WorldMapScreen extends OrbitScreen {
 		int y = side(height - 6 - BUTTON, "@minus", "zoom_out", false, b -> zoom(-2, width / 2.0, height / 2.0));
 		y = side(y, "plus", "zoom_in", false, b -> zoom(2, width / 2.0, height / 2.0));
 		y = side(y, "image", "export", false, b -> exporting = 0);
+		boolean entities = OrbitClient.get().config().mapEntities;
+		entitiesAt = y;
+		y = side(y, "eye", entities ? "entities.hide" : "entities.show", entities, b -> {
+			ClientConfig config = OrbitClient.get().config();
+			config.mapEntities = !config.mapEntities;
+			config.save();
+			rebuildWidgets();
+		});
 		y = side(y, "party", "players", false, b -> pickPlayer(b.getX(), b.getY()));
 		boolean shown = OrbitClient.get().config().mapWaypoints;
 		side(y, "pin", shown ? "waypoints.hide" : "waypoints.show", shown, b -> {
@@ -250,6 +261,27 @@ public final class WorldMapScreen extends OrbitScreen {
 		} catch (NumberFormatException e) {
 			return false;
 		}
+	}
+
+	/** Which entities show: a line for each kind. */
+	private void pickEntities() {
+		ClientConfig config = OrbitClient.get().config();
+		List<Map.Entry<Component, Runnable>> lines = new ArrayList<>();
+		lines.add(kind("players", config.mapPlayers, () -> config.mapPlayers = !config.mapPlayers));
+		lines.add(kind("mobs", config.mapMobs, () -> config.mapMobs = !config.mapMobs));
+		lines.add(kind("items", config.mapItems, () -> config.mapItems = !config.mapItems));
+		lines.add(kind("others", config.mapOthers, () -> config.mapOthers = !config.mapOthers));
+		PlayerMenu.open(this, Component.translatable("orbit_cosmetic.map.entities"), width - BUTTON - 6 - 156, entitiesAt, lines, List.of());
+	}
+
+	private Map.Entry<Component, Runnable> kind(String name, boolean on, Runnable change) {
+		return Map.entry(Component.translatable("orbit_cosmetic.settings.map_" + name + ".short").append(": ")
+			.append(on ? net.minecraft.network.chat.CommonComponents.OPTION_ON : net.minecraft.network.chat.CommonComponents.OPTION_OFF), () -> {
+				change.run();
+				OrbitClient.get().config().save();
+				// (Open again, to change another.)
+				pickEntities();
+			});
 	}
 
 	/** The players the game sees around, the nearest first. */
@@ -573,6 +605,10 @@ public final class WorldMapScreen extends OrbitScreen {
 		if (PlayerMenu.click(this, click.x(), click.y())) {
 			return true;
 		}
+		if (click.button() == InputConstants.MOUSE_BUTTON_RIGHT && Theme.inside(click.x(), click.y(), width - BUTTON - 6, entitiesAt, BUTTON, BUTTON)) {
+			pickEntities();
+			return true;
+		}
 		if (super.mouseClicked(click, doubleClick)) {
 			return true;
 		}
@@ -659,6 +695,16 @@ public final class WorldMapScreen extends OrbitScreen {
 	@Override
 	protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		LocalPlayer player = minecraft.player;
+		if (self() != null && OrbitClient.get().config().mapEntities) {
+			Entity under = MapEntities.draw(graphics, (x, z) -> {
+				double sx = view.screenX(x);
+				double sy = view.screenY(z);
+				return sx < -4 || sy < -4 || sx > width + 4 || sy > height + 4 ? null : new double[] {sx, sy};
+			}, partialTick, mouseX, mouseY);
+			if (under != null && exporting < 0 && !PlayerMenu.isOpen(this)) {
+				graphics.tooltip(font, under.getDisplayName(), mouseX, mouseY);
+			}
+		}
 		if (self() != null && player != null) {
 			double x = player.xo + (player.getX() - player.xo) * partialTick;
 			double z = player.zo + (player.getZ() - player.zo) * partialTick;

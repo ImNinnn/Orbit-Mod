@@ -402,7 +402,7 @@ public final class HudEditorScreen extends OrbitScreen {
 	/** The add menu's groups of components. */
 	private enum Category {
 		ALL("all"),
-		INFO("hud", HudComponent.Type.FPS, HudComponent.Type.COORDINATES, HudComponent.Type.ROTATION, HudComponent.Type.COMPASS, HudComponent.Type.TIME,
+		INFO("hud", HudComponent.Type.FPS, HudComponent.Type.COORDINATES, HudComponent.Type.ROTATION, HudComponent.Type.COMPASS, HudComponent.Type.MINIMAP, HudComponent.Type.TIME,
 			HudComponent.Type.BATTERY, HudComponent.Type.SCOREBOARD, HudComponent.Type.EFFECTS),
 		PLAYER("player", HudComponent.Type.ARMOR, HudComponent.Type.ITEM, HudComponent.Type.ITEM_COUNT, HudComponent.Type.SPACE_LEFT, HudComponent.Type.INVENTORY, HudComponent.Type.PAPERDOLL,
 			HudComponent.Type.PLAYER_NAME, HudComponent.Type.KEYSTROKES, HudComponent.Type.CPS_MOUSE),
@@ -999,6 +999,31 @@ public final class HudEditorScreen extends OrbitScreen {
 		if (component.type == HudComponent.Type.LOCATIONS) {
 			cells.add(new Cell(List.of(new FlatButton(0, 0, wide, 18, Component.translatable("orbit_cosmetic.waypoints.title"), "pin", FlatButton.Style.SECONDARY,
 				b -> Compat.setScreen(new dev.orbit.cosmetic.client.waypoint.WaypointsScreen(this)))), true));
+		}
+		if (component.type == HudComponent.Type.MINIMAP) {
+			dev.orbit.cosmetic.client.map.Minimap.Look map = component.map;
+			cells.add(stepper(wide, "orbit_cosmetic.hud.chat.width", () -> map.width, by -> map.width = Clamp.clamp(map.width + by, 40, 600)));
+			cells.add(stepper(wide, "orbit_cosmetic.hud.chat.height", () -> map.height, by -> map.height = Clamp.clamp(map.height + by, 40, 600)));
+			boolean accurate = map.style == dev.orbit.cosmetic.common.map.MapStyle.ACCURATE;
+			cells.add(new Cell(List.of(new FlatButton(0, 0, wide, 18, setting("orbit_cosmetic.settings.map_style",
+				Component.translatable("orbit_cosmetic.settings.map_style." + (accurate ? "accurate" : "vanilla"))), "image", FlatButton.Style.SECONDARY, b -> {
+					map.style = accurate ? dev.orbit.cosmetic.common.map.MapStyle.VANILLA : dev.orbit.cosmetic.common.map.MapStyle.ACCURATE;
+					HudLayout.save();
+					rebuildWidgets();
+				})), true));
+			cells.add(cell(new FlatButton(0, 0, half, 18, setting("orbit_cosmetic.hud.minimap.zoom",
+				Component.literal("x" + (map.zoom < 1 ? Double.toString(map.zoom) : Integer.toString((int) map.zoom)))), "search", FlatButton.Style.SECONDARY, b -> {
+					double[] zooms = dev.orbit.cosmetic.client.map.Minimap.ZOOMS;
+					int at = java.util.Arrays.binarySearch(zooms, map.zoom);
+					map.zoom = zooms[at < 0 ? 0 : (at + 1) % zooms.length];
+					HudLayout.save();
+					rebuildWidgets();
+				})));
+			cells.add(cell(toggleButton(half, "record", "orbit_cosmetic.hud.minimap.round", () -> map.round, on -> map.round = on)));
+			cells.add(cell(toggleButton(half, "rotate", "orbit_cosmetic.hud.minimap.turns", () -> map.turns, on -> map.turns = on)));
+			cells.add(cell(toggleButton(half, "star", "orbit_cosmetic.hud.minimap.compass", () -> map.compass, on -> map.compass = on)));
+			cells.add(cell(toggleButton(half, "pin", "orbit_cosmetic.hud.minimap.waypoints", () -> map.waypoints, on -> map.waypoints = on)));
+			cells.add(cell(toggleButton(half, "eye", "orbit_cosmetic.hud.minimap.entities", () -> map.entities, on -> map.entities = on)));
 		}
 		if (component.type == HudComponent.Type.ENTITIES) {
 			cells.add(stepper(wide, "orbit_cosmetic.hud.entities.radius", () -> component.entityRadius,

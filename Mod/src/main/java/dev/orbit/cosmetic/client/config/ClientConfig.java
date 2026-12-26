@@ -57,6 +57,12 @@ public final class ClientConfig {
 	public dev.orbit.cosmetic.common.map.MapStyle mapStyle = dev.orbit.cosmetic.common.map.MapStyle.ACCURATE;
 	/** Under a roof the map shows the cave (the map screen's button switches it). */
 	public boolean mapCaves = true;
+	/** The world map shows entities, and which ones the maps show. */
+	public boolean mapEntities = true;
+	public boolean mapPlayers = true;
+	public boolean mapMobs = true;
+	public boolean mapItems = true;
+	public boolean mapOthers = true;
 	/** The map shows the waypoints (its button hides them). */
 	public boolean mapWaypoints = true;
 	/** The player's party sees their waypoints (each can be kept to oneself as well). */

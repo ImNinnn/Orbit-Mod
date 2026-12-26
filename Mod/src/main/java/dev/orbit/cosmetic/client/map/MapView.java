@@ -79,13 +79,13 @@ final class MapView {
 	void draw(OrbitGraphics graphics, java.util.List<MapLayer> layers, MapStyle style) {
 		graphics.enableScissor(left, top, left + width, top + height);
 		for (MapLayer layer : layers) {
-			tiles(graphics, layer, style, width / 2.0 / unit(), height / 2.0 / unit());
+			tiles(graphics, layer, style, width / 2.0 / unit(), height / 2.0 / unit(), 0);
 		}
 		graphics.disableScissor();
 	}
 
-	/** The tiles reaching this many blocks from the middle, with nothing cut off. */
-	void tiles(OrbitGraphics graphics, MapLayer layer, MapStyle style, double reachX, double reachZ) {
+	/** The tiles reaching this many blocks from the middle, with nothing cut off; {@code turned} clockwise (degrees). */
+	void tiles(OrbitGraphics graphics, MapLayer layer, MapStyle style, double reachX, double reachZ, float turned) {
 		int level = MapTiles.level(scale, style);
 		int blocks = MapTiles.BLOCKS[level];
 		// Whole blocks from a near one: the numbers stay small, so far from the world's middle nothing trembles.
@@ -93,10 +93,17 @@ final class MapView {
 		int baseZ = (int) Math.floor(z);
 		float unit = (float) unit();
 		graphics.push();
-		// On whole pixels of the screen: halfway between two, the tiles' edges would show the row past them.
-		double gui = Minecraft.getInstance().getWindow().getGuiScale();
-		graphics.translate((float) (Math.round((left + width / 2.0) * gui + (baseX - x) * scale) / gui), (float) (Math.round((top + height / 2.0) * gui + (baseZ - z) * scale) / gui));
-		graphics.scale(unit, unit);
+		if (turned == 0) {
+			// On whole pixels of the screen: halfway between two, the tiles' edges would show the row past them.
+			double gui = Minecraft.getInstance().getWindow().getGuiScale();
+			graphics.translate((float) (Math.round((left + width / 2.0) * gui + (baseX - x) * scale) / gui), (float) (Math.round((top + height / 2.0) * gui + (baseZ - z) * scale) / gui));
+			graphics.scale(unit, unit);
+		} else {
+			graphics.translate(left + width / 2F, top + height / 2F);
+			graphics.rotate(turned);
+			graphics.scale(unit, unit);
+			graphics.translate((float) (baseX - x), (float) (baseZ - z));
+		}
 		int x1 = Math.floorDiv((int) Math.ceil(x + reachX), blocks);
 		int z1 = Math.floorDiv((int) Math.ceil(z + reachZ), blocks);
 		for (int tz = Math.floorDiv((int) Math.floor(z - reachZ), blocks); tz <= z1; tz++) {
@@ -112,6 +119,63 @@ final class MapView {
 			}
 		}
 		graphics.pop();
+	}
+
+	/**
+	 * A round piece of it: the tiles cut into strips along the map's own rows, which the ring drawn over the edge
+	 * hides (clipping each strip on the screen instead costs a draw for every one).
+	 */
+	void disc(OrbitGraphics graphics, MapLayer layer, MapStyle style, float turned) {
+		int level = MapTiles.level(scale, style);
+		int blocks = MapTiles.BLOCKS[level];
+		double gui = Minecraft.getInstance().getWindow().getGuiScale();
+		// In real pixels from the middle.
+		int radius = (int) Math.floor(width / 2.0 * gui) - 1;
+		int step = Math.max(2, (int) Math.round(gui * 1.5));
+		int square = (int) (radius * Math.sqrt(0.5));
+		graphics.push();
+		graphics.translate((float) (Math.round((left + width / 2.0) * gui) / gui), (float) (Math.round((top + height / 2.0) * gui) / gui));
+		graphics.rotate(turned);
+		graphics.scale((float) (1 / gui), (float) (1 / gui));
+		double reach = radius / scale;
+		int tx1 = (int) Math.floor((x + reach) / blocks);
+		int tz1 = (int) Math.floor((z + reach) / blocks);
+		for (int tz = (int) Math.floor((z - reach) / blocks); tz <= tz1; tz++) {
+			int py0 = (int) Math.round(((double) tz * blocks - z) * scale);
+			int py1 = (int) Math.round(((tz + 1.0) * blocks - z) * scale);
+			for (int tx = (int) Math.floor((x - reach) / blocks); tx <= tx1; tx++) {
+				MapTiles.Tile tile = MapTiles.get(layer, style, level, tx, tz);
+				if (tile.texture() == null) {
+					continue;
+				}
+				int px0 = (int) Math.round(((double) tx * blocks - x) * scale);
+				int px1 = (int) Math.round(((tx + 1.0) * blocks - x) * scale);
+				// The square inside the circle whole, and the four caps around it in strips.
+				cut(graphics, tile.texture(), px0, py0, px1, py1, -square, -square, square, square);
+				for (int from = square; from < radius; from += step) {
+					int far = Math.min(radius, from + step);
+					int half = (int) Math.sqrt((double) radius * radius - (double) far * far);
+					cut(graphics, tile.texture(), px0, py0, px1, py1, -half, -far, half, -from);
+					cut(graphics, tile.texture(), px0, py0, px1, py1, -half, from, half, far);
+					cut(graphics, tile.texture(), px0, py0, px1, py1, -far, -half, -from, half);
+					cut(graphics, tile.texture(), px0, py0, px1, py1, from, -half, far, half);
+				}
+			}
+		}
+		graphics.pop();
+	}
+
+	/** The part of a tile (drawn from (px0, py0) to (px1, py1)) inside a rectangle. */
+	private static void cut(OrbitGraphics graphics, Identifier texture, int px0, int py0, int px1, int py1, int x0, int y0, int x1, int y1) {
+		x0 = Math.max(x0, px0);
+		y0 = Math.max(y0, py0);
+		x1 = Math.min(x1, px1);
+		y1 = Math.min(y1, py1);
+		if (x0 < x1 && y0 < y1) {
+			float w = px1 - px0;
+			float h = py1 - py0;
+			graphics.image(texture, x0, y0, x1, y1, (x0 - px0) / w, (x1 - px0) / w, (y0 - py0) / h, (y1 - py0) / h);
+		}
 	}
 
 	/** Until a tile is painted: its part of a larger one that is. */
@@ -135,22 +199,7 @@ final class MapView {
 		graphics.push();
 		graphics.translate((float) x, (float) y);
 		graphics.rotate(yaw + 180);
-		graphics.scale(0.5F, 0.5F);
-		for (int pass = 0; pass < 2; pass++) {
-			int around = pass == 0 ? 2 : 0;
-			int fill = pass == 0 ? 0xFF101014 : color;
-			for (int row = -9; row < 9; row++) {
-				int half = (row + 10) * 7 / 18;
-				// The notch at its back.
-				int gap = row > 4 ? (row - 4) * 7 / 5 : 0;
-				if (gap == 0 || pass == 0 && gap <= half) {
-					graphics.fill(-half - around, row - around, half + around, row + 1 + around / 2, fill);
-				} else if (gap < half) {
-					graphics.fill(-half, row, -gap, row + 1, fill);
-					graphics.fill(gap, row, half, row + 1, fill);
-				}
-			}
-		}
+		MapArt.arrow(graphics, color);
 		graphics.pop();
 	}
 
