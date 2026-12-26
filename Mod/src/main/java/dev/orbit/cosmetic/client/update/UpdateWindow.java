@@ -66,6 +66,11 @@ public final class UpdateWindow extends JComponent implements MouseListener, Mou
 	private static final int WAIT_SECONDS = 10;
 	/** Started from the game (the player chose Update there), which keeps running until the player closes it. */
 	private static final boolean FROM_GAME = Boolean.getBoolean("orbit.updateFromGame");
+	/** Minecraft goes on with the new version once it is installed ({@code NextLaunch}); otherwise it closes. */
+	private static final boolean GOES_ON = Boolean.getBoolean("orbit.updateGoesOn");
+	/** Where the icons are, and which ones are used: {@link UpdateCheck} copies them out for this window. */
+	static final String ICON_FOLDER = "assets/orbit_settings_api/textures/gui/sprites/icon/";
+	static final List<String> ICONS = List.of("orbit", "close", "update", "check");
 	private static final long MAX_JAR_BYTES = 64L * 1024 * 1024;
 
 	// Orbit's colours (see gui/ui/Theme and FlatButton).
@@ -152,7 +157,8 @@ public final class UpdateWindow extends JComponent implements MouseListener, Mou
 		scale = screenHeight() >= 1400 ? 3 : 2;
 		heading = "Orbit " + version + " is available";
 		message = "You have " + current + "." + (required ? " This version can no longer use Orbit Cloud." : "")
-			+ " Update now? Minecraft closes once the update is installed; start it again afterwards.";
+			+ (GOES_ON ? " Update now? Minecraft then goes on loading with the new version."
+				: " Update now? Minecraft closes once the update is installed; start it again afterwards.");
 	}
 
 	private static int screenHeight() {
@@ -187,8 +193,8 @@ public final class UpdateWindow extends JComponent implements MouseListener, Mou
 
 	private void open() {
 		loadFont();
-		for (String name : new String[] {"orbit", "close", "update", "check"}) {
-			icons.put(name, image("/assets/orbit_settings_api/textures/gui/sprites/icon/" + name + ".png"));
+		for (String name : ICONS) {
+			icons.put(name, image("/" + ICON_FOLDER + name + ".png"));
 		}
 		frame = new JFrame("Orbit update");
 		frame.setUndecorated(true);
@@ -719,13 +725,27 @@ public final class UpdateWindow extends JComponent implements MouseListener, Mou
 			Files.write(part, jar);
 			Path installed = modsFolder.resolve("orbit-mod-mc" + target + "-" + version + ".jar");
 			Files.move(part, installed, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			if (GOES_ON) {
+				// Before Minecraft goes on. (On Windows it still holds the old jar: Fabric takes the newer one, and the
+				// old one goes once Minecraft has closed.)
+				try {
+					deleteOld(installed);
+				} catch (IOException e) {
+					// later
+				}
+			}
 			tell("UPDATED");
 			SwingUtilities.invokeLater(() -> {
 				stage = 2;
 				heading = "Orbit " + version + " is installed";
 				message = FROM_GAME ? "Close Minecraft and start it again to play with the new version."
-					: "Minecraft is closing. Start it again to play with the new version.";
+					: GOES_ON ? "Minecraft goes on loading with the new version." : "Minecraft is closing. Start it again to play with the new version.";
 				relayout();
+				if (GOES_ON) {
+					Timer close = new Timer(2500, event -> frame.dispose());
+					close.setRepeats(false);
+					close.start();
+				}
 			});
 			deleteOldJar(installed);
 		} catch (Exception e) {
@@ -824,13 +844,19 @@ public final class UpdateWindow extends JComponent implements MouseListener, Mou
 		}
 	}
 
+	private void deleteOld(Path installed) throws IOException {
+		if (oldJar != null && !oldJar.equals(installed)) {
+			Files.deleteIfExists(oldJar);
+		}
+	}
+
 	/** The running game keeps its jar open (on Windows, locked), so it is deleted once the game has closed. */
 	private void deleteOldJar(Path installed) {
-		if (oldJar != null && !oldJar.equals(installed)) {
+		if (oldJar != null && !oldJar.equals(installed) && Files.exists(oldJar)) {
 			ProcessHandle.of(gamePid).ifPresent(game -> {
 				try {
 					// Updated from the game: the player closes it when they like (the old jar stays until then).
-					if (FROM_GAME) {
+					if (FROM_GAME || GOES_ON) {
 						game.onExit().get();
 					} else {
 						game.onExit().get(2, TimeUnit.MINUTES);
@@ -841,7 +867,7 @@ public final class UpdateWindow extends JComponent implements MouseListener, Mou
 			});
 			for (int attempt = 0; attempt < 30; attempt++) {
 				try {
-					Files.deleteIfExists(oldJar);
+					deleteOld(installed);
 					break;
 				} catch (IOException e) {
 					try {

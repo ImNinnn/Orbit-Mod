@@ -33,21 +33,20 @@ import java.util.concurrent.TimeUnit;
  * version this one still works with is offered in the game ({@link Updates}). One Orbit Cloud requires makes
  * Minecraft wait while {@link UpdateWindow} (in a process of its own) asks whether to update: with no answer within
  * 10 seconds (unless the player stopped the countdown), or "Not now", loading goes on; after a successful update
- * Minecraft closes, to be started again with the new version. Any problem (no connection, no answer from Orbit
+ * the launch goes on with the new version ({@link NextLaunch}). Any problem (no connection, no answer from Orbit
  * Cloud) just lets the game load.
  *
  * <p>Only Fabric Loader, Gson and the JDK are used here: Minecraft's classes are not loaded yet.
  */
 public final class UpdateCheck implements PreLaunchEntrypoint {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Orbit");
-	/** What the update window needs besides the JDK: itself, the release key, the icons, and Minecraft's font. */
+	/** What the update window needs besides the JDK and its icons: itself, the release key, and Minecraft's font. */
 	private static final List<String> WINDOW_FILES = List.of("dev/orbit/cosmetic/client/update/UpdateWindow.class", "orbit-release.pub", "assets/orbit_cosmetic/icon.png",
-		"assets/orbit_cosmetic/textures/gui/sprites/icon/orbit.png", "assets/orbit_cosmetic/textures/gui/sprites/icon/close.png",
-		"assets/orbit_cosmetic/textures/gui/sprites/icon/update.png", "assets/orbit_cosmetic/textures/gui/sprites/icon/check.png",
 		"assets/minecraft/textures/font/ascii.png");
 
 	@Override
 	public void onPreLaunch() {
+		NextLaunch.watch();
 		try {
 			check();
 		} catch (Exception e) {
@@ -99,8 +98,13 @@ public final class UpdateCheck implements PreLaunchEntrypoint {
 			Updates.offer(newVersion, result -> installFromGame(arguments, result));
 			return;
 		}
+		if (NextLaunch.updatedTo(newVersion)) {
+			LOGGER.warn("Orbit {} was installed, but {} was loaded", newVersion, version);
+			return;
+		}
 		LOGGER.info("Orbit {} is needed to play with Orbit Cloud (this is {}); asking whether to update", newVersion, version);
-		BlockingQueue<String> lines = startWindow(arguments, List.of());
+		boolean goesOn = NextLaunch.possible();
+		BlockingQueue<String> lines = startWindow(arguments, goesOn ? List.of("-Dorbit.updateGoesOn=true") : List.of());
 
 		// 10 seconds to answer, plus the time the window takes to open; once the player stopped the countdown
 		// (WAIT), as long as they take.
@@ -115,6 +119,14 @@ public final class UpdateCheck implements PreLaunchEntrypoint {
 		}
 		String result = lines.poll(5, TimeUnit.MINUTES);
 		if (result != null && result.equals("UPDATED")) {
+			if (goesOn) {
+				LOGGER.info("Orbit {} is installed; going on with it", newVersion);
+				try {
+					NextLaunch.go(newVersion);
+				} catch (IOException e) {
+					LOGGER.warn("Minecraft could not go on with it: {}", e.toString());
+				}
+			}
 			LOGGER.info("Orbit {} is installed; closing Minecraft so it starts with the new version", newVersion);
 			System.exit(0);
 		}
@@ -251,9 +263,12 @@ public final class UpdateCheck implements PreLaunchEntrypoint {
 	private static Path extractWindow() throws IOException {
 		Path folder = Files.createTempDirectory("orbit-update");
 		ClassLoader loader = UpdateCheck.class.getClassLoader();
-		for (String name : WINDOW_FILES) {
+		List<String> files = new java.util.ArrayList<>(WINDOW_FILES);
+		UpdateWindow.ICONS.forEach(icon -> files.add(UpdateWindow.ICON_FOLDER + icon + ".png"));
+		for (String name : files) {
 			try (InputStream in = loader.getResourceAsStream(name)) {
 				if (in == null) {
+					LOGGER.warn("The update window lacks {}", name);
 					continue;
 				}
 				Path file = folder.resolve(name);

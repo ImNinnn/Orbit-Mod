@@ -74,7 +74,12 @@ public final class Relaunch {
 
 	/** The launcher that started this game, when it is one of the MultiMC family (its program's path). */
 	private static @Nullable String launcherProgram() {
-		Optional<String> command = ProcessHandle.current().parent().flatMap(parent -> parent.info().command());
+		Optional<ProcessHandle> parent = ProcessHandle.current().parent();
+		if (parent.isPresent() && String.valueOf(parent.get().pid()).equals(System.getProperty("orbit.launchedBy"))) {
+			// This game went on after an update: the first one is between it and the launcher.
+			parent = parent.get().parent();
+		}
+		Optional<String> command = parent.flatMap(process -> process.info().command());
 		if (command.isEmpty()) {
 			return null;
 		}
@@ -195,6 +200,8 @@ public final class Relaunch {
 	/** This game's command again, with Minecraft's quick play pointing where it was (an earlier quick play dropped). */
 	private static List<String> selfCommand(Target target) {
 		List<String> command = expandArgumentFiles(ownCommand());
+		// Only true of this game (see launcherProgram).
+		command.removeIf(argument -> argument.startsWith("-Dorbit.launchedBy=") || argument.startsWith("-Dorbit.launchArguments=") || argument.startsWith("-Dorbit.updated="));
 		for (String option : List.of("--quickPlayMultiplayer", "--quickPlaySingleplayer", "--quickPlayRealms", "--server", "--port")) {
 			for (int index = command.indexOf(option); index > 0 && index + 1 < command.size(); index = command.indexOf(option)) {
 				command.remove(index + 1);
