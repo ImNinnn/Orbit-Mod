@@ -57,6 +57,8 @@ public final class ClientConfig {
 	public dev.orbit.cosmetic.common.map.MapStyle mapStyle = dev.orbit.cosmetic.common.map.MapStyle.ACCURATE;
 	/** Under a roof the map shows the cave (the map screen's button switches it). */
 	public boolean mapCaves = true;
+	/** The maps go dark at night and in caves, where no light is. */
+	public boolean mapLight = true;
 	/** The world map shows entities, and which ones the maps show. */
 	public boolean mapEntities = true;
 	/** Entities farther away than this many blocks are not on the maps; the most is no limit. */

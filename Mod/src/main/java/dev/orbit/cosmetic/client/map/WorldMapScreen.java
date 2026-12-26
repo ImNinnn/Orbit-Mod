@@ -121,25 +121,26 @@ public final class WorldMapScreen extends OrbitScreen {
 	private long firstDrawnAt;
 	private long spreadAt;
 
-	/** How much of the map shows this far from the middle: the middle fades in, then it spreads faster and faster. */
-	private float shown(double distance) {
+	/** How much of the map shows at a place from the middle: the middle fades in, then a diamond spreads from it faster and faster. */
+	private float shown(double x, double y) {
 		if (spreadAt == -1) {
 			return 1;
 		}
 		float t = spreadAt == 0 ? 0 : Math.min(1, (System.nanoTime() - spreadAt) / 1e9F / SPREAD_SECONDS);
 		double spread = Math.max(0, (t - 0.15) / 0.85);
-		double front = Math.min(1, t * 3.5) * SPREAD_EDGE + spread * spread * spread * Math.hypot(width / 2.0, height / 2.0);
-		return (float) Clamp.clamp((front - distance) / SPREAD_EDGE, 0, 1);
+		double front = Math.min(1, t * 3.5) * SPREAD_EDGE + spread * spread * spread * (width + height) / 2.0;
+		return (float) Clamp.clamp((front - Math.abs(x) - Math.abs(y)) / SPREAD_EDGE, 0, 1);
 	}
 
 	/** Whether the map shows at a place of the screen yet. */
 	private boolean open(double x, double y) {
-		return spreadAt == -1 || shown(Math.hypot(x - width / 2.0, y - height / 2.0)) > 0.5F;
+		return spreadAt == -1 || shown(x - width / 2.0, y - height / 2.0) > 0.5F;
 	}
 
 	private void drawMap(OrbitGraphics graphics, WorldMap.Dimension dimension) {
 		List<MapLayer> layers = WorldMap.layers(dimension);
 		MapStyle style = OrbitClient.get().config().mapStyle;
+		view.shade = WorldMap.shade(dimension);
 		long now = System.nanoTime();
 		if (firstDrawnAt == 0) {
 			firstDrawnAt = now;

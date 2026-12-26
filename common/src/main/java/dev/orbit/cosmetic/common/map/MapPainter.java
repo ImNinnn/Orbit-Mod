@@ -76,6 +76,51 @@ public final class MapPainter {
 		return out;
 	}
 
+	/**
+	 * How dark the same square is without the sun, a pixel for each block: greys from black (as bright as by day) to
+	 * white (no light at all).
+	 *
+	 * @param sky the sky's light counts too (a cave's mouth; on the surface it comes and goes with the day)
+	 */
+	public static int[] dark(Chunks chunks, boolean sky, int x0, int z0, int blocks) {
+		int[] out = new int[blocks * blocks];
+		for (int cz = z0 >> 4; cz <= z0 + blocks - 1 >> 4; cz++) {
+			for (int cx = x0 >> 4; cx <= x0 + blocks - 1 >> 4; cx++) {
+				MapChunk chunk = chunks.chunk(cx, cz);
+				if (chunk == null) {
+					continue;
+				}
+				for (int i = 0; i < MapChunk.COLUMNS; i++) {
+					int x = (cx << 4 | i & 15) - x0;
+					int z = (cz << 4 | i >> 4) - z0;
+					if (chunk.top[i] != 0 && x >= 0 && z >= 0 && x < blocks && z < blocks) {
+						int light = chunk.light[i] & 15;
+						out[z * blocks + x] = 0xFF000000 | DARK[sky ? Math.max(light, chunk.light[i] >> 4 & 15) : light] * 0x010101;
+					}
+				}
+			}
+		}
+		return out;
+	}
+
+	private static final int[] DARK = new int[16];
+
+	static {
+		for (int light = 0; light < 16; light++) {
+			DARK[light] = (int) Math.round(255 * Math.pow(1 - light / 15.0, 1.3));
+		}
+	}
+
+	/** Those greys as what is drawn over the map: night's blue, warm where a little light falls. */
+	public static void shade(int[] greys) {
+		for (int i = 0; i < greys.length; i++) {
+			if (greys[i] != 0) {
+				int dark = greys[i] & 255;
+				greys[i] = dark << 24 | mix(0x050818, 0x4A2408, Math.min(1, (255 - dark) / 160F)) & 0xFFFFFF;
+			}
+		}
+	}
+
 	/** A picture made {@code by} times smaller, each pixel the mean of the known ones it stands for. */
 	public static int[] shrink(int[] pixels, int width, int by) {
 		int small = width / by;

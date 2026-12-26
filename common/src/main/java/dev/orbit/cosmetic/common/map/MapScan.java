@@ -23,6 +23,11 @@ public final class MapScan {
 
 		/** The biome's number in {@link MapPalette#BIOMES} (any height near). */
 		char biome(int x, int y, int z);
+
+		/** The light there: the sky's (by day) in the high four bits, that of blocks in the low ones. */
+		default byte light(int x, int y, int z) {
+			return 0;
+		}
 	}
 
 	public interface Kinds {
@@ -51,6 +56,7 @@ public final class MapScan {
 		short[] height = new short[MapChunk.COLUMNS];
 		byte[] depth = new byte[MapChunk.COLUMNS];
 		char[] biomes = new char[16];
+		byte[] light = new byte[MapChunk.COLUMNS];
 		int bottom = blocks.bottom();
 		for (int z = 0; z < 16; z++) {
 			for (int x = 0; x < 16; x++) {
@@ -65,6 +71,7 @@ public final class MapScan {
 						continue;
 					}
 				}
+				int highest = y;
 				for (; y >= end; y--) {
 					char state = blocks.state(x, y, z);
 					byte kind = kinds.kind(state);
@@ -79,9 +86,11 @@ public final class MapScan {
 						if (over[i] == 0) {
 							over[i] = state;
 							height[i] = (short) y;
+							highest = y;
 						}
 						continue;
 					}
+					highest = over[i] == 0 ? y : highest;
 					top[i] = state;
 					height[i] = (short) y;
 					if (kind == WATER) {
@@ -109,6 +118,9 @@ public final class MapScan {
 					}
 					break;
 				}
+				if (over[i] != 0 || top[i] != 0) {
+					light[i] = blocks.light(x, highest + 1, z);
+				}
 				if (top[i] == 0 && over[i] != 0) {
 					// Glass or a plant over nothing.
 					top[i] = over[i];
@@ -121,6 +133,6 @@ public final class MapScan {
 			int z = i >> 2 << 2 | 2;
 			biomes[i] = blocks.biome(x, top[z << 4 | x] == 0 ? blocks.start(x, z) : height[z << 4 | x], z);
 		}
-		return new MapChunk(time, top, over, floor, height, depth, biomes);
+		return new MapChunk(time, top, over, floor, height, depth, biomes, light);
 	}
 }

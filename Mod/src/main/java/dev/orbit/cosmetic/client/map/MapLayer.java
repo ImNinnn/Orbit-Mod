@@ -54,8 +54,12 @@ final class MapLayer implements MapPainter.Chunks {
 	/** What shows where this one knows nothing (for the cave at a chosen height), or null. */
 	private volatile @Nullable MapLayer behind;
 
-	MapLayer(@Nullable Path folder) {
+	/** A cave's: the sun reaches it only through its mouth, whatever the time. */
+	final boolean cave;
+
+	MapLayer(@Nullable Path folder, boolean cave) {
 		this.folder = folder;
+		this.cave = cave;
 		if (folder != null && Files.isDirectory(folder)) {
 			try (Stream<Path> files = Files.list(folder)) {
 				files.forEach(file -> {
@@ -201,6 +205,7 @@ final class MapLayer implements MapPainter.Chunks {
 		for (MapStyle style : MapStyle.values()) {
 			smalls.remove(smallKey(x >> 4, z >> 4, style));
 		}
+		smalls.remove(smallKey(x >> 4, z >> 4, null));
 		return true;
 	}
 
@@ -261,18 +266,19 @@ final class MapLayer implements MapPainter.Chunks {
 
 	// ---------------------------------------------------------------- small pictures
 
-	private static long smallKey(int x, int z, MapStyle style) {
-		return key(x, z) * 31 + style.ordinal();
+	private static long smallKey(int x, int z, @Nullable MapStyle style) {
+		return key(x, z) * 31 + (style == null ? 7 : style.ordinal());
 	}
 
-	private Path smallFile(Path folder, int x, int z, MapStyle style) {
-		return folder.resolve("s." + x + "." + z + "." + (style == MapStyle.VANILLA ? "v" : "a") + ".pic");
+	private Path smallFile(Path folder, int x, int z, @Nullable MapStyle style) {
+		return folder.resolve("s." + x + "." + z + "." + (style == null ? "l" : style == MapStyle.VANILLA ? "v" : "a") + ".pic");
 	}
 
 	private void forgetSmall(Path folder, int x, int z) throws IOException {
 		for (MapStyle style : MapStyle.values()) {
 			Files.deleteIfExists(smallFile(folder, x, z, style));
 		}
+		Files.deleteIfExists(smallFile(folder, x, z, null));
 	}
 
 	/** The blocks look different now (other resource packs). */
@@ -290,8 +296,8 @@ final class MapLayer implements MapPainter.Chunks {
 		}
 	}
 
-	/** A region 64 by 64 pixels (4 blocks a pixel), or null for one not known. */
-	int @Nullable [] small(int x, int z, MapStyle style) {
+	/** A region 64 by 64 pixels (4 blocks a pixel), or null for one not known; how dark it is ({@link MapPainter#dark}) for no style. */
+	int @Nullable [] small(int x, int z, @Nullable MapStyle style) {
 		if (!hasRegion(x, z)) {
 			return null;
 		}
@@ -315,7 +321,7 @@ final class MapLayer implements MapPainter.Chunks {
 			}
 		}
 		if (picture == null) {
-			picture = MapPainter.shrink(MapPainter.paint(this, MapLooks.INSTANCE, style, x * 256, z * 256, 256, 1), 256, 4);
+			picture = MapPainter.shrink(style == null ? MapPainter.dark(this, cave, x * 256, z * 256, 256) : MapPainter.paint(this, MapLooks.INSTANCE, style, x * 256, z * 256, 256, 1), 256, 4);
 			if (file != null && (loaded == null || !loaded.changed)) {
 				try (DataOutputStream stream = new DataOutputStream(new DeflaterOutputStream(new BufferedOutputStream(Files.newOutputStream(file))))) {
 					for (int color : picture) {

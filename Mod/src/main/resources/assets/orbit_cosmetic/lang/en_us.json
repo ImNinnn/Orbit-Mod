@@ -1858,6 +1858,8 @@
 	"orbit_cosmetic.settings.map_style.tooltip": "World accurate: the blocks as they look from above, with your resource packs. Vanilla map: the colours of Minecraft's own maps.",
 	"orbit_cosmetic.settings.map_style.accurate": "World accurate",
 	"orbit_cosmetic.settings.map_style.vanilla": "Vanilla map",
+	"orbit_cosmetic.settings.map_light": "Day, night and light on the maps",
+	"orbit_cosmetic.settings.map_light.tooltip": "The world map and minimap get dark at night and in caves, except where torches, lava and other lights shine.",
 	"orbit_cosmetic.settings.map_entity_range": "Entities on the map up to",
 	"orbit_cosmetic.settings.map_entity_range.tooltip": "The world map and minimap leave out entities farther away than this. Party members always show.",
 	"orbit_cosmetic.settings.map_players": "Players on the map",

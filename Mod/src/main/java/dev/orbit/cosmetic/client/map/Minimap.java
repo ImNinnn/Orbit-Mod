@@ -64,6 +64,7 @@ public final class Minimap {
 		view.z = player.zo + (player.getZ() - player.zo) * partialTick;
 		float turned = look.turns ? 180 - yaw : 0;
 		List<MapLayer> layers = WorldMap.layers(dimension);
+		view.shade = WorldMap.shade(dimension);
 		if (look.round) {
 			int gui = gui(minecraft);
 			graphics.push();

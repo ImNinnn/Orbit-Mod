@@ -23,8 +23,10 @@ public final class MapChunk {
 	final byte[] depth;
 	/** By 4 by 4 columns, as the game has them. */
 	final char[] biomes;
+	/** The light over it: the sky's (by day) in the high four bits, that of torches and the like in the low ones. */
+	final byte[] light;
 
-	MapChunk(long time, char[] top, char[] over, char[] floor, short[] height, byte[] depth, char[] biomes) {
+	MapChunk(long time, char[] top, char[] over, char[] floor, short[] height, byte[] depth, char[] biomes, byte[] light) {
 		this.time = time;
 		this.top = top;
 		this.over = over;
@@ -32,6 +34,7 @@ public final class MapChunk {
 		this.height = height;
 		this.depth = depth;
 		this.biomes = biomes;
+		this.light = light;
 	}
 
 	public char top(int x, int z) {
@@ -63,7 +66,7 @@ public final class MapChunk {
 	/** Whether it shows the same, whenever it was seen. */
 	public boolean same(MapChunk other) {
 		return Arrays.equals(top, other.top) && Arrays.equals(height, other.height) && Arrays.equals(over, other.over) && Arrays.equals(floor, other.floor)
-			&& Arrays.equals(depth, other.depth) && Arrays.equals(biomes, other.biomes);
+			&& Arrays.equals(depth, other.depth) && Arrays.equals(biomes, other.biomes) && Arrays.equals(light, other.light);
 	}
 
 	/** This one, with what an older one knows of the columns it does not (parts of a cave seen earlier). */
@@ -80,6 +83,7 @@ public final class MapChunk {
 		char[] newFloor = floor.clone();
 		short[] newHeight = height.clone();
 		byte[] newDepth = depth.clone();
+		byte[] newLight = light.clone();
 		for (int i = 0; i < COLUMNS; i++) {
 			if (newTop[i] == 0) {
 				newTop[i] = older.top[i];
@@ -87,8 +91,9 @@ public final class MapChunk {
 				newFloor[i] = older.floor[i];
 				newHeight[i] = older.height[i];
 				newDepth[i] = older.depth[i];
+				newLight[i] = older.light[i];
 			}
 		}
-		return new MapChunk(time, newTop, newOver, newFloor, newHeight, newDepth, biomes);
+		return new MapChunk(time, newTop, newOver, newFloor, newHeight, newDepth, biomes, newLight);
 	}
 }

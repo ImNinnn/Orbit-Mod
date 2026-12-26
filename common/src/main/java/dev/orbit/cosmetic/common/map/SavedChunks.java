@@ -98,7 +98,12 @@ public final class SavedChunks implements AutoCloseable {
 
 	// ---------------------------------------------------------------- the chunk
 
-	private record Section(char[] states, long @Nullable [] stateData, char[] biomes, long @Nullable [] biomeData) {
+	private record Section(char[] states, long @Nullable [] stateData, char[] biomes, long @Nullable [] biomeData,
+		byte @Nullable [] blockLight, byte @Nullable [] skyLight) {
+		private static int light(byte @Nullable [] data, int index) {
+			return data == null || data.length != 2048 ? 0 : data[index >> 1] >> ((index & 1) << 2) & 15;
+		}
+
 		private static int at(long @Nullable [] data, int least, int names, int index) {
 			if (data == null || names <= 1) {
 				return 0;
@@ -142,7 +147,8 @@ public final class SavedChunks implements AutoCloseable {
 			if (names.length == 0) {
 				continue;
 			}
-			sections.put(y.intValue(), new Section(names, states.get("data") instanceof long[] data ? data : null, biomes, biomeData));
+			sections.put(y.intValue(), new Section(names, states.get("data") instanceof long[] data ? data : null, biomes, biomeData,
+				section.get("BlockLight") instanceof byte[] light ? light : null, section.get("SkyLight") instanceof byte[] light ? light : null));
 			if (names.length > 1 || names[0] != AIR) {
 				highest = Math.max(highest, y.intValue());
 			}
@@ -173,6 +179,13 @@ public final class SavedChunks implements AutoCloseable {
 			public char biome(int x, int y, int z) {
 				Section section = sections.get(y >> 4);
 				return section == null ? 0 : section.biome(x, y & 15, z);
+			}
+
+			@Override
+			public byte light(int x, int y, int z) {
+				Section section = sections.get(y >> 4);
+				int index = (y & 15) << 8 | z << 4 | x;
+				return section == null ? 0 : (byte) (Section.light(section.skyLight, index) << 4 | Section.light(section.blockLight, index));
 			}
 		};
 	}

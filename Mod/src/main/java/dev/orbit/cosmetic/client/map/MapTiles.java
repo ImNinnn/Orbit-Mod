@@ -34,7 +34,8 @@ final class MapTiles {
 	private static final int UPLOADS_A_TICK = 24;
 	private static final long AGAIN_MS = 400;
 
-	private record Key(MapLayer layer, MapStyle style, int level, int x, int z) {
+	/** No style: how dark it is there without the sun (from level {@link #PLAIN} on). */
+	private record Key(MapLayer layer, @Nullable MapStyle style, int level, int x, int z) {
 	}
 
 	static final class Tile {
@@ -83,7 +84,7 @@ final class MapTiles {
 	}
 
 	/** A tile (coordinates in tiles of its level); painted soon if it was not, or changed. */
-	static Tile get(MapLayer layer, MapStyle style, int level, int x, int z) {
+	static Tile get(MapLayer layer, @Nullable MapStyle style, int level, int x, int z) {
 		Key key = new Key(layer, style, level, x, z);
 		Tile tile = TILES.computeIfAbsent(key, k -> new Tile());
 		long now = System.currentTimeMillis();
@@ -97,7 +98,7 @@ final class MapTiles {
 	}
 
 	/** A tile only if it is there already. */
-	static @Nullable Tile peek(MapLayer layer, MapStyle style, int level, int x, int z) {
+	static @Nullable Tile peek(MapLayer layer, @Nullable MapStyle style, int level, int x, int z) {
 		return TILES.get(new Key(layer, style, level, x, z));
 	}
 
@@ -110,6 +111,9 @@ final class MapTiles {
 		int[] pixels = null;
 		try {
 			pixels = pixels(key);
+			if (pixels != null && key.style() == null) {
+				MapPainter.shade(pixels);
+			}
 		} catch (RuntimeException e) {
 			OrbitClient.LOGGER.warn("Map: a part cannot be painted", e);
 		}
@@ -136,6 +140,9 @@ final class MapTiles {
 		int z0 = key.z() * blocks;
 		MapLayer layer = key.layer();
 		if (key.level() <= PLAIN) {
+			if (key.style() == null) {
+				return layer.hasRegion(x0 >> 8, z0 >> 8) ? MapPainter.dark(layer, layer.cave, x0, z0, blocks) : null;
+			}
 			return layer.hasRegion(x0 >> 8, z0 >> 8) ? MapPainter.paint(layer, MapLooks.INSTANCE, key.style(), x0, z0, blocks, PIXELS / blocks) : null;
 		}
 		// Put together from the regions' small pictures.

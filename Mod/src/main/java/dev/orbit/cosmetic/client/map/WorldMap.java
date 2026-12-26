@@ -5,6 +5,7 @@ import dev.orbit.cosmetic.client.mixin.BiomeManagerAccessor;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import dev.orbit.cosmetic.client.waypoint.Waypoints;
 import dev.orbit.cosmetic.common.map.MapChunk;
+import dev.orbit.cosmetic.common.util.Clamp;
 import dev.orbit.cosmetic.common.map.MapCodec;
 import dev.orbit.cosmetic.common.map.MapPalette;
 import dev.orbit.cosmetic.common.map.MapScan;
@@ -15,6 +16,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -65,13 +67,13 @@ public final class WorldMap {
 		Dimension(String id, @Nullable Path folder) {
 			this.id = id;
 			this.folder = folder;
-			this.surface = new MapLayer(folder);
+			this.surface = new MapLayer(folder, false);
 		}
 
 		MapLayer cave(int slice) {
 			return caves.computeIfAbsent(slice, s -> {
 				Path in = folder;
-				return new MapLayer(in == null ? null : in.resolve("cave" + s));
+				return new MapLayer(in == null ? null : in.resolve("cave" + s), true);
 			});
 		}
 
@@ -120,9 +122,11 @@ public final class WorldMap {
 	private static boolean inCave;
 	private static int caveFor;
 	private static int caveTop;
+	/** The height caves were last looked at from. */
+	private static int lookedFrom = Integer.MIN_VALUE;
 	/** Caves show always, from this height; null while they do not. What is seen from there is kept apart: at one height it is exact. */
 	private static @Nullable Integer chosenY;
-	private static MapLayer chosen = new MapLayer(null);
+	private static MapLayer chosen = new MapLayer(null, true);
 
 	private WorldMap() {
 	}
@@ -185,7 +189,7 @@ public final class WorldMap {
 		LocalPlayer player = Minecraft.getInstance().player;
 		chosenY = null;
 		if (when == Caves.ALWAYS && now != null && player != null) {
-			chosen = new MapLayer(null);
+			chosen = new MapLayer(null, true);
 			SEEN_CAVES.clear();
 			chooseY(player.getBlockY() + 3);
 			return;
@@ -315,6 +319,43 @@ public final class WorldMap {
 		Dimension now = here;
 		MapChunk chunk = now == null ? null : now.surface.peek(x >> 4, z >> 4);
 		return chunk == null || chunk.top(x & 15, z & 15) == 0 ? null : chunk.height(x & 15, z & 15);
+	}
+
+	// ---------------------------------------------------------------- day, night and light
+
+	/** How far a dimension's sky is towards night, and how much of dawn or dusk is in it (each 0 to 1). */
+	record Sky(float night, float glow) {
+		static final Sky DAY = new Sky(0, 0);
+	}
+
+	static Sky sky(String dimension) {
+		ClientLevel now = level;
+		Dimension in = here;
+		if (now == null || !OrbitClient.get().config().mapLight || dimension.equals("minecraft:the_nether") || dimension.equals("minecraft:the_end")
+			|| in != null && in.id.equals(dimension) && now.dimensionType().hasFixedTime()) {
+			return Sky.DAY;
+		}
+		//? if >=26.1 {
+		long time = now.getOverworldClockTime();
+		//?} else
+		/*long time = now.getDayTime();*/
+		// As the game moves the sun: a little slower around noon and midnight.
+		double part = Mth.frac(time / 24000.0 - 0.25);
+		double sun = Math.cos((part * 2 + 0.5 - Math.cos(part * Math.PI) / 2) / 3 * Math.PI * 2);
+		double glow = Math.abs(sun) < 0.4 ? Math.pow(Math.cos(sun / 0.4 * Math.PI / 2), 2) : 0;
+		return new Sky((float) (1 - Clamp.clamp(sun * 2 + 0.5, 0, 1)), (float) glow);
+	}
+
+	/** How strongly what no light reaches is darkened on a dimension's map now, 0 to 1. */
+	static float shade(Dimension dimension) {
+		ClientLevel now = level;
+		if (now == null || !OrbitClient.get().config().mapLight || dimension.id.equals("minecraft:the_end")) {
+			return 0;
+		}
+		if (dimension.id.equals("minecraft:the_nether") || dimension == here && now.dimensionType().hasCeiling()) {
+			return 0.4F;
+		}
+		return dimension == here && showsCave() ? 0.6F : 0.68F * sky(dimension.id).night();
 	}
 
 	// ---------------------------------------------------------------- for the party (see PartyMap)
@@ -600,7 +641,7 @@ public final class WorldMap {
 			String found = null;
 			String perhaps = null;
 			for (String folder : same) {
-				MapLayer other = new MapLayer(in.resolve(folder));
+				MapLayer other = new MapLayer(in.resolve(folder), false);
 				int both = 0;
 				int alike = 0;
 				for (MapCodec.Placed placed : seen) {
@@ -688,6 +729,11 @@ public final class WorldMap {
 		long now = System.currentTimeMillis();
 		boolean cave = showsCave();
 		int caveTop = caveTop();
+		if (cave && caveTop != lookedFrom) {
+			// The nearest first, not wherever the round around the player was.
+			next = 0;
+		}
+		lookedFrom = cave ? caveTop : Integer.MIN_VALUE;
 		MapLayer exact = chosenY != null ? chosen : null;
 		// (Quicker while the height is being chosen: one sees it follow.)
 		long budget = exact != null ? 2 * BUDGET_NS : BUDGET_NS;
@@ -784,6 +830,13 @@ public final class WorldMap {
 		@Override
 		public char state(int x, int y, int z) {
 			return MapLooks.INSTANCE.number(chunk.getBlockState(pos.set(x0 + x, y, z0 + z)));
+		}
+
+		@Override
+		public byte light(int x, int y, int z) {
+			pos.set(x0 + x, y, z0 + z);
+			// (The sky's only counts in caves.)
+			return (byte) ((top == null ? 0 : level.getBrightness(LightLayer.SKY, pos) << 4) | level.getBrightness(LightLayer.BLOCK, pos));
 		}
 
 		@Override
@@ -935,6 +988,11 @@ public final class WorldMap {
 			@Override
 			public char biome(int x, int y, int z) {
 				return blocks.biome(x, y, z);
+			}
+
+			@Override
+			public byte light(int x, int y, int z) {
+				return blocks.light(x, y, z);
 			}
 		};
 	}

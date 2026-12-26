@@ -14,7 +14,8 @@ import java.util.zip.InflaterInputStream;
 /** Chunks of the map as bytes: a region's file, and what party members send each other. Names go along, numbers do not. */
 public final class MapCodec {
 	private static final int MAGIC = 0x4F4D4150;
-	private static final int VERSION = 1;
+	/** 1 had no light. */
+	private static final int VERSION = 2;
 	/** No more than a region's. */
 	private static final int MOST = 256;
 
@@ -91,6 +92,7 @@ public final class MapCodec {
 				}
 				out.write(chunk.depth);
 				biomes.write(out, chunk.biomes);
+				out.write(chunk.light);
 			}
 			out.flush();
 			packed.finish();
@@ -99,7 +101,7 @@ public final class MapCodec {
 		}
 	}
 
-	/** Unpacked, a region is under 900 KB with all its names. */
+	/** Unpacked, a region is under 1 MB with all its names. */
 	private static final int MOST_SENT = 2_000_000;
 
 	/** Reads what another player sent: no more than a region could be, however well it is packed. */
@@ -114,7 +116,8 @@ public final class MapCodec {
 
 	private static List<Placed> read(InputStream from, long most) throws IOException {
 		DataInputStream head = new DataInputStream(from);
-		if (head.readInt() != MAGIC || head.readByte() != VERSION) {
+		int version = head.readInt() == MAGIC ? head.readByte() : 0;
+		if (version < 1 || version > VERSION) {
 			throw new IOException("Not a map of this version");
 		}
 		DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new Limited(new InflaterInputStream(from), most), 1 << 14));
@@ -138,7 +141,12 @@ public final class MapCodec {
 			}
 			byte[] depth = new byte[MapChunk.COLUMNS];
 			in.readFully(depth);
-			out.add(new Placed(x, z, new MapChunk(time, top, over, floor, height, depth, numbers(in, biomes, 16))));
+			char[] biome = numbers(in, biomes, 16);
+			byte[] light = new byte[MapChunk.COLUMNS];
+			if (version >= 2) {
+				in.readFully(light);
+			}
+			out.add(new Placed(x, z, new MapChunk(time, top, over, floor, height, depth, biome, light)));
 		}
 		return out;
 	}

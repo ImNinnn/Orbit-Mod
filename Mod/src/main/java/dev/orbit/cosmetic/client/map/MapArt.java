@@ -20,7 +20,7 @@ final class MapArt {
 		int at(double x, double y);
 	}
 
-	private static final int MOST = 24;
+	private static final int MOST = 48;
 	private static final Map<String, Identifier> MADE = new LinkedHashMap<>(16, 0.75F, true);
 	private static int names;
 
@@ -66,16 +66,32 @@ final class MapArt {
 	/** The sky with its grid, round; {@code size} and the place in the screen's real pixels, as {@code gui} of them make one. */
 	static void sky(OrbitGraphics graphics, String dimension, boolean cave, int size, int gui) {
 		int kind = dimension.equals("minecraft:the_nether") ? 1 : dimension.equals("minecraft:the_end") ? 2 : cave ? 3 : 0;
+		sky(graphics, kind, size, gui, 1);
+		if (kind == 0) {
+			// Night over the day, dawn and dusk over both: one picture each, however the time goes by.
+			WorldMap.Sky sky = WorldMap.sky(dimension);
+			sky(graphics, 4, size, gui, sky.night());
+			sky(graphics, 5, size, gui, sky.glow() * MapView.GLOW);
+		}
+	}
+
+	private static final int[][] SKIES = {{MapView.DAY_TOP, MapView.DAY_BOTTOM}, {0xFF330808, 0xFF330808}, {0xFF100C16, 0xFF100C16}, {MapView.CAVE_TOP, MapView.CAVE_BOTTOM},
+		{MapView.NIGHT_TOP, MapView.NIGHT_BOTTOM}, {MapView.GLOW_TOP, MapView.GLOW_BOTTOM}};
+
+	private static void sky(OrbitGraphics graphics, int kind, int size, int gui, float shown) {
+		if (shown <= 0) {
+			return;
+		}
 		double middle = size / 2.0;
 		int grid = Theme.GRID_SIZE * gui;
 		Identifier id = get("sky" + kind + "/" + gui, size, (x, y) -> {
 			if (Math.hypot(x - middle, y - middle) > middle - 1) {
 				return 0;
 			}
-			int color = kind == 3 ? Theme.mix(MapView.CAVE_TOP, MapView.CAVE_BOTTOM, (float) (y / size)) : kind == 1 ? 0xFF330808 : kind == 2 ? 0xFF100C16 : Theme.mix(0xFF78A7FF, 0xFFC0D8FF, (float) (y / size));
-			return x % grid < gui || y % grid < gui ? Theme.mix(color, 0xFFFFFFFF, kind == 0 ? 0.12F : 0.05F) : color;
+			int color = Theme.mix(SKIES[kind][0], SKIES[kind][1], (float) (y / size));
+			return x % grid < gui || y % grid < gui ? Theme.mix(color, 0xFFFFFFFF, kind == 0 || kind == 5 ? 0.12F : 0.05F) : color;
 		});
-		graphics.image(id, -size / 2, -size / 2, size - size / 2, size - size / 2, 0, 1, 0, 1);
+		graphics.texture(id, -size / 2, -size / 2, 0, 0, size, size, size, size, Math.round(255 * shown) << 24 | 0xFFFFFF);
 	}
 
 	static void ring(OrbitGraphics graphics, int size, int gui, boolean frame) {
