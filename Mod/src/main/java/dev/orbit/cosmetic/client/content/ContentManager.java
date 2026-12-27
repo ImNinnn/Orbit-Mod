@@ -538,7 +538,8 @@ public final class ContentManager {
 		ContentQuery query = filter.query(game());
 		ContentVersion version = source.versions(projectId, kind, query).stream().filter(filter::allows).findFirst().orElse(null);
 		if (version == null) {
-			throw new IOException("no version for Minecraft " + query.minecraft() + (kind.usesLoader() ? " " + query.loader() : ""));
+			String loader = game().loader().equals(query.loader()) ? OrbitPlatform.loaderName() : query.loader();
+			throw new IOException("it has no version for Minecraft " + query.minecraft() + (kind.usesLoader() ? " on " + loader : ""));
 		}
 		install(version, kind, null);
 		names.add(version.name());

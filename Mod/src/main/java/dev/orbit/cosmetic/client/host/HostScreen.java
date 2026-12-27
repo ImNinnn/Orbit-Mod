@@ -5,6 +5,8 @@ import dev.orbit.settings.input.OrbitClick;
 import dev.orbit.settings.gfx.OrbitGraphics;
 import dev.orbit.cosmetic.client.Notifications;
 import dev.orbit.cosmetic.client.compat.Compat;
+import dev.orbit.cosmetic.client.content.NeededMod;
+import dev.orbit.cosmetic.client.relaunch.Relaunch;
 import dev.orbit.settings.ui.FlatButton;
 import dev.orbit.settings.ui.FlatCycle;
 import dev.orbit.cosmetic.client.gui.ui.OrbitScreen;
@@ -35,7 +37,6 @@ import java.util.List;
 public final class HostScreen extends OrbitScreen {
 	private static final int WIDTH = 320;
 	private static final int ROW = 30;
-	private static final URI E4MC_PAGE = URI.create("https://modrinth.com/mod/e4mc");
 
 	private @Nullable List<LevelSummary> worlds;
 	private boolean worldsFailed;
@@ -104,7 +105,7 @@ public final class HostScreen extends OrbitScreen {
 	}
 
 	private String state() {
-		return (server() != null) + "/" + Hosting.isHosting() + "/" + Hosting.address();
+		return (server() != null) + "/" + Hosting.isHosting() + "/" + Hosting.address() + "/" + NeededMod.E4MC.state();
 	}
 
 	private int left() {
@@ -138,8 +139,7 @@ public final class HostScreen extends OrbitScreen {
 		int bx = x + 8;
 		int by = y + 74;
 		if (!Hosting.e4mcInstalled()) {
-			addRenderableWidget(new FlatButton(bx, by + 34, WIDTH - 16, 20, Component.translatable("orbit_cosmetic.host.get_e4mc"), "folder", FlatButton.Style.PRIMARY,
-				b -> Compat.openUri(E4MC_PAGE)));
+			e4mcButtons(bx, by + 44);
 			return;
 		}
 		int half = (WIDTH - 20) / 2;
@@ -184,6 +184,31 @@ public final class HostScreen extends OrbitScreen {
 			}
 			rebuildWidgets();
 		}));
+	}
+
+	/** Without e4mc: Orbit installs it here (or its page is opened), then Minecraft restarts, back into this world. */
+	private void e4mcButtons(int x, int y) {
+		NeededMod e4mc = NeededMod.E4MC;
+		int half = (WIDTH - 20) / 2;
+		addRenderableWidget(new FlatButton(x, y, half, 20, Component.translatable("orbit_cosmetic.content.page"), "folder", FlatButton.Style.SECONDARY,
+			b -> Compat.openUri(URI.create(e4mc.page()))));
+		if (e4mc.state() == NeededMod.State.INSTALLED) {
+			addRenderableWidget(new FlatButton(x + half + 4, y, half, 20,
+				Component.translatable(Relaunch.available() ? "orbit_cosmetic.content.restart" : "orbit_cosmetic.content.quit"), "update", FlatButton.Style.PRIMARY, b -> {
+					if (!Relaunch.restart()) {
+						minecraft.stop();
+					}
+				}));
+			return;
+		}
+		boolean installing = e4mc.state() == NeededMod.State.INSTALLING;
+		FlatButton install = addRenderableWidget(new FlatButton(x + half + 4, y, half, 20,
+			installing ? Component.translatable("orbit_cosmetic.content.installing") : Component.translatable("orbit_cosmetic.host.install_e4mc"), "download",
+			FlatButton.Style.PRIMARY, b -> {
+				e4mc.install();
+				rebuildWidgets();
+			}));
+		install.active = !installing;
 	}
 
 	private void loadWorlds() {
@@ -261,8 +286,9 @@ public final class HostScreen extends OrbitScreen {
 		Component status;
 		int color;
 		if (!Hosting.e4mcInstalled()) {
-			status = Component.translatable("orbit_cosmetic.host.no_e4mc");
-			color = Theme.YELLOW;
+			boolean installed = NeededMod.E4MC.state() == NeededMod.State.INSTALLED;
+			status = Component.translatable(installed ? "orbit_cosmetic.host.e4mc_installed" : "orbit_cosmetic.host.no_e4mc");
+			color = installed ? Theme.GREEN : Theme.YELLOW;
 		} else if (!Hosting.isHosting()) {
 			status = Component.translatable("orbit_cosmetic.host.offline");
 			color = Theme.FAINT;
@@ -277,6 +303,12 @@ public final class HostScreen extends OrbitScreen {
 		graphics.text(font, Theme.clip(font, status, WIDTH - 40), x + 24, statusY + 8, Theme.TEXT, false);
 		if (!Hosting.e4mcInstalled()) {
 			paragraph(graphics, Component.translatable("orbit_cosmetic.host.no_e4mc.text"), x + 8, y + 74);
+			String error = NeededMod.E4MC.error();
+			if (NeededMod.E4MC.state() == NeededMod.State.INSTALLING) {
+				Theme.progressBar(graphics, x + 8, y + 146, WIDTH - 16, 8, NeededMod.E4MC.progress());
+			} else if (error != null) {
+				paragraph(graphics, Component.translatable("orbit_cosmetic.content.install_failed", NeededMod.E4MC.title(), error), x + 8, y + 146, Theme.YELLOW);
+			}
 			return;
 		}
 		int listY = y + 128;
@@ -340,8 +372,12 @@ public final class HostScreen extends OrbitScreen {
 	}
 
 	private void paragraph(OrbitGraphics graphics, Component text, int x, int y) {
-		for (var line : font.split(text.copy().withStyle(ChatFormatting.GRAY), WIDTH - 16)) {
-			graphics.text(font, line, x, y, Theme.TEXT, false);
+		paragraph(graphics, text, x, y, Theme.MUTED);
+	}
+
+	private void paragraph(OrbitGraphics graphics, Component text, int x, int y, int color) {
+		for (var line : font.split(text, WIDTH - 16)) {
+			graphics.text(font, line, x, y, color, false);
 			y += 10;
 		}
 	}
