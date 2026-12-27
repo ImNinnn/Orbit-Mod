@@ -94,6 +94,9 @@ public final class OrbitSettingsPages {
 				page.toggle("world_map", dev.orbit.cosmetic.client.map.WorldMap::enabled, v -> config.worldMap = v).resetsTo(!dev.orbit.cosmetic.client.map.WorldMap.otherMapMod());
 				page.choice("map_style", dev.orbit.cosmetic.common.map.MapStyle.values(), () -> config.mapStyle, v -> config.mapStyle = v).resetsTo(defaults().mapStyle);
 				page.toggle("map_light", () -> config.mapLight, v -> config.mapLight = v).resetsTo(defaults().mapLight);
+				if (dev.orbit.cosmetic.client.map.FarMap.LOADED) {
+					page.toggle("map_far", () -> config.mapFar, v -> config.mapFar = v).resetsTo(defaults().mapFar);
+				}
 				page.slider("map_entity_range", 16, dev.orbit.cosmetic.client.config.ClientConfig.MAP_ENTITY_RANGE_MOST, 8, () -> config.mapEntityRange, v -> config.mapEntityRange = (int) Math.round(v),
 					v -> dev.orbit.cosmetic.client.map.WorldMapScreen.range((int) Math.round(v)).getString()).resetsTo((double) defaults().mapEntityRange);
 				page.toggle("map_players", () -> config.mapPlayers, v -> config.mapPlayers = v).resetsTo(defaults().mapPlayers);

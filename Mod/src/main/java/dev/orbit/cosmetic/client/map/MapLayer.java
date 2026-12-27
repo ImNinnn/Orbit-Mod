@@ -57,9 +57,17 @@ final class MapLayer implements MapPainter.Chunks {
 	/** A cave's: the sun reaches it only through its mouth, whatever the time. */
 	final boolean cave;
 
+	/** What another mod knows (see {@link FarMap}): it waits for what this player saw. */
+	final boolean far;
+
 	MapLayer(@Nullable Path folder, boolean cave) {
+		this(folder, cave, false);
+	}
+
+	MapLayer(@Nullable Path folder, boolean cave, boolean far) {
 		this.folder = folder;
 		this.cave = cave;
+		this.far = far;
 		if (folder != null && Files.isDirectory(folder)) {
 			try (Stream<Path> files = Files.list(folder)) {
 				files.forEach(file -> {

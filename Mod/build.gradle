@@ -187,8 +187,20 @@ def ownDirs = [file('src/main/java'), file("../${stonecutter.current.version}/sr
 def ownClasses = ownDirs.collectMany { dir -> fileTree(dir).files.collect { dir.toPath().relativize(it.toPath()).toString().replace('\\', '/') } } as Set
 sourceSets.main.java.exclude { element -> element.relativePath.pathString in ownClasses && !ownDirs.any { element.file.toPath().startsWith(it.toPath()) } }
 
+repositories {
+	maven {
+		name = 'Modrinth'
+		url = 'https://api.modrinth.com/maven'
+		content {
+			includeGroup 'maven.modrinth'
+		}
+	}
+}
+
 dependencies {
 	implementation project(':common')
+	// Distant Horizons' API (map/FarMap), compiled against and never bundled: the same for every Minecraft version.
+	compileOnly 'maven.modrinth:distanthorizonsapi:6.0.0'
 	// Nullness annotations: Minecraft brings them since 1.21.11; older versions only need them to compile.
 	compileOnly 'org.jspecify:jspecify:1.0.0'
 }

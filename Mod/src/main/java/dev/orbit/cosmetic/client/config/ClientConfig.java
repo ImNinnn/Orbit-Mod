@@ -59,6 +59,8 @@ public final class ClientConfig {
 	public boolean mapCaves = true;
 	/** The maps go dark at night and in caves, where no light is. */
 	public boolean mapLight = true;
+	/** Where one has not been, the maps show what Distant Horizons knows (only with that mod). */
+	public boolean mapFar = true;
 	/** The world map shows entities, and which ones the maps show. */
 	public boolean mapEntities = true;
 	/** Entities farther away than this many blocks are not on the maps; the most is no limit. */

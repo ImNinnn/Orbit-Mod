@@ -62,12 +62,15 @@ public final class WorldMap {
 		/** Null until it is known which of a server's worlds it is. */
 		volatile @Nullable Path folder;
 		volatile MapLayer surface;
+		/** What Distant Horizons knows of the surface (see {@link FarMap}), shown where this player has not been. */
+		final MapLayer far;
 		private final Map<Integer, MapLayer> caves = new ConcurrentHashMap<>();
 
 		Dimension(String id, @Nullable Path folder) {
 			this.id = id;
 			this.folder = folder;
 			this.surface = new MapLayer(folder, false);
+			this.far = new MapLayer(folder == null ? null : folder.resolve("far"), false, true);
 		}
 
 		MapLayer cave(int slice) {
@@ -79,6 +82,7 @@ public final class WorldMap {
 
 		private void save() {
 			surface.save();
+			far.save();
 			caves.values().forEach(MapLayer::save);
 		}
 	}
@@ -247,13 +251,16 @@ public final class WorldMap {
 	 */
 	static List<MapLayer> layers(Dimension dimension) {
 		if (dimension != here || !showsCave()) {
-			return List.of(dimension.surface);
+			return FarMap.on() ? List.of(dimension.far, dimension.surface) : List.of(dimension.surface);
 		}
 		if (chosenY != null) {
 			return List.of(chosen);
 		}
 		List<MapLayer> out = new ArrayList<>();
 		if (level != null && level.dimensionType().hasCeiling()) {
+			if (FarMap.on()) {
+				out.add(dimension.far);
+			}
 			out.add(dimension.surface);
 		}
 		out.add(dimension.cave(slice() - 1));
@@ -464,6 +471,7 @@ public final class WorldMap {
 			findCave(minecraft.level, player);
 		}
 		look(minecraft.level, player);
+		FarMap.tick(minecraft.level, here);
 		long now = System.currentTimeMillis();
 		if (now - lastSave > SAVE_EVERY_MS) {
 			lastSave = now;
@@ -481,7 +489,10 @@ public final class WorldMap {
 				MapLooks.INSTANCE.forgetPictures();
 				List<Dimension> open = List.copyOf(OPEN.values());
 				later(() -> {
-					open.forEach(dimension -> dimension.surface.forgetSmalls());
+					open.forEach(dimension -> {
+						dimension.surface.forgetSmalls();
+						dimension.far.forgetSmalls();
+					});
 					MapTiles.allChanged();
 				});
 			}
@@ -792,11 +803,20 @@ public final class WorldMap {
 		return MapScan.scan(new Live(level, chunk, null), MapLooks.INSTANCE, 5000, false, now);
 	}
 
-	private static int bottom(ClientLevel level) {
+	static int bottom(ClientLevel level) {
 		//? if >=1.21.2 {
 		return level.getMinY();
 		//?} else
 		/*return level.getMinBuildHeight();*/
+	}
+
+	/** Its number in {@link MapPalette#BIOMES}, 0 for one without a name. */
+	static char biomeNumber(net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
+		return biome.unwrapKey()
+			//? if >=1.21.11 {
+			.map(key -> MapPalette.BIOMES.of(key.identifier().toString())).orElse((char) 0);
+			//?} else
+			/*.map(key -> MapPalette.BIOMES.of(key.location().toString())).orElse((char) 0);*/
 	}
 
 	/** The blocks of a chunk the game has. */
@@ -842,13 +862,9 @@ public final class WorldMap {
 		@Override
 		public char biome(int x, int y, int z) {
 			//? if >=26.4 {
-			/*return chunk.getBiome(x0 + x, y, z0 + z).unwrapKey()
+			/*return biomeNumber(chunk.getBiome(x0 + x, y, z0 + z));
 			*///?} else
-			return level.getBiomeManager().getNoiseBiomeAtQuart(x0 + x >> 2, y >> 2, z0 + z >> 2).unwrapKey()
-				//? if >=1.21.11 {
-				.map(key -> MapPalette.BIOMES.of(key.identifier().toString())).orElse((char) 0);
-				//?} else
-				/*.map(key -> MapPalette.BIOMES.of(key.location().toString())).orElse((char) 0);*/
+			return biomeNumber(level.getBiomeManager().getNoiseBiomeAtQuart(x0 + x >> 2, y >> 2, z0 + z >> 2));
 		}
 	}
 
@@ -968,7 +984,8 @@ public final class WorldMap {
 		later(() -> fill(files, nextFile, nextRow, to, dimension, roof));
 	}
 
-	private static MapScan.Blocks under(MapScan.Blocks blocks, int roof) {
+	/** The same blocks looked at from a roof down. */
+	static MapScan.Blocks under(MapScan.Blocks blocks, int roof) {
 		return new MapScan.Blocks() {
 			@Override
 			public int bottom() {

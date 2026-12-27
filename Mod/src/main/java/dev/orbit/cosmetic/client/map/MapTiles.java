@@ -16,8 +16,9 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The map as textures: squares of 256 pixels in six levels, from every block in full detail to 16 blocks a pixel.
@@ -33,6 +34,8 @@ final class MapTiles {
 	private static final int MOST = 700;
 	private static final int UPLOADS_A_TICK = 24;
 	private static final long AGAIN_MS = 400;
+	/** The same for land that comes in region by region. */
+	private static final long FAR_AGAIN_MS = 1500;
 
 	/** No style: how dark it is there without the sun (from level {@link #PLAIN} on). */
 	private record Key(MapLayer layer, @Nullable MapStyle style, int level, int x, int z) {
@@ -64,7 +67,21 @@ final class MapTiles {
 	private static final ArrayDeque<Identifier> FREE = new ArrayDeque<>();
 	private static @Nullable OrbitImage upload;
 	private static int names;
-	private static final ExecutorService PAINTER = Executors.newSingleThreadExecutor(task -> {
+	/** Something to paint: what this player saw before what is only known from afar, then the first asked for. */
+	private record Job(boolean far, long number, Key key, Tile tile) implements Runnable, Comparable<Job> {
+		@Override
+		public void run() {
+			paint(key, tile);
+		}
+
+		@Override
+		public int compareTo(Job other) {
+			return far != other.far ? Boolean.compare(far, other.far) : Long.compare(number, other.number);
+		}
+	}
+
+	private static long jobs;
+	private static final ThreadPoolExecutor PAINTER = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new PriorityBlockingQueue<>(), task -> {
 		Thread thread = new Thread(task, "Orbit map painter");
 		thread.setDaemon(true);
 		thread.setPriority(Thread.MIN_PRIORITY + 1);
@@ -89,10 +106,10 @@ final class MapTiles {
 		Tile tile = TILES.computeIfAbsent(key, k -> new Tile());
 		long now = System.currentTimeMillis();
 		tile.used = now;
-		if (tile.stale && !tile.painting && now - tile.paintedAt > AGAIN_MS) {
+		if (tile.stale && !tile.painting && now - tile.paintedAt > (layer.far ? FAR_AGAIN_MS : AGAIN_MS)) {
 			tile.painting = true;
 			tile.stale = false;
-			PAINTER.execute(() -> paint(key, tile));
+			PAINTER.execute(new Job(layer.far, jobs++, key, tile));
 		}
 		return tile;
 	}
@@ -226,14 +243,17 @@ final class MapTiles {
 
 	/** A chunk of a sheet looks different now (its neighbours too: slopes are shaded). Any thread. */
 	static void changed(MapLayer layer, int chunkX, int chunkZ) {
-		int x = chunkX << 4;
-		int z = chunkZ << 4;
+		changed(layer, chunkX << 4, chunkZ << 4, 16);
+	}
+
+	/** The same for a square of blocks. */
+	static void changed(MapLayer layer, int x, int z, int wide) {
 		TILES.forEach((key, tile) -> {
 			if (key.layer() == layer) {
 				int blocks = BLOCKS[key.level()];
 				int x0 = key.x() * blocks;
 				int z0 = key.z() * blocks;
-				if (x + 17 > x0 && x - 1 < x0 + blocks && z + 17 > z0 && z - 1 < z0 + blocks) {
+				if (x + wide + 1 > x0 && x - 1 < x0 + blocks && z + wide + 1 > z0 && z - 1 < z0 + blocks) {
 					tile.stale = true;
 				}
 			}

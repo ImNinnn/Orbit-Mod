@@ -105,35 +105,39 @@ final class MapView {
 
 	/** The tiles reaching this many blocks from the middle, with nothing cut off; {@code turned} clockwise (degrees). */
 	void tiles(OrbitGraphics graphics, MapLayer layer, MapStyle style, double reachX, double reachZ, float turned) {
+		FarMap.looking(layer, x, z, reachX, reachZ);
 		int level = MapTiles.level(scale, style);
 		int blocks = MapTiles.BLOCKS[level];
 		// Whole blocks from a near one: the numbers stay small, so far from the world's middle nothing trembles.
 		int baseX = (int) Math.floor(x);
 		int baseZ = (int) Math.floor(z);
-		float unit = (float) unit();
 		graphics.push();
-		if (turned == 0) {
-			// On whole pixels of the screen: halfway between two, the tiles' edges would show the row past them.
+		// Upright, every tile's edge is on a whole pixel of the screen. Where one falls halfway between two (at half a
+		// pixel a block, on every other block), the row or column there would be the tile's opposite edge.
+		boolean upright = turned == 0;
+		if (upright) {
 			double gui = Minecraft.getInstance().getWindow().getGuiScale();
-			graphics.translate((float) (Math.round((left + width / 2.0) * gui + (baseX - x) * scale) / gui), (float) (Math.round((top + height / 2.0) * gui + (baseZ - z) * scale) / gui));
-			graphics.scale(unit, unit);
+			graphics.translate((float) (Math.round((left + width / 2.0) * gui) / gui), (float) (Math.round((top + height / 2.0) * gui) / gui));
+			graphics.scale((float) (1 / gui), (float) (1 / gui));
 		} else {
 			graphics.translate(left + width / 2F, top + height / 2F);
 			graphics.rotate(turned);
-			graphics.scale(unit, unit);
+			graphics.scale((float) unit(), (float) unit());
 			graphics.translate((float) (baseX - x), (float) (baseZ - z));
 		}
 		int x1 = Math.floorDiv((int) Math.ceil(x + reachX), blocks);
 		int z1 = Math.floorDiv((int) Math.ceil(z + reachZ), blocks);
 		for (int tz = Math.floorDiv((int) Math.floor(z - reachZ), blocks); tz <= z1; tz++) {
+			int pz0 = upright ? pixel(tz, blocks, z) : tz * blocks - baseZ;
+			int pz1 = upright ? pixel(tz + 1, blocks, z) : pz0 + blocks;
 			for (int tx = Math.floorDiv((int) Math.floor(x - reachX), blocks); tx <= x1; tx++) {
+				int px0 = upright ? pixel(tx, blocks, x) : tx * blocks - baseX;
+				int px1 = upright ? pixel(tx + 1, blocks, x) : px0 + blocks;
 				MapTiles.Tile tile = MapTiles.get(layer, style, level, tx, tz);
-				int px = tx * blocks - baseX;
-				int pz = tz * blocks - baseZ;
 				if (!shaded(layer, level, tx, tz) || !tile.known()) {
-					coarser(graphics, layer, style, level, tx, tz, px, pz, 0xFFFFFFFF);
+					coarser(graphics, layer, style, level, tx, tz, px0, pz0, px1, pz1, 0xFFFFFFFF);
 				} else if (tile.texture() != null) {
-					graphics.image(tile.texture(), px, pz, px + blocks, pz + blocks, 0, 1, 0, 1);
+					graphics.image(tile.texture(), px0, pz0, px1, pz1, INSIDE, 1 - INSIDE, INSIDE, 1 - INSIDE);
 				}
 			}
 		}
@@ -141,19 +145,29 @@ final class MapView {
 			int dark = Math.max(level, MapTiles.PLAIN);
 			int wide = MapTiles.BLOCKS[dark];
 			for (int tz = Math.floorDiv((int) Math.floor(z - reachZ), wide); tz <= Math.floorDiv((int) Math.ceil(z + reachZ), wide); tz++) {
+				int pz0 = upright ? pixel(tz, wide, z) : tz * wide - baseZ;
+				int pz1 = upright ? pixel(tz + 1, wide, z) : pz0 + wide;
 				for (int tx = Math.floorDiv((int) Math.floor(x - reachX), wide); tx <= Math.floorDiv((int) Math.ceil(x + reachX), wide); tx++) {
+					int px0 = upright ? pixel(tx, wide, x) : tx * wide - baseX;
+					int px1 = upright ? pixel(tx + 1, wide, x) : px0 + wide;
 					MapTiles.Tile tile = MapTiles.get(layer, null, dark, tx, tz);
-					int px = tx * wide - baseX;
-					int pz = tz * wide - baseZ;
 					if (!tile.known()) {
-						coarser(graphics, layer, null, dark, tx, tz, px, pz, shadeColor(1));
+						coarser(graphics, layer, null, dark, tx, tz, px0, pz0, px1, pz1, shadeColor(1));
 					} else if (tile.texture() != null) {
-						graphics.texture(tile.texture(), px, pz, 0, 0, wide, wide, wide, wide, shadeColor(1));
+						graphics.texture(tile.texture(), px0, pz0, 0, 0, px1 - px0, pz1 - pz0, px1 - px0, pz1 - pz0, shadeColor(1));
 					}
 				}
 			}
 		}
 		graphics.pop();
+	}
+
+	/** Turned, a tile's outermost pixels are looked up this far inside it: on its very edge they would be the opposite one's. */
+	private static final float INSIDE = 1 / 4096F;
+
+	/** Where a tile begins, in whole pixels of the screen from the middle. */
+	private int pixel(int tile, int blocks, double middle) {
+		return (int) Math.round(((double) tile * blocks - middle) * scale);
 	}
 
 	/** What the darkness is tinted with: nothing but how strong it is, {@code shown} of it. */
@@ -176,6 +190,7 @@ final class MapView {
 	 * hides (clipping each strip on the screen instead costs a draw for every one).
 	 */
 	void disc(OrbitGraphics graphics, MapLayer layer, MapStyle style, float turned) {
+		FarMap.looking(layer, x, z, width / 2.0 / unit(), height / 2.0 / unit());
 		int level = MapTiles.level(scale, style);
 		disc(graphics, layer, style, level, turned, 0xFFFFFFFF);
 		if (shade > 0) {
@@ -198,15 +213,15 @@ final class MapView {
 		int tx1 = (int) Math.floor((x + reach) / blocks);
 		int tz1 = (int) Math.floor((z + reach) / blocks);
 		for (int tz = (int) Math.floor((z - reach) / blocks); tz <= tz1; tz++) {
-			int py0 = (int) Math.round(((double) tz * blocks - z) * scale);
-			int py1 = (int) Math.round(((tz + 1.0) * blocks - z) * scale);
+			int py0 = pixel(tz, blocks, z);
+			int py1 = pixel(tz + 1, blocks, z);
 			for (int tx = (int) Math.floor((x - reach) / blocks); tx <= tx1; tx++) {
 				MapTiles.Tile tile = MapTiles.get(layer, style, level, tx, tz);
 				if (tile.texture() == null || style != null && !shaded(layer, level, tx, tz)) {
 					continue;
 				}
-				int px0 = (int) Math.round(((double) tx * blocks - x) * scale);
-				int px1 = (int) Math.round(((tx + 1.0) * blocks - x) * scale);
+				int px0 = pixel(tx, blocks, x);
+				int px1 = pixel(tx + 1, blocks, x);
 				// The square inside the circle whole, and the four caps around it in strips.
 				cut(graphics, tile.texture(), px0, py0, px1, py1, -square, -square, square, square, color);
 				for (int from = square; from < radius; from += step) {
@@ -234,7 +249,8 @@ final class MapView {
 		int tz = Math.floorDiv((int) Math.floor(z), MapTiles.BLOCKS[level]);
 		boolean ready = true;
 		for (MapLayer layer : layers) {
-			ready &= shaded(layer, level, tx, tz) & MapTiles.get(layer, style, level, tx, tz).known();
+			// (What is known from afar comes when it comes.)
+			ready &= layer.far || shaded(layer, level, tx, tz) & MapTiles.get(layer, style, level, tx, tz).known();
 		}
 		return ready;
 	}
@@ -261,15 +277,15 @@ final class MapView {
 		graphics.translate((float) (Math.round((left + width / 2.0) * gui) / gui), (float) (Math.round((top + height / 2.0) * gui) / gui));
 		graphics.scale((float) (1 / gui), (float) (1 / gui));
 		for (int tz = (int) Math.floor((z - halfH / scale) / blocks); tz <= (int) Math.floor((z + halfH / scale) / blocks); tz++) {
-			int py0 = (int) Math.round(((double) tz * blocks - z) * scale);
-			int py1 = (int) Math.round(((tz + 1.0) * blocks - z) * scale);
+			int py0 = pixel(tz, blocks, z);
+			int py1 = pixel(tz + 1, blocks, z);
 			for (int tx = (int) Math.floor((x - halfW / scale) / blocks); tx <= (int) Math.floor((x + halfW / scale) / blocks); tx++) {
 				Identifier texture = MapTiles.get(layer, style, level, tx, tz).texture();
 				if (texture == null || style != null && !shaded(layer, level, tx, tz)) {
 					continue;
 				}
-				int px0 = (int) Math.round(((double) tx * blocks - x) * scale);
-				int px1 = (int) Math.round(((tx + 1.0) * blocks - x) * scale);
+				int px0 = pixel(tx, blocks, x);
+				int px1 = pixel(tx + 1, blocks, x);
 				for (int sy = Math.floorDiv(Math.max(py0, -halfH), square); sy * square < Math.min(py1, halfH); sy++) {
 					for (int sx = Math.floorDiv(Math.max(px0, -halfW), square); sx * square < Math.min(px1, halfW); sx++) {
 						int alpha = Math.round(255 * shown.at((sx + 0.5) * square / gui, (sy + 0.5) * square / gui));
@@ -303,14 +319,15 @@ final class MapView {
 	}
 
 	/** Until a tile is painted: its part of a larger one that is. */
-	private static void coarser(OrbitGraphics graphics, MapLayer layer, @Nullable MapStyle style, int level, int tx, int tz, int px, int pz, int color) {
+	private static void coarser(OrbitGraphics graphics, MapLayer layer, @Nullable MapStyle style, int level, int tx, int tz, int px0, int pz0, int px1, int pz1, int color) {
 		int blocks = MapTiles.BLOCKS[level];
 		for (int up = level + 1; up < MapTiles.BLOCKS.length; up++) {
-			int wide = MapTiles.BLOCKS[up];
-			int times = wide / blocks;
+			int times = MapTiles.BLOCKS[up] / blocks;
 			MapTiles.Tile tile = MapTiles.peek(layer, style, up, Math.floorDiv(tx, times), Math.floorDiv(tz, times));
 			if (tile != null && tile.texture() != null) {
-				graphics.texture(tile.texture(), px, pz, Math.floorMod(tx, times) * blocks, Math.floorMod(tz, times) * blocks, blocks, blocks, wide, wide, color);
+				int w = px1 - px0;
+				int h = pz1 - pz0;
+				graphics.texture(tile.texture(), px0, pz0, Math.floorMod(tx, times) * w, Math.floorMod(tz, times) * h, w, h, times * w, times * h, color);
 				return;
 			}
 		}

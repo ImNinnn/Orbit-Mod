@@ -34,7 +34,7 @@ loom {
 		configureEach {
 			// A run directory per Minecraft version, outside the source tree.
 			runDir = System.getenv('ORBIT_RUN_DIR') ?: "../../../run/client-${project.minecraft_version}"
-			vmArgs '-Xmx2G'
+			vmArgs "-Xmx${System.getenv('ORBIT_TEST_MEMORY') ?: '2G'}"
 		}
 		if (harness) testClient {
 			client()
