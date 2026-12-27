@@ -33,7 +33,11 @@ public final class MapPainter {
 	private int cellZ;
 	private int cells;
 
-	private MapPainter(Chunks chunks, Looks looks, MapStyle style, int size) {
+	/** How many blocks apart the columns are. */
+	private final int apart;
+
+	private MapPainter(Chunks chunks, Looks looks, MapStyle style, int size, int apart) {
+		this.apart = apart;
 		this.chunks = chunks;
 		this.looks = looks;
 		this.style = style;
@@ -45,7 +49,12 @@ public final class MapPainter {
 	 * 16; Minecraft's own style only needs 1).
 	 */
 	public static int[] paint(Chunks chunks, Looks looks, MapStyle style, int x0, int z0, int blocks, int size) {
-		MapPainter painter = new MapPainter(chunks, looks, style, size);
+		return paint(chunks, looks, style, x0, z0, blocks, size, 1);
+	}
+
+	/** The same of land of which only every {@code apart}th column is known: its slopes are not that much steeper. */
+	public static int[] paint(Chunks chunks, Looks looks, MapStyle style, int x0, int z0, int blocks, int size, int apart) {
+		MapPainter painter = new MapPainter(chunks, looks, style, size, apart);
 		painter.cellX = Math.floorDiv(x0, 4) - 1;
 		painter.cellZ = Math.floorDiv(z0, 4) - 1;
 		painter.cells = blocks / 4 + 3;
@@ -183,7 +192,7 @@ public final class MapPainter {
 			double shade = depth * 0.1 + checker * 0.2;
 			light = shade < 0.5 ? 255 : shade > 0.9 ? 180 : 220;
 		} else {
-			double slope = (height - height(x, z - 1, height)) * 4.0 / 5.0 + (checker - 0.5) * 0.4;
+			double slope = (height - height(x, z - 1, height)) * 4.0 / 5.0 / apart + (checker - 0.5) * 0.4;
 			light = slope > 0.6 ? 255 : slope < -0.6 ? 180 : 220;
 		}
 		return 0xFF000000 | scale(color, light);
@@ -233,7 +242,7 @@ public final class MapPainter {
 		// Lit from the north-west, as Minecraft's maps are from the north.
 		int north = height(x, z - 1, height);
 		int west = height(x - 1, z, height);
-		int rise = Math.max(-4, Math.min(4, height - north)) * 2 + Math.max(-4, Math.min(4, height - west));
+		float rise = Math.max(-4, Math.min(4, (height - north) / (float) apart)) * 2 + Math.max(-4, Math.min(4, (height - west) / (float) apart));
 		float light = depth > 0 ? 1 : 1 + (rise > 0 ? Math.min(0.16F, rise * 0.03F) : Math.max(-0.3F, rise * 0.045F));
 		boolean edges = size >= 8 && depth == 0;
 		boolean northWall = edges && north > height;

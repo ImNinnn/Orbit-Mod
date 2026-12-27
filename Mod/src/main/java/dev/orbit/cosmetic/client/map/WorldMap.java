@@ -70,7 +70,7 @@ public final class WorldMap {
 			this.id = id;
 			this.folder = folder;
 			this.surface = new MapLayer(folder, false);
-			this.far = new MapLayer(folder == null ? null : folder.resolve("far"), false, true);
+			this.far = new MapLayer(folder == null ? null : folder.resolve("distant"), false, true);
 		}
 
 		MapLayer cave(int slice) {
@@ -507,6 +507,7 @@ public final class WorldMap {
 		chosenY = null;
 		SEEN.clear();
 		SEEN_CAVES.clear();
+		FarMap.leave();
 		List<Dimension> open = List.copyOf(OPEN.values());
 		OPEN.clear();
 		root = null;

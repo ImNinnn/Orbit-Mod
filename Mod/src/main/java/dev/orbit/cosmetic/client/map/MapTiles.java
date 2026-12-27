@@ -36,6 +36,9 @@ final class MapTiles {
 	private static final long AGAIN_MS = 400;
 	/** The same for land that comes in region by region. */
 	private static final long FAR_AGAIN_MS = 1500;
+	/** Painted straight from Distant Horizons, there is no word of a change: so long a picture stays, whole or with gaps. */
+	private static final long FAR_WHOLE_MS = 600_000;
+	private static final long FAR_GAPS_MS = 20_000;
 
 	/** No style: how dark it is there without the sun (from level {@link #PLAIN} on). */
 	private record Key(MapLayer layer, @Nullable MapStyle style, int level, int x, int z) {
@@ -47,6 +50,8 @@ final class MapTiles {
 		private volatile boolean stale = true;
 		private volatile long used;
 		private long paintedAt;
+		/** Land from afar changes without a word: when it is painted again anyway. */
+		private long next = Long.MAX_VALUE;
 
 		/** Null while it is not painted, or nothing is known there. */
 		@Nullable Identifier texture() {
@@ -59,7 +64,12 @@ final class MapTiles {
 		}
 	}
 
-	private record Painted(Key key, Tile tile, byte @Nullable [] pixels, boolean skipped) {
+	/** @param next in how long it is painted again though nothing said it changed, or 0 */
+	private record Painted(Key key, Tile tile, byte @Nullable [] pixels, boolean skipped, long next) {
+	}
+
+	/** @param whole all of it is known */
+	record Picture(int[] pixels, boolean whole) {
 	}
 
 	private static final Map<Key, Tile> TILES = new ConcurrentHashMap<>();
@@ -67,8 +77,11 @@ final class MapTiles {
 	private static final ArrayDeque<Identifier> FREE = new ArrayDeque<>();
 	private static @Nullable OrbitImage upload;
 	private static int names;
-	/** Something to paint: what this player saw before what is only known from afar, then the first asked for. */
-	private record Job(boolean far, long number, Key key, Tile tile) implements Runnable, Comparable<Job> {
+	/**
+	 * Something to paint: what this player saw before what is only known from afar, and of that the largest tiles (they
+	 * stand in for the others) and the nearest to the middle; then the first asked for.
+	 */
+	private record Job(boolean far, double distance, long number, Key key, Tile tile) implements Runnable, Comparable<Job> {
 		@Override
 		public void run() {
 			paint(key, tile);
@@ -76,17 +89,26 @@ final class MapTiles {
 
 		@Override
 		public int compareTo(Job other) {
-			return far != other.far ? Boolean.compare(far, other.far) : Long.compare(number, other.number);
+			int order = Boolean.compare(far, other.far);
+			order = order == 0 && far ? Integer.compare(other.key.level, key.level) : order;
+			order = order == 0 && far ? Double.compare(distance, other.distance) : order;
+			return order == 0 ? Long.compare(number, other.number) : order;
 		}
 	}
 
 	private static long jobs;
-	private static final ThreadPoolExecutor PAINTER = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new PriorityBlockingQueue<>(), task -> {
-		Thread thread = new Thread(task, "Orbit map painter");
-		thread.setDaemon(true);
-		thread.setPriority(Thread.MIN_PRIORITY + 1);
-		return thread;
-	});
+	private static final ThreadPoolExecutor PAINTER = painter(1);
+	/** For what is painted straight from Distant Horizons: they mostly wait for it, and nothing else may wait for them. */
+	private static final ThreadPoolExecutor FAR_PAINTERS = painter(4);
+
+	private static ThreadPoolExecutor painter(int threads) {
+		return new ThreadPoolExecutor(threads, threads, 0, TimeUnit.SECONDS, new PriorityBlockingQueue<>(), task -> {
+			Thread thread = new Thread(task, "Orbit map painter");
+			thread.setDaemon(true);
+			thread.setPriority(Thread.MIN_PRIORITY + 1);
+			return thread;
+		});
+	}
 
 	private MapTiles() {
 	}
@@ -106,10 +128,11 @@ final class MapTiles {
 		Tile tile = TILES.computeIfAbsent(key, k -> new Tile());
 		long now = System.currentTimeMillis();
 		tile.used = now;
-		if (tile.stale && !tile.painting && now - tile.paintedAt > (layer.far ? FAR_AGAIN_MS : AGAIN_MS)) {
+		if ((tile.stale || now > tile.next) && !tile.painting && now - tile.paintedAt > (layer.far ? FAR_AGAIN_MS : AGAIN_MS)) {
 			tile.painting = true;
 			tile.stale = false;
-			PAINTER.execute(new Job(layer.far, jobs++, key, tile));
+			tile.next = Long.MAX_VALUE;
+			(layer.far && FarMap.paints(layer, level) ? FAR_PAINTERS : PAINTER).execute(new Job(layer.far, layer.far ? FarMap.distance((x + 0.5) * BLOCKS[level], (z + 0.5) * BLOCKS[level]) : 0, jobs++, key, tile));
 		}
 		return tile;
 	}
@@ -122,33 +145,57 @@ final class MapTiles {
 	private static void paint(Key key, Tile tile) {
 		// Zoomed or moved away meanwhile: what is on the screen now comes first.
 		if (System.currentTimeMillis() - tile.used > 1500) {
-			DONE.add(new Painted(key, tile, null, true));
+			DONE.add(new Painted(key, tile, null, true, 0));
 			return;
 		}
 		int[] pixels = null;
+		long next = 0;
 		try {
-			pixels = pixels(key);
+			if (key.layer().far && FarMap.paints(key.layer(), key.level())) {
+				Picture picture = FarMap.picture(key.layer(), key.style(), key.level(), key.x(), key.z());
+				pixels = picture == null ? null : picture.pixels();
+				next = picture != null && picture.whole() ? FAR_WHOLE_MS : FAR_GAPS_MS;
+				if (key.style() != null) {
+					// How dark it is there with it, from the same reading: night may fall, and reading takes longest.
+					Picture dark = picture == null ? null : FarMap.picture(key.layer(), null, key.level(), key.x(), key.z());
+					if (dark != null) {
+						MapPainter.shade(dark.pixels());
+					}
+					Key darkKey = new Key(key.layer(), null, key.level(), key.x(), key.z());
+					Tile darkTile = TILES.computeIfAbsent(darkKey, k -> new Tile());
+					darkTile.used = System.currentTimeMillis();
+					darkTile.stale = false;
+					DONE.add(new Painted(darkKey, darkTile, dark == null ? null : bytes(dark.pixels()), false, next));
+				}
+			} else {
+				pixels = pixels(key);
+			}
 			if (pixels != null && key.style() == null) {
 				MapPainter.shade(pixels);
 			}
+		} catch (FarSource.NotNow e) {
+			// What is shown stays until then.
+			DONE.add(new Painted(key, tile, null, true, FAR_AGAIN_MS));
+			return;
 		} catch (RuntimeException e) {
 			OrbitClient.LOGGER.warn("Map: a part cannot be painted", e);
 		}
-		byte[] bytes = null;
-		if (pixels != null) {
-			boolean any = false;
-			bytes = new byte[PIXELS * PIXELS * 4];
-			for (int i = 0, at = 0; i < pixels.length; i++, at += 4) {
-				int color = pixels[i];
-				any |= color != 0;
-				bytes[at] = (byte) (color >> 16);
-				bytes[at + 1] = (byte) (color >> 8);
-				bytes[at + 2] = (byte) color;
-				bytes[at + 3] = (byte) (color >>> 24);
-			}
-			bytes = any ? bytes : null;
+		DONE.add(new Painted(key, tile, pixels == null ? null : bytes(pixels), false, next));
+	}
+
+	/** As the graphics card takes them; null when all of it is see-through. */
+	private static byte @Nullable [] bytes(int[] pixels) {
+		boolean any = false;
+		byte[] bytes = new byte[PIXELS * PIXELS * 4];
+		for (int i = 0, at = 0; i < pixels.length; i++, at += 4) {
+			int color = pixels[i];
+			any |= color != 0;
+			bytes[at] = (byte) (color >> 16);
+			bytes[at + 1] = (byte) (color >> 8);
+			bytes[at + 2] = (byte) color;
+			bytes[at + 3] = (byte) (color >>> 24);
 		}
-		DONE.add(new Painted(key, tile, bytes, false));
+		return any ? bytes : null;
 	}
 
 	private static int @Nullable [] pixels(Key key) {
@@ -191,8 +238,11 @@ final class MapTiles {
 			}
 			Tile tile = painted.tile();
 			tile.painting = false;
+			if (painted.next() > 0) {
+				tile.next = System.currentTimeMillis() + painted.next();
+			}
 			if (painted.skipped()) {
-				tile.stale = true;
+				tile.stale |= painted.next() == 0;
 				continue;
 			}
 			if (TILES.get(painted.key()) != tile) {

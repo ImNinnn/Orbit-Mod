@@ -105,8 +105,8 @@ final class MapView {
 
 	/** The tiles reaching this many blocks from the middle, with nothing cut off; {@code turned} clockwise (degrees). */
 	void tiles(OrbitGraphics graphics, MapLayer layer, MapStyle style, double reachX, double reachZ, float turned) {
-		FarMap.looking(layer, x, z, reachX, reachZ);
 		int level = MapTiles.level(scale, style);
+		FarMap.looking(layer, level, x, z, reachX, reachZ);
 		int blocks = MapTiles.BLOCKS[level];
 		// Whole blocks from a near one: the numbers stay small, so far from the world's middle nothing trembles.
 		int baseX = (int) Math.floor(x);
@@ -134,7 +134,7 @@ final class MapView {
 				int px0 = upright ? pixel(tx, blocks, x) : tx * blocks - baseX;
 				int px1 = upright ? pixel(tx + 1, blocks, x) : px0 + blocks;
 				MapTiles.Tile tile = MapTiles.get(layer, style, level, tx, tz);
-				if (!shaded(layer, level, tx, tz) || !tile.known()) {
+				if (!shaded(layer, level, tx, tz) || !tile.known() || layer.far && tile.texture() == null) {
 					coarser(graphics, layer, style, level, tx, tz, px0, pz0, px1, pz1, 0xFFFFFFFF);
 				} else if (tile.texture() != null) {
 					graphics.image(tile.texture(), px0, pz0, px1, pz1, INSIDE, 1 - INSIDE, INSIDE, 1 - INSIDE);
@@ -151,7 +151,7 @@ final class MapView {
 					int px0 = upright ? pixel(tx, wide, x) : tx * wide - baseX;
 					int px1 = upright ? pixel(tx + 1, wide, x) : px0 + wide;
 					MapTiles.Tile tile = MapTiles.get(layer, null, dark, tx, tz);
-					if (!tile.known()) {
+					if (!tile.known() || layer.far && tile.texture() == null) {
 						coarser(graphics, layer, null, dark, tx, tz, px0, pz0, px1, pz1, shadeColor(1));
 					} else if (tile.texture() != null) {
 						graphics.texture(tile.texture(), px0, pz0, 0, 0, px1 - px0, pz1 - pz0, px1 - px0, pz1 - pz0, shadeColor(1));
@@ -190,8 +190,8 @@ final class MapView {
 	 * hides (clipping each strip on the screen instead costs a draw for every one).
 	 */
 	void disc(OrbitGraphics graphics, MapLayer layer, MapStyle style, float turned) {
-		FarMap.looking(layer, x, z, width / 2.0 / unit(), height / 2.0 / unit());
 		int level = MapTiles.level(scale, style);
+		FarMap.looking(layer, level, x, z, width / 2.0 / unit(), height / 2.0 / unit());
 		disc(graphics, layer, style, level, turned, 0xFFFFFFFF);
 		if (shade > 0) {
 			disc(graphics, layer, null, Math.max(level, MapTiles.PLAIN), turned, shadeColor(1));
@@ -318,12 +318,21 @@ final class MapView {
 		}
 	}
 
-	/** Until a tile is painted: its part of a larger one that is. */
-	private static void coarser(OrbitGraphics graphics, MapLayer layer, @Nullable MapStyle style, int level, int tx, int tz, int px0, int pz0, int px1, int pz1, int color) {
+	/**
+	 * Until a tile is painted: its part of a larger one that is. From afar the larger ones come first, so they are asked
+	 * for (and shown once their darkness is there too).
+	 */
+	private void coarser(OrbitGraphics graphics, MapLayer layer, @Nullable MapStyle style, int level, int tx, int tz, int px0, int pz0, int px1, int pz1, int color) {
 		int blocks = MapTiles.BLOCKS[level];
 		for (int up = level + 1; up < MapTiles.BLOCKS.length; up++) {
 			int times = MapTiles.BLOCKS[up] / blocks;
-			MapTiles.Tile tile = MapTiles.peek(layer, style, up, Math.floorDiv(tx, times), Math.floorDiv(tz, times));
+			int ux = Math.floorDiv(tx, times);
+			int uz = Math.floorDiv(tz, times);
+			boolean ask = FarMap.paints(layer, up);
+			MapTiles.Tile tile = ask ? MapTiles.get(layer, style, up, ux, uz) : MapTiles.peek(layer, style, up, ux, uz);
+			if (ask && (tile.known() && tile.texture() == null || style != null && !shaded(layer, up, ux, uz))) {
+				return;
+			}
 			if (tile != null && tile.texture() != null) {
 				int w = px1 - px0;
 				int h = pz1 - pz0;
