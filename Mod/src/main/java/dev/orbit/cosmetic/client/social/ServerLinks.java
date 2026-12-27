@@ -129,6 +129,21 @@ public final class ServerLinks {
 	}
 
 	/**
+	 * The same for an address someone else sent: one in a home network is shown but not pinged, so a message cannot
+	 * make the game connect to things around the player.
+	 */
+	public ServerData sentStatus(String address, @Nullable String name) {
+		if (!dev.orbit.cosmetic.common.util.LocalAddresses.is(address)) {
+			return status(address, name);
+		}
+		return servers.computeIfAbsent(address, key -> {
+			ServerData data = server(name == null ? address : name, address);
+			setPing(data, Ping.OTHER);
+			return data;
+		});
+	}
+
+	/**
 	 * The server's status, pinged the first time it is asked for (it fills in a moment later). A ping that has not
 	 * answered after 10 seconds failed (Minecraft's pinger leaves those "pinging").
 	 */

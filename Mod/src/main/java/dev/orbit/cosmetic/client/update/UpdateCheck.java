@@ -166,7 +166,7 @@ public final class UpdateCheck implements PreLaunchEntrypoint {
 		String sha256 = text(update, "sha256", "");
 		String signature = text(update, "signature", "");
 		long size = update.has("size") ? update.get("size").getAsLong() : 0;
-		if (!UpdateWindow.isNewer(newVersion, version) || !url.startsWith("/v1/mod/") || !sha256.matches("[0-9a-f]{64}") || !signature.matches("[A-Za-z0-9+/=]{20,200}")) {
+		if (!newVersion.matches("\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}") || !UpdateWindow.isNewer(newVersion, version) || !url.startsWith("/v1/mod/") || !sha256.matches("[0-9a-f]{64}") || !signature.matches("[A-Za-z0-9+/=]{20,200}")) {
 			return null;
 		}
 		boolean required = body.has("required") && body.get("required").getAsBoolean();

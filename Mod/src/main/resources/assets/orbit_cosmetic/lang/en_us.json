@@ -1216,6 +1216,8 @@
 	"orbit_cosmetic.mods.download": "Download",
 	"orbit_cosmetic.mods.download.tooltip": "Its version for your game, from %s, with the mods it needs",
 	"orbit_cosmetic.mods.downloaded": "Downloaded",
+	"orbit_cosmetic.mods.other_name": "\"%s\" is really \"%s\". Download it again if you want it.",
+	"orbit_cosmetic.mods.other_name_by": "\"%s\" is really \"%s\" by %s. Download it again if you want it.",
 	"orbit_cosmetic.mods.not_found": "Not on a source",
 	"orbit_cosmetic.mods.not_found.tooltip": "This mod was not found on Modrinth, CurseForge or Gravity Studios: ask its owner where it comes from.",
 	"orbit_cosmetic.mods.missing": "Missing",

@@ -12,8 +12,10 @@ import dev.orbit.cosmetic.common.content.ContentQuery;
 import dev.orbit.cosmetic.common.content.ContentSource;
 import dev.orbit.cosmetic.common.content.ContentVersion;
 import dev.orbit.cosmetic.common.content.CurseForgeSource;
+import dev.orbit.cosmetic.common.content.DownloadHosts;
 import dev.orbit.cosmetic.common.content.FileHashes;
 import dev.orbit.cosmetic.common.content.InstalledContent;
+import dev.orbit.cosmetic.common.content.ModMetadata;
 import dev.orbit.cosmetic.common.content.ModrinthSource;
 import dev.orbit.cosmetic.common.content.SearchPage;
 import net.minecraft.client.Minecraft;
@@ -256,11 +258,25 @@ public final class ContentManager {
 		}
 	}
 
+	/** Whether a source's files are named by Orbit Cloud (its catalogue, and CurseForge without a key of one's own). */
+	private static boolean toldByOrbitCloud(String source) {
+		return source.equals("gravity") || source.equals("curseforge") && !ownCurseForgeKey();
+	}
+
+	private static boolean ownMod(InstalledContent.Item item) {
+		ModMetadata mod = item.folder() ? null : ModMetadata.read(item.path());
+		return mod != null && mod.id().equals(OrbitClient.MOD_ID);
+	}
+
 	private void findUpdates(ContentKind kind, List<InstalledContent.Item> items) {
 		ContentQuery game = game();
 		Map<String, List<InstalledContent.Item>> bySource = new LinkedHashMap<>();
 		for (InstalledContent.Item item : items) {
 			ContentIndex.Entry entry = index.entry(item);
+			if (kind == ContentKind.MOD && entry.known() && toldByOrbitCloud(entry.source) && ownMod(item)) {
+				updates.remove(key(item));
+				continue;
+			}
 			if (entry.known() && entry.sha1 != null) {
 				bySource.computeIfAbsent(entry.source, ignored -> new ArrayList<>()).add(item);
 			}
@@ -398,6 +414,11 @@ public final class ContentManager {
 			gameVersions.put(snapshots, found);
 			return found;
 		});
+	}
+
+	/** A project as its source describes it (fails when the source has none with this ID). */
+	public CompletableFuture<ContentProject> project(ContentSource source, String id, ContentKind kind) {
+		return supply(() -> source.projects(List.of(id), kind).values().stream().findFirst().orElseThrow(() -> new IOException("no such project")));
 	}
 
 	/** Every version of a project (newest first), to pick an older one or one for another game. */
@@ -553,9 +574,13 @@ public final class ContentManager {
 		if (file.url() == null) {
 			throw new IOException(version.name() + " can only be downloaded from CurseForge's own app");
 		}
-		byte[] data = download(file.url(), file.size());
+		byte[] data = download(version.source(), file.url(), file.size());
 		if (file.sha1() != null && !file.sha1().equalsIgnoreCase(sha1(data))) {
 			throw new IOException("the download is not the file the source announced");
+		}
+		if (kind == ContentKind.MOD && toldByOrbitCloud(version.source()) && ModMetadata.contains(data, OrbitClient.MOD_ID)) {
+			// Orbit's own updates are signed (see Updates). A file Orbit Cloud only names is not, so it never replaces Orbit.
+			throw new IOException("Orbit is only updated by its own update");
 		}
 		java.nio.file.Path path = installed.install(kind, file.filename(), data, replacing);
 		live(kind, path, true);
@@ -572,15 +597,25 @@ public final class ContentManager {
 		}
 	}
 
-	private byte[] download(String url, long expectedSize) throws IOException {
+	/** Downloads a source's file, from where that source keeps its files only (also when it is sent on elsewhere). */
+	private byte[] download(String source, String url, long expectedSize) throws IOException {
+		HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NEVER).build();
 		URI uri = ContentHttp.uri(url);
-		if (!"https".equals(uri.getScheme())) {
-			throw new IOException("not a secure download: " + url);
-		}
-		HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NORMAL).build();
 		try {
-			HttpResponse<InputStream> response = client.send(HttpRequest.newBuilder(uri).timeout(Duration.ofMinutes(3))
-				.header("User-Agent", "OrbitCosmetic/" + OrbitPlatform.version() + " (+https://orbitcosmetics.dev)").GET().build(), HttpResponse.BodyHandlers.ofInputStream());
+			HttpResponse<InputStream> response = null;
+			for (int hops = 0; response == null; hops++) {
+				if (!DownloadHosts.allowed(source, uri, dev.orbit.cosmetic.client.net.OrbitCloud.url())) {
+					throw new IOException("the download is not where " + source + " keeps its files: " + uri.getHost());
+				}
+				response = client.send(HttpRequest.newBuilder(uri).timeout(Duration.ofMinutes(3))
+					.header("User-Agent", "OrbitCosmetic/" + OrbitPlatform.version() + " (+https://orbitcosmetics.dev)").GET().build(), HttpResponse.BodyHandlers.ofInputStream());
+				String next = response.statusCode() / 100 == 3 && hops < 5 ? response.headers().firstValue("location").orElse(null) : null;
+				if (next != null) {
+					response.body().close();
+					response = null;
+					uri = uri.resolve(ContentHttp.uri(next));
+				}
+			}
 			if (response.statusCode() != 200) {
 				throw new IOException("the download answered " + response.statusCode());
 			}

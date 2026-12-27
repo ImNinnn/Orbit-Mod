@@ -17,7 +17,11 @@ public final class MapPalette {
 
 	private static final Pattern NAME = Pattern.compile("[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,128}(\\[[a-z0-9_=,]{0,200}])?");
 
+	/** Names only other players' maps had, at most: the room left is for what this game sees itself. */
+	static final int MOST_FROM_OTHERS = 20_000;
+
 	private final Map<String, Character> numbers = new HashMap<>();
+	private int fromOthers;
 	private final List<String> names = new ArrayList<>(List.of(""));
 
 	/** The number of a name (0 for one that is not valid, or when there are too many). */
@@ -32,6 +36,22 @@ public final class MapPalette {
 		char number = (char) names.size();
 		names.add(name);
 		numbers.put(name, number);
+		return number;
+	}
+
+	/** The same for a name in another player's map: 0 as well once theirs brought too many new ones. */
+	public synchronized char ofOthers(String name) {
+		Character known = numbers.get(name);
+		if (known != null) {
+			return known;
+		}
+		if (fromOthers >= MOST_FROM_OTHERS) {
+			return 0;
+		}
+		char number = of(name);
+		if (number != 0) {
+			fromOthers++;
+		}
 		return number;
 	}
 

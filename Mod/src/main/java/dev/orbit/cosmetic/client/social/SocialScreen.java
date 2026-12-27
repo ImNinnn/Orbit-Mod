@@ -1361,7 +1361,7 @@ public final class SocialScreen extends OrbitScreen {
 		int cw = Math.min(bubbleWidth(w), 280);
 		int cx = mine ? x + w - 6 - cw : x + 6;
 		Theme.round(graphics, cx, y, cw, 44, Theme.PANEL_2, 2);
-		ServerData data = links.status(address, name);
+		ServerData data = links.sentStatus(address, name);
 		Identifier icon = links.icon(address, sharedIcon);
 		graphics.image(icon != null ? icon : NO_ICON, cx + 6, y + 6, cx + 38, y + 38, 0, 1, 0, 1);
 		int textX = cx + 44;

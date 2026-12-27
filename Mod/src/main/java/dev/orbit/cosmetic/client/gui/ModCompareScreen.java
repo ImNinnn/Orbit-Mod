@@ -16,6 +16,7 @@ import dev.orbit.cosmetic.client.social.SocialPopups;
 import dev.orbit.cosmetic.common.content.ContentKind;
 import dev.orbit.cosmetic.common.content.ContentProject;
 import dev.orbit.cosmetic.common.content.ContentSource;
+import dev.orbit.cosmetic.common.content.DownloadHosts;
 import dev.orbit.cosmetic.common.content.ModComparison;
 import dev.orbit.cosmetic.common.content.ModList;
 import dev.orbit.cosmetic.common.util.Clamp;
@@ -65,6 +66,10 @@ public final class ModCompareScreen extends OrbitScreen {
 	private Set<String> inFolder = Set.of();
 	private final Set<String> installing = new HashSet<>();
 	private final Set<String> installed = new HashSet<>();
+	/** Projects the player was told the real name of. */
+	private final Set<String> seen = new HashSet<>();
+	/** What they were told last: it stays while others finish downloading, until they press again. */
+	private @Nullable String notice;
 	private @Nullable String status;
 	private boolean failed;
 	private final List<Hit> hits = new ArrayList<>();
@@ -306,7 +311,10 @@ public final class ModCompareScreen extends OrbitScreen {
 		return mod.source() + "/" + mod.project();
 	}
 
-	/** Downloads a mod someone has, in its version for this game, with what it needs. */
+	/**
+	 * Downloads a mod someone has, in its version for this game, with what it needs. The name comes from their list, so
+	 * the project is looked up first: when it is called something else, the player is told and presses again.
+	 */
 	private void download(ModComparison.Row row) {
 		ModList.Mod mod = row.downloadable();
 		ContentManager content = ContentManager.get();
@@ -316,7 +324,32 @@ public final class ModCompareScreen extends OrbitScreen {
 		}
 		String key = key(mod);
 		installing.add(key);
-		ContentProject project = new ContentProject(mod.source(), mod.project(), mod.project(), row.name(), "", "", mod.icon(), 0, ContentKind.MOD, null);
+		if (seen.contains(key)) {
+			notice = null;
+		}
+		content.project(source, mod.project(), ContentKind.MOD).whenComplete((project, error) -> Minecraft.getInstance().execute(() -> {
+			if (project != null && (seen.contains(key) || DownloadHosts.sameName(row.name(), project.title(), project.slug()))) {
+				install(content, source, project, row, key);
+				return;
+			}
+			installing.remove(key);
+			failed = true;
+			if (project == null) {
+				status = Component.translatable("orbit_cosmetic.content.install_failed", row.name(), ContentManager.message(error)).getString();
+			} else {
+				seen.add(key);
+				status = (project.author().isBlank() ? Component.translatable("orbit_cosmetic.mods.other_name", row.name(), project.title())
+					: Component.translatable("orbit_cosmetic.mods.other_name_by", row.name(), project.title(), project.author())).getString();
+				notice = status;
+			}
+			if (Compat.screen() == this) {
+				rebuildWidgets();
+			}
+		}));
+		rebuildWidgets();
+	}
+
+	private void install(ContentManager content, ContentSource source, ContentProject project, ModComparison.Row row, String key) {
 		content.install(source, project).whenComplete((names, error) -> Minecraft.getInstance().execute(() -> {
 			installing.remove(key);
 			failed = error != null;
@@ -327,11 +360,14 @@ public final class ModCompareScreen extends OrbitScreen {
 				status = Component.translatable(names.size() > 1 ? "orbit_cosmetic.content.installed_with" : "orbit_cosmetic.content.installed_one", row.name(),
 					names.size() - 1).getString();
 			}
+			if (error == null && notice != null) {
+				status = notice;
+				failed = true;
+			}
 			if (Compat.screen() == this) {
 				rebuildWidgets();
 			}
 		}));
-		rebuildWidgets();
 	}
 
 	// ---------------------------------------------------------------- drawing

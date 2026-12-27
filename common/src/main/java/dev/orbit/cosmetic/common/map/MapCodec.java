@@ -121,8 +121,8 @@ public final class MapCodec {
 			throw new IOException("Not a map of this version");
 		}
 		DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new Limited(new InflaterInputStream(from), most), 1 << 14));
-		char[] states = names(in, MapPalette.STATES);
-		char[] biomes = names(in, MapPalette.BIOMES);
+		char[] states = names(in, MapPalette.STATES, most == MOST_SENT);
+		char[] biomes = names(in, MapPalette.BIOMES, most == MOST_SENT);
 		int count = in.readUnsignedShort();
 		if (count > MOST) {
 			throw new IOException("Too many chunks");
@@ -177,10 +177,11 @@ public final class MapCodec {
 		}
 	}
 
-	private static char[] names(DataInputStream in, MapPalette palette) throws IOException {
+	private static char[] names(DataInputStream in, MapPalette palette, boolean others) throws IOException {
 		char[] numbers = new char[in.readUnsignedShort() + 1];
 		for (int i = 1; i < numbers.length; i++) {
-			numbers[i] = palette.of(in.readUTF());
+			String name = in.readUTF();
+			numbers[i] = others ? palette.ofOthers(name) : palette.of(name);
 		}
 		return numbers;
 	}

@@ -33,6 +33,8 @@ import java.util.stream.Stream;
  * until released, and the videos' lengths. Game thread only, except where noted.
  */
 public final class ScreenshotLibrary {
+	/** The most pixels a picture may have to be read (twice an 8K screen). */
+	private static final long MAX_PIXELS = 2L * 7680 * 4320;
 	/** One screenshot or video file. */
 	public record Shot(Path path, long modified, boolean favorite) {
 		public String name() {
@@ -266,8 +268,31 @@ public final class ScreenshotLibrary {
 		}
 	}
 
+	/** Whether a picture says it is larger than any screenshot: a friend's tiny file can claim to be enormous, and reading it would fill the memory. */
+	private static boolean tooLarge(Path path) {
+		try (var in = javax.imageio.ImageIO.createImageInputStream(path.toFile())) {
+			var readers = in == null ? java.util.Collections.<javax.imageio.ImageReader>emptyIterator() : javax.imageio.ImageIO.getImageReaders(in);
+			if (!readers.hasNext()) {
+				return false; // not one Java knows: read (and refused) as before
+			}
+			var reader = readers.next();
+			try {
+				reader.setInput(in);
+				return (long) reader.getWidth(0) * reader.getHeight(0) > MAX_PIXELS;
+			} finally {
+				reader.dispose();
+			}
+		} catch (IOException | RuntimeException e) {
+			return false;
+		}
+	}
+
 	/** Reads an image and shrinks it to fit {@code maxSize} (averaging pixels). Any thread. */
 	public static @Nullable OrbitImage readScaled(Path path, int maxSize) {
+		if (tooLarge(path)) {
+			OrbitClient.LOGGER.warn("Not read, too large: {}", path);
+			return null;
+		}
 		try (InputStream in = Files.newInputStream(path); OrbitImage full = OrbitImage.read(in)) {
 			int step = Math.max(1, (int) Math.ceil(Math.max(full.width(), full.height()) / (double) maxSize));
 			int width = Math.max(1, full.width() / step);

@@ -167,7 +167,7 @@ public final class SocialPopups {
 			if (links == null) {
 				links = new ServerLinks();
 			}
-			links.status(popup.address, popup.world);
+			links.sentStatus(popup.address, popup.world);
 		}
 	}
 
@@ -356,8 +356,8 @@ public final class SocialPopups {
 
 	/** "3 players online" (and who invited) as the world's ping answers. */
 	private static Component players(Popup popup) {
-		net.minecraft.client.multiplayer.ServerData data = links == null || popup.address == null ? null : links.status(popup.address, popup.world);
-		if (data == null || ServerLinks.ping(data) == ServerLinks.Ping.PINGING) {
+		net.minecraft.client.multiplayer.ServerData data = links == null || popup.address == null ? null : links.sentStatus(popup.address, popup.world);
+		if (data == null || ServerLinks.ping(data) == ServerLinks.Ping.PINGING || ServerLinks.ping(data) == ServerLinks.Ping.OTHER) {
 			return Component.translatable("orbit_cosmetic.popup.invite.from", popup.name);
 		}
 		if (ServerLinks.ping(data) != ServerLinks.Ping.ANSWERED || data.players == null) {

@@ -293,10 +293,18 @@ public final class PartyVote {
 				}
 			}
 			case "vote_go" -> {
-				Vote vote = OTHERS.remove(id);
+				// Only the one who asked says when to go, and to a server only where they asked to.
+				Vote vote = OTHERS.get(id);
+				if (vote != null && !vote.from.equals(from)) {
+					return;
+				}
+				OTHERS.remove(id);
 				List<UUID> players = new ArrayList<>();
 				message.getAsJsonArray("players").forEach(player -> players.add(UUID.fromString(player.getAsString())));
 				String address = message.get("address").getAsString();
+				if (vote != null && !vote.worldKind && !vote.address.equalsIgnoreCase(address)) {
+					return;
+				}
 				ServerParty.voteWon(from, players, address);
 				if (vote != null && vote.answered && players.contains(me) && !address.isEmpty() && !here(address)) {
 					OrbitClient.LOGGER.info("Party: going to {} with the party", address);
@@ -304,7 +312,7 @@ public final class PartyVote {
 					joinAlone(() -> ServerLinks.join(Compat.screen(), address, world));
 				}
 			}
-			case "vote_cancel" -> OTHERS.remove(id);
+			case "vote_cancel" -> OTHERS.computeIfPresent(id, (key, vote) -> vote.from.equals(from) ? null : vote);
 			default -> {
 			}
 		}
@@ -313,6 +321,9 @@ public final class PartyVote {
 	private static void received(UUID from, String name, String id, JsonObject message) {
 		boolean worldKind = message.get("kind").getAsString().equals("world");
 		int seconds = message.get("seconds").getAsInt();
+		if (OTHERS.containsKey(id)) {
+			return;
+		}
 		Vote vote = new Vote(id, from, name, message.get("address").getAsString(), message.get("world").getAsString(), worldKind,
 			System.currentTimeMillis() + seconds * 1000L);
 		vote.joined.add(from);

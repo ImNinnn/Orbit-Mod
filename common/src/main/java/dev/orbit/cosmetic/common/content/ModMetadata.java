@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import dev.orbit.cosmetic.common.util.Json;
 import org.jspecify.annotations.Nullable;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +14,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipInputStream;
 
 /**
  * A mod file's ID and name as its loader sees them (fabric.mod.json, quilt.mod.json, Forge's mods.toml or NeoForge's
@@ -51,6 +53,42 @@ public record ModMetadata(String id, String name) {
 			return null;
 		}
 		return null;
+	}
+
+	/** Whether a jar is (or, as one of several in it, has) the mod with this ID, for any loader. */
+	public static boolean contains(byte[] jar, String modId) {
+		try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(jar))) {
+			for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+				String text = switch (entry.getName()) {
+					case "fabric.mod.json", "quilt.mod.json", "META-INF/neoforge.mods.toml", "META-INF/mods.toml" ->
+						new String(zip.readNBytes(1 << 20), StandardCharsets.UTF_8);
+					default -> null;
+				};
+				if (text == null) {
+					continue;
+				}
+				if (entry.getName().endsWith(".toml")) {
+					Matcher id = MOD_ID.matcher(text);
+					while (id.find()) {
+						// (The IDs of what it needs are there too, under [[dependencies.its_id]].)
+						int section = text.lastIndexOf("[[", id.start());
+						if (id.group(1).equals(modId) && (section < 0 || !text.startsWith("[[dependencies", section))) {
+							return true;
+						}
+					}
+				} else {
+					JsonObject json = Json.parseLenient(text, 32).getAsJsonObject();
+					JsonObject mod = json.get("quilt_loader") instanceof JsonObject quilt ? quilt : json;
+					if (modId.equals(string(mod, "id"))) {
+						return true;
+					}
+				}
+			}
+		} catch (IOException | RuntimeException e) {
+			// Not a jar any loader reads either.
+			return false;
+		}
+		return false;
 	}
 
 	private static String name(@Nullable String name, String id) {
