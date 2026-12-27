@@ -103,7 +103,7 @@ public final class FarMap {
 	}
 
 	static void tick(ClientLevel level, WorldMap.@Nullable Dimension here) {
-		MapLayer layer = on() && here != null ? here.far : null;
+		MapLayer layer = here != null && here.showsFar() ? here.far : null;
 		Now now = playing;
 		if (now == null ? layer != null : now.layer != layer || now.level != level) {
 			VIEWS.clear();
@@ -156,11 +156,22 @@ public final class FarMap {
 		return bits != null && bits.get((z & 15) << 4 | x & 15) || far.has(x, z, small);
 	}
 
+	/** Whether there is anything in a part of a square. */
+	private static boolean any(MapChunk square, int x0, int z0, int size) {
+		for (int i = 0; i < size * size; i++) {
+			if (square.top(x0 + i % size, z0 + i / size) != 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** Notes what was read: 16 by 16 squares, each {@code wide} chunks wide; (x, z) counts such groups. */
 	private static void note(Now now, @Nullable MapChunk[] squares, int wide, int x, int z) {
 		boolean more = false;
 		for (int i = 0; i < squares.length; i++) {
-			if (squares[i] == null) {
+			MapChunk square = squares[i];
+			if (square == null) {
 				continue;
 			}
 			int cx = (x * 16 + (i & 15)) * wide;
@@ -168,7 +179,12 @@ public final class FarMap {
 			BitSet bits = KNOWN.get(MapLayer.key(cx >> 4, cz >> 4));
 			BitSet all = bits == null ? new BitSet(256) : (BitSet) bits.clone();
 			for (int row = 0; row < wide; row++) {
-				all.set((cz & 15) + row << 4 | cx & 15, ((cz & 15) + row << 4 | cx & 15) + wide);
+				for (int column = 0; column < wide; column++) {
+					// (Zoomed out a square is many chunks, and there may be land in one corner only.)
+					if (wide == 1 || any(square, column * 16 / wide, row * 16 / wide, 16 / wide)) {
+						all.set((cz & 15) + row << 4 | (cx & 15) + column);
+					}
+				}
 			}
 			if (!all.equals(bits)) {
 				KNOWN.merge(MapLayer.key(cx >> 4, cz >> 4), all, (one, two) -> {

@@ -30,8 +30,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -72,6 +74,19 @@ public final class WorldMap {
 			this.surface = new MapLayer(folder, false);
 			this.far = new MapLayer(folder == null ? null : folder.resolve("distant"), false, true);
 			this.surface.beneath = far;
+			this.far.above = surface;
+			if (manyWorlds(id, folder)) {
+				noFar();
+			}
+		}
+
+		/** Distant Horizons cannot tell this world from others of the server: what it knows may be of any of them. */
+		void noFar() {
+			surface.beneath = null;
+		}
+
+		boolean showsFar() {
+			return surface.beneath != null && FarMap.on();
 		}
 
 		MapLayer cave(int slice) {
@@ -114,6 +129,8 @@ public final class WorldMap {
 	}
 
 	private static final Map<Long, Seen> SEEN = new HashMap<>();
+	/** Those of them in which a block changed since. */
+	private static final Set<Long> CHANGED = new HashSet<>();
 	private static final Map<Long, SeenCave> SEEN_CAVES = new HashMap<>();
 	private static int[] around = new int[0];
 	private static int aroundRadius = -1;
@@ -252,14 +269,14 @@ public final class WorldMap {
 	 */
 	static List<MapLayer> layers(Dimension dimension) {
 		if (dimension != here || !showsCave()) {
-			return FarMap.on() ? List.of(dimension.far, dimension.surface) : List.of(dimension.surface);
+			return dimension.showsFar() ? List.of(dimension.far, dimension.surface) : List.of(dimension.surface);
 		}
 		if (chosenY != null) {
 			return List.of(chosen);
 		}
 		List<MapLayer> out = new ArrayList<>();
 		if (level != null && level.dimensionType().hasCeiling()) {
-			if (FarMap.on()) {
+			if (dimension.showsFar()) {
 				out.add(dimension.far);
 			}
 			out.add(dimension.surface);
@@ -316,6 +333,19 @@ public final class WorldMap {
 		int copy = folder.lastIndexOf('~');
 		String name = copy < 0 ? folder : folder.substring(0, copy);
 		return name.replaceFirst("\\.", ":").replace('+', '/');
+	}
+
+	/**
+	 * Whether a server has several worlds of this name (lobbies, minigames) and does not say which is which. Distant
+	 * Horizons goes by the seed alone, so it keeps the land of all of them as one.
+	 */
+	private static boolean manyWorlds(String id, @Nullable Path folder) {
+		ClientLevel now = level;
+		if (now == null || Minecraft.getInstance().getSingleplayerServer() != null) {
+			return false;
+		}
+		return folder == null || seed(now).isEmpty()
+			&& dimensions().stream().anyMatch(name -> id(name).equals(id) && !name.equals(folder.getFileName().toString()));
 	}
 
 	private static String folderName(String dimension) {
@@ -507,6 +537,7 @@ public final class WorldMap {
 		inCave = false;
 		chosenY = null;
 		SEEN.clear();
+		CHANGED.clear();
 		SEEN_CAVES.clear();
 		FarMap.leave();
 		List<Dimension> open = List.copyOf(OPEN.values());
@@ -552,6 +583,7 @@ public final class WorldMap {
 		}
 		level = now;
 		SEEN.clear();
+		CHANGED.clear();
 		SEEN_CAVES.clear();
 		inCave = false;
 		chosenY = null;
@@ -595,12 +627,12 @@ public final class WorldMap {
 		return now == null ? "" : seed(now);
 	}
 
-	/** What the server says of the world's seed (hashed); empty where the game is no longer told (26.4). */
+	/** What the server says of the world's seed (hashed); empty where it hides it, or the game is no longer told (26.4). */
 	private static String seed(ClientLevel level) {
 		//? if >=26.4 {
 		/*return "";
 		*///?} else
-		return Long.toHexString(((BiomeManagerAccessor) level.getBiomeManager()).orbit$seed());
+		return ((BiomeManagerAccessor) level.getBiomeManager()).orbit$seed() == 0 ? "" : Long.toHexString(((BiomeManagerAccessor) level.getBiomeManager()).orbit$seed());
 	}
 
 	/** Those read so far (asked for while drawing). */
@@ -659,11 +691,13 @@ public final class WorldMap {
 				int alike = 0;
 				for (MapCodec.Placed placed : seen) {
 					MapChunk known = other.chunk(placed.x(), placed.z());
-					if (known != null) {
+					// (Two empty ones say nothing: most of a lobby's world is empty, and of a minigame's.)
+					if (known != null && !(known.isEmpty() && placed.chunk().isEmpty())) {
 						both++;
 						int equal = 0;
 						for (int i = 0; i < MapChunk.COLUMNS; i += 5) {
-							equal += Math.abs(known.height(i & 15, i >> 4) - placed.chunk().height(i & 15, i >> 4)) <= 1 ? 1 : 0;
+							boolean alikeTop = known.top(i & 15, i >> 4) == 0 == (placed.chunk().top(i & 15, i >> 4) == 0);
+							equal += alikeTop && Math.abs(known.height(i & 15, i >> 4) - placed.chunk().height(i & 15, i >> 4)) <= 1 ? 1 : 0;
 						}
 						alike += equal > 40 ? 1 : 0;
 					}
@@ -695,6 +729,8 @@ public final class WorldMap {
 				Dimension known = open(folder);
 				here = known;
 				telling = false;
+				// (One opened while it was the only one of its name.)
+				OPEN.values().stream().filter(one -> manyWorlds(one.id, one.folder)).forEach(Dimension::noFar);
 				later(() -> {
 					for (MapCodec.Placed placed : unknown.surface.all()) {
 						keep(known.surface, placed.x(), placed.z(), placed.chunk(), false);
@@ -710,6 +746,11 @@ public final class WorldMap {
 		boolean fresh = layer.beneath != null && layer.chunk(x, z) == null;
 		if (layer.put(x, z, chunk, fill)) {
 			MapTiles.changed(layer, x, z);
+			MapLayer far = layer.beneath;
+			if (far != null && FarMap.on() && chunk.hasHoles()) {
+				// What is known from afar must not show through them.
+				MapTiles.cutOut(far, x, z);
+			}
 			if (fresh) {
 				MapTiles.outlineChanged(layer, x << 4, z << 4, 16);
 			}
@@ -731,6 +772,16 @@ public final class WorldMap {
 			next = 0;
 		}
 		return around;
+	}
+
+	/** A block is another one now: its chunk is looked at again soon, not only when its turn comes. */
+	public static void blockChanged(ClientLevel in, BlockPos pos) {
+		if (in == level) {
+			long key = MapLayer.key(pos.getX() >> 4, pos.getZ() >> 4);
+			if (SEEN.containsKey(key)) {
+				CHANGED.add(key);
+			}
+		}
 	}
 
 	private static void look(ClientLevel level, LocalPlayer player) {
@@ -783,9 +834,11 @@ public final class WorldMap {
 					}
 				});
 			}
-			if (seen != null && seen.chunk() == chunk && now - seen.at() < (near <= 3 ? 2_000 : near <= 8 ? 15_000 : 60_000)) {
+			long wait = CHANGED.contains(key) ? near <= 8 ? 1_000 : 3_000 : near <= 3 ? 2_000 : near <= 8 ? 15_000 : 60_000;
+			if (seen != null && seen.chunk() == chunk && now - seen.at() < wait) {
 				continue;
 			}
+			CHANGED.remove(key);
 			MapChunk map = surface(level, chunk, now);
 			SEEN.put(key, new Seen(chunk, now));
 			MapLayer layer = dimension.surface;
@@ -796,6 +849,7 @@ public final class WorldMap {
 		}
 		if (SEEN.size() > 8000) {
 			SEEN.values().removeIf(seen -> now - seen.at() > 120_000);
+			CHANGED.retainAll(SEEN.keySet());
 			SEEN_CAVES.values().removeIf(seen -> now - seen.at() > 120_000);
 		}
 	}

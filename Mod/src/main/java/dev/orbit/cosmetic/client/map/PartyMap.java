@@ -596,7 +596,7 @@ public final class PartyMap {
 				int cx = (x << 4) + (i & 15);
 				int cz = (z << 4) + (i >> 4);
 				MapChunk chunk = have.get(i) ? null : layer.chunk(cx, cz);
-				if (chunk != null) {
+				if (chunk != null && !chunk.isEmpty()) {
 					chunks.add(new MapCodec.Placed(cx, cz, chunk));
 				}
 			}

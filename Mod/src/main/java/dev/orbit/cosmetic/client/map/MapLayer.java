@@ -63,6 +63,12 @@ final class MapLayer implements MapPainter.Chunks {
 	/** The far sheet shown under this one, or null: where both meet there is an outline. */
 	volatile @Nullable MapLayer beneath;
 
+	/** The far sheet's: what this player saw of the same land, or null. Where they saw nothing at all, nothing shows. */
+	volatile @Nullable MapLayer above;
+
+	/** In a small picture: seen, and nothing is there (see-through, but not 0 as where nobody was). */
+	static final int NOTHING = 1;
+
 	MapLayer(@Nullable Path folder, boolean cave) {
 		this(folder, cave, false);
 	}
@@ -216,7 +222,8 @@ final class MapLayer implements MapPainter.Chunks {
 			if (chunk.same(old)) {
 				return false;
 			}
-		} else if (chunk.isEmpty()) {
+		} else if (chunk.isEmpty() && (cave || far)) {
+			// (On the surface it is worth knowing: what was there is gone.)
 			return false;
 		}
 		region.chunks.set(at, chunk);
@@ -321,6 +328,13 @@ final class MapLayer implements MapPainter.Chunks {
 		if (!hasRegion(x, z)) {
 			return null;
 		}
+		// (Several painters may want the same one: its file is written once.)
+		synchronized (smalls) {
+			return makeSmall(x, z, style);
+		}
+	}
+
+	private int[] makeSmall(int x, int z, @Nullable MapStyle style) {
 		long key = smallKey(x, z, style);
 		int[] have = smalls.get(key);
 		if (have != null) {
@@ -342,6 +356,11 @@ final class MapLayer implements MapPainter.Chunks {
 		}
 		if (picture == null) {
 			picture = MapPainter.shrink(style == null ? MapPainter.dark(this, cave, x * 256, z * 256, 256) : MapPainter.paint(this, MapLooks.INSTANCE, style, x * 256, z * 256, 256, 1), 256, 4);
+			for (int i = 0; style != null && i < picture.length; i++) {
+				if (picture[i] == 0 && chunk((x << 4) + (i % SMALL >> 2), (z << 4) + (i / SMALL >> 2)) != null) {
+					picture[i] = NOTHING;
+				}
+			}
 			if (file != null && (loaded == null || !loaded.changed)) {
 				try (DataOutputStream stream = new DataOutputStream(new DeflaterOutputStream(new BufferedOutputStream(Files.newOutputStream(file))))) {
 					for (int color : picture) {

@@ -3,6 +3,7 @@ package dev.orbit.cosmetic.client.map;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.gfx.OrbitImage;
 import dev.orbit.cosmetic.client.gfx.OrbitTextures;
+import dev.orbit.cosmetic.common.map.MapChunk;
 import dev.orbit.cosmetic.common.map.MapPainter;
 import dev.orbit.cosmetic.common.map.MapStyle;
 import net.minecraft.resources.Identifier;
@@ -59,6 +60,11 @@ final class MapTiles {
 		private long paintedAt;
 		/** Land from afar changes without a word: when it is painted again anyway. */
 		private long next = Long.MAX_VALUE;
+		/** Painted straight from Distant Horizons: before anything was cut out, as asking it again can take seconds. */
+		private volatile int @Nullable [] uncut;
+		/** Only what is cut out of it changed. */
+		private volatile boolean cutOnly;
+		private volatile boolean cutting;
 
 		/** Null while it is not painted, or nothing is known there. */
 		@Nullable Identifier texture() {
@@ -146,11 +152,28 @@ final class MapTiles {
 		Tile tile = TILES.computeIfAbsent(key, k -> new Tile());
 		long now = System.currentTimeMillis();
 		tile.used = now;
-		if ((tile.stale || now > tile.next) && !tile.painting && now - tile.paintedAt > (later ? FAR_AGAIN_MS : AGAIN_MS)) {
+		boolean straight = layer.far && FarMap.paints(layer, level);
+		if (straight && key.style() != null) {
+			// (Night may fall: kept as long as the map it belongs to.)
+			Tile dark = TILES.get(new Key(layer, null, level, key.x(), key.z()));
+			if (dark != null) {
+				dark.used = now;
+			}
+		}
+		// (Also when it is due to be read again: that comes after, and may take seconds.)
+		if (tile.stale && tile.cutOnly && tile.uncut != null && !tile.painting && now - tile.paintedAt > AGAIN_MS) {
 			tile.painting = true;
 			tile.stale = false;
+			tile.cutOnly = false;
+			tile.cutting = true;
+			PAINTER.execute(new Job(true, 0, jobs++, key, tile));
+		} else if ((tile.stale || now > tile.next) && !tile.painting && now - tile.paintedAt > (later ? FAR_AGAIN_MS : AGAIN_MS)) {
+			tile.painting = true;
+			tile.stale = false;
+			tile.cutOnly = false;
+			tile.cutting = false;
 			tile.next = Long.MAX_VALUE;
-			(layer.far && FarMap.paints(layer, level) ? FAR_PAINTERS : PAINTER).execute(new Job(later, later ? FarMap.distance((key.x() + 0.5) * BLOCKS[level], (key.z() + 0.5) * BLOCKS[level]) : 0, jobs++, key, tile));
+			(straight ? FAR_PAINTERS : PAINTER).execute(new Job(later, later ? FarMap.distance((key.x() + 0.5) * BLOCKS[level], (key.z() + 0.5) * BLOCKS[level]) : 0, jobs++, key, tile));
 		}
 		return tile;
 	}
@@ -169,24 +192,36 @@ final class MapTiles {
 		int[] pixels = null;
 		long next = 0;
 		try {
-			if (key.layer().far && FarMap.paints(key.layer(), key.level())) {
+			int[] uncut = tile.uncut;
+			if (tile.cutting && uncut != null) {
+				pixels = uncut.clone();
+				cut(key, pixels);
+			} else if (key.layer().far && FarMap.paints(key.layer(), key.level())) {
 				Picture picture = FarMap.picture(key.layer(), key.style(), key.level(), key.x(), key.z());
 				pixels = picture == null ? null : picture.pixels();
+				tile.uncut = pixels == null ? null : pixels.clone();
+				cut(key, pixels);
 				next = picture != null && picture.whole() ? FAR_WHOLE_MS : FAR_GAPS_MS;
 				if (key.style() != null) {
 					// How dark it is there with it, from the same reading: night may fall, and reading takes longest.
 					Picture dark = picture == null ? null : FarMap.picture(key.layer(), null, key.level(), key.x(), key.z());
-					if (dark != null) {
-						MapPainter.shade(dark.pixels());
-					}
 					Key darkKey = new Key(key.layer(), null, key.level(), key.x(), key.z());
 					Tile darkTile = TILES.computeIfAbsent(darkKey, k -> new Tile());
 					darkTile.used = System.currentTimeMillis();
 					darkTile.stale = false;
+					darkTile.cutOnly = false;
+					darkTile.uncut = dark == null ? null : dark.pixels().clone();
+					if (dark != null) {
+						cut(key, dark.pixels());
+						MapPainter.shade(dark.pixels());
+					}
 					DONE.add(new Painted(darkKey, darkTile, dark == null ? null : bytes(dark.pixels()), false, next));
 				}
 			} else {
 				pixels = pixels(key);
+				if (key.layer().far) {
+					cut(key, pixels);
+				}
 			}
 			if (pixels != null && key.style() == null && key.outline() == 0) {
 				MapPainter.shade(pixels);
@@ -214,6 +249,49 @@ final class MapTiles {
 			bytes[at + 3] = (byte) (color >>> 24);
 		}
 		return any ? bytes : null;
+	}
+
+	/** Takes out of land known from afar what this player saw to be empty: it is gone, or was another world's. */
+	private static void cut(Key key, int @Nullable [] pixels) {
+		MapLayer seen = key.layer().above;
+		if (seen == null || pixels == null) {
+			return;
+		}
+		int blocks = BLOCKS[key.level()];
+		int chunks = blocks / 16;
+		int wide = PIXELS / chunks;
+		int x0 = key.x() * chunks;
+		int z0 = key.z() * chunks;
+		if (key.level() > PLAIN) {
+			int side = PIXELS / (chunks / MapLayer.REGION);
+			int step = 64 / side;
+			for (int rz = 0; rz < chunks / MapLayer.REGION; rz++) {
+				for (int rx = 0; rx < chunks / MapLayer.REGION; rx++) {
+					int[] small = seen.small((x0 >> 4) + rx, (z0 >> 4) + rz, OrbitClient.get().config().mapStyle);
+					for (int i = 0; small != null && i < side * side; i++) {
+						if (small[(i / side * step + step / 2) * 64 + i % side * step + step / 2] == MapLayer.NOTHING) {
+							pixels[(rz * side + i / side) * PIXELS + rx * side + i % side] = 0;
+						}
+					}
+				}
+			}
+			return;
+		}
+		// (How dark it is there is painted from one pixel a block on, as the map is; closer up blocks are larger.)
+		int block = wide / 16;
+		for (int z = 0; z < chunks; z++) {
+			for (int x = 0; x < chunks; x++) {
+				MapChunk chunk = seen.chunk(x0 + x, z0 + z);
+				if (chunk == null || !chunk.hasHoles()) {
+					continue;
+				}
+				for (int i = 0; i < wide * wide; i++) {
+					if (chunk.top(i % wide / block, i / wide / block) == 0) {
+						pixels[(z * wide + i / wide) * PIXELS + x * wide + i % wide] = 0;
+					}
+				}
+			}
+		}
 	}
 
 	private static final int DASH = 0xFFF2F2F5;
@@ -287,9 +365,13 @@ final class MapTiles {
 					continue;
 				}
 				out = out == null ? new int[PIXELS * PIXELS] : out;
+				// (Where it is see-through it may say why: not for the screen.)
 				int[] part = side == 64 ? small : MapPainter.shrink(small, 64, 64 / side);
 				for (int row = 0; row < side; row++) {
-					System.arraycopy(part, row * side, out, (j * side + row) * PIXELS + i * side, side);
+					for (int at = 0; at < side; at++) {
+						int color = part[row * side + at];
+						out[(j * side + row) * PIXELS + i * side + at] = color == MapLayer.NOTHING ? 0 : color;
+					}
 				}
 			}
 		}
@@ -367,6 +449,17 @@ final class MapTiles {
 	static void changed(MapLayer layer, int x, int z, int wide) {
 		TILES.forEach((key, tile) -> {
 			if (key.layer() == layer && key.outline() == 0 && touches(key, x, z, wide)) {
+				tile.cutOnly = false;
+				tile.stale = true;
+			}
+		});
+	}
+
+	/** Nothing is there any more where land is known from afar: it is cut out of what is painted already. Any thread. */
+	static void cutOut(MapLayer far, int chunkX, int chunkZ) {
+		TILES.forEach((key, tile) -> {
+			if (key.layer() == far && touches(key, chunkX << 4, chunkZ << 4, 16) && !tile.stale) {
+				tile.cutOnly = true;
 				tile.stale = true;
 			}
 		});
@@ -400,7 +493,10 @@ final class MapTiles {
 
 	/** Everything is painted again (other resource packs). */
 	static void allChanged() {
-		TILES.values().forEach(tile -> tile.stale = true);
+		TILES.values().forEach(tile -> {
+			tile.cutOnly = false;
+			tile.stale = true;
+		});
 	}
 
 	/** Out of the world: nothing stays on the graphics card. */

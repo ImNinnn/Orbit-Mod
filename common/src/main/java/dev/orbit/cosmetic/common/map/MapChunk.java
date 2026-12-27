@@ -53,7 +53,17 @@ public final class MapChunk {
 		return biomes[z >> 2 << 2 | x >> 2];
 	}
 
-	/** Whether nothing of it is known. */
+	/** Whether some of its columns have nothing in them: one sees past it there. */
+	public boolean hasHoles() {
+		for (char block : top) {
+			if (block == 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether nothing of it is known, or nothing is there. */
 	public boolean isEmpty() {
 		for (char block : top) {
 			if (block != 0) {
