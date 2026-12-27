@@ -47,7 +47,7 @@ public final class OrbitMixinPlugin implements IMixinConfigPlugin {
 		if (mixinClassName.endsWith(".LevelRendererMixin")) {
 			return !hasFabricWorldEvents();
 		}
-		if (mixinClassName.endsWith(".LinkMixin")) {
+		if (mixinClassName.endsWith(".LinkMixin") || mixinClassName.endsWith(".SoundOptionsScreenMixin")) {
 			return BROWSER;
 		}
 		// Only 26.3's picture reading turns colour reading off for good.

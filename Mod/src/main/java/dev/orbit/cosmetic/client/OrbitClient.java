@@ -234,6 +234,7 @@ public final class OrbitClient {
 		dev.orbit.cosmetic.client.chat.EmojiInput.register();
 		dev.orbit.cosmetic.client.social.PartyBanner.register();
 		dev.orbit.cosmetic.client.social.FloatingChats.register();
+		dev.orbit.cosmetic.client.browser.BrowserWindow.register();
 		dev.orbit.cosmetic.client.chat.ChatTabs.register();
 		dev.orbit.cosmetic.client.social.SocialPopups.register();
 

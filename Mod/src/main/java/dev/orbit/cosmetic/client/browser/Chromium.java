@@ -121,58 +121,6 @@ public final class Chromium {
 		private static MCEFApi.@Nullable Initialization starting;
 		private static @Nullable CefClient listened;
 
-		/** What {@link #NEW_TABS} puts before an address: made up anew each time, so that no page's own messages are taken for it. */
-		private static final String NEW_TAB = "orbit-new-tab-" + java.util.UUID.randomUUID() + ":";
-		/**
-		 * Chromium cancels every window a page wants to open when it is drawn in a game, without telling anyone. So this
-		 * runs in each page: links that would open a window (and Ctrl or middle clicks) and window.open tell Orbit the
-		 * address through the page's console instead.
-		 */
-		private static final String NEW_TABS = """
-			(() => {
-				const say = console.debug.bind(console);
-				const tell = address => {
-					try {
-						say('%s' + new URL(address, document.baseURI).href);
-					} catch (e) {
-					}
-				};
-				const elsewhere = target => {
-					target = (target || document.querySelector('base[target]')?.target || '').toLowerCase();
-					if (!target || target === '_self' || target === '_parent' || target === '_top') {
-						return false;
-					}
-					try {
-						return !window.top.frames[target];
-					} catch (e) {
-						return true;
-					}
-				};
-				window.open = (address, target) => {
-					if (address && target && !elsewhere(target)) {
-						location.href = address;
-						return window;
-					}
-					if (address && navigator.userActivation.isActive) {
-						tell(address);
-					}
-					return null;
-				};
-				const clicked = event => {
-					if (event.defaultPrevented || event.button > 1) {
-						return;
-					}
-					const link = event.composedPath().find(part => part.href && (part.tagName === 'A' || part.tagName === 'AREA'));
-					if (link && (event.button === 1 || event.ctrlKey || event.metaKey || elsewhere(link.target))) {
-						event.preventDefault();
-						tell(link.href);
-					}
-				};
-				window.addEventListener('click', clicked);
-				window.addEventListener('auxclick', clicked);
-			})();
-			""".formatted(NEW_TAB);
-
 		static void start() {
 			if (starting != null) {
 				return;
@@ -212,6 +160,7 @@ public final class Chromium {
 		static WebPage open(String address, int width, int height) {
 			MCEFBrowser browser = MCEFApi.getInstance().createBrowser(address, false);
 			Page page = new Page(browser, address);
+			page.volume = Browser.heard();
 			PAGES.put(browser.getCefBrowser(), page);
 			page.resize(width, height);
 			CefClient client = browser.getCefBrowser().getClient();
@@ -255,12 +204,15 @@ public final class Chromium {
 				@Override
 				public boolean onConsoleMessage(CefBrowser browser, CefSettings.LogSeverity severity, String message, String source, int line) {
 					Page page = PAGES.get(browser);
-					if (page == null || message == null || !message.startsWith(NEW_TAB)) {
+					if (page == null || message == null || !message.startsWith(PageScript.SAYS)) {
 						return false;
 					}
+					String said = message.substring(PageScript.SAYS.length());
 					// One tab for each click or key press at most: a page cannot open them on its own.
-					if (page.takePress()) {
-						Browser.asked(message.substring(NEW_TAB.length()));
+					if (said.startsWith(PageScript.TAB) && page.takePress()) {
+						Browser.asked(said.substring(PageScript.TAB.length()));
+					} else if (said.startsWith(PageScript.MEDIA)) {
+						page.media = WebPage.Media.of(said.substring(PageScript.MEDIA.length()));
 					}
 					return true;
 				}
@@ -282,8 +234,12 @@ public final class Chromium {
 					if (page != null && frame != null) {
 						if (frame.isMain()) {
 							page.error = null;
+							page.media = WebPage.Media.NONE;
 						}
-						frame.executeJavaScript(NEW_TABS, "", 0);
+						frame.executeJavaScript(PageScript.start(page.volume), "", 0);
+						if (frame.isMain() && page.watched) {
+							frame.executeJavaScript(PageScript.watch(true), "", 0);
+						}
 					}
 				}
 
@@ -420,6 +376,9 @@ public final class Chromium {
 			volatile boolean canGoBack;
 			volatile boolean canGoForward;
 			volatile boolean fullscreen;
+			volatile Media media = Media.NONE;
+			volatile float volume = 1;
+			volatile boolean watched;
 			/** When the player last clicked or pressed a key in the page (nanoseconds), until a new tab came of it. */
 			private volatile @Nullable Long pressed;
 
@@ -525,7 +484,17 @@ public final class Chromium {
 			}
 
 			@Override
-			public boolean draw(OrbitGraphics graphics, int x, int y, int drawnWidth, int drawnHeight) {
+			public int width() {
+				return width;
+			}
+
+			@Override
+			public int height() {
+				return height;
+			}
+
+			@Override
+			public boolean draw(OrbitGraphics graphics, int x, int y, int drawnWidth, int drawnHeight, float u0, float u1, float v0, float v1) {
 				//? if >=26.4 {
 				/*// 26.4's texture manager makes its textures itself; one from elsewhere is drawn straight away.
 				var painted = browser.getTextureView();
@@ -533,20 +502,52 @@ public final class Chromium {
 					return false;
 				}
 				graphics.raw().blit(painted, com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.LINEAR),
-					x, y, x + drawnWidth, y + drawnHeight, 0, 1, 0, 1);
+					x, y, x + drawnWidth, y + drawnHeight, u0, u1, v0, v1);
 				*///?} else {
 				if (!picture.use(browser)) {
 					return false;
 				}
-				graphics.image(id, x, y, x + drawnWidth, y + drawnHeight, 0, 1, 0, 1);
+				graphics.image(id, x, y, x + drawnWidth, y + drawnHeight, u0, u1, v0, v1);
 				//?}
 				return true;
 			}
 
 			@Override
-			public void setShown(boolean shown) {
+			public Media media() {
+				return media;
+			}
+
+			@Override
+			public void watchMedia(boolean on) {
+				if (watched != on) {
+					watched = on;
+					cef().executeJavaScript(PageScript.watch(on), "", 0);
+				}
+			}
+
+			@Override
+			public void play(boolean on) {
+				cef().executeJavaScript(PageScript.play(on), "", 0);
+			}
+
+			@Override
+			public void setVolume(float to) {
+				if (volume == to) {
+					return;
+				}
+				volume = to;
+				// Videos are often in a frame of their own (a player put into another site).
+				for (String frame : cef().getFrameIdentifiers()) {
+					CefFrame each = cef().getFrameByIdentifier(frame);
+					if (each != null) {
+						each.executeJavaScript(PageScript.volume(to), "", 0);
+					}
+				}
+			}
+
+			@Override
+			public void setFrameRate(int wanted) {
 				// (Once it has painted: before, there is no page yet to tell.)
-				int wanted = shown ? 60 : 1;
 				if (rate != wanted && browser.getTextureView() != null) {
 					rate = wanted;
 					cef().setWindowlessFrameRate(wanted);
@@ -567,6 +568,17 @@ public final class Chromium {
 			public void mousePressed(OrbitClick click, int x, int y, boolean doubleClick) {
 				pressed = System.nanoTime();
 				browser.onMouseClicked(new MouseButtonEvent(x, y, click.raw().buttonInfo()), doubleClick);
+			}
+
+			@Override
+			public void leftButton(boolean down, int x, int y) {
+				MouseButtonEvent event = new MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0));
+				if (down) {
+					pressed = System.nanoTime();
+					browser.onMouseClicked(event, false);
+				} else {
+					browser.onMouseReleased(event);
+				}
 			}
 
 			@Override

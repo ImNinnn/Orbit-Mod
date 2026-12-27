@@ -93,7 +93,7 @@ public final class BrowserScreen extends OrbitScreen {
 	private String state() {
 		Browser.Tab tab = Browser.tab();
 		return Browser.tabs().size() + "/" + Browser.selected() + "/" + System.identityHashCode(tab) + "/" + (tab.page != null) + "/" + (tab.waiting != null) + "/"
-			+ Browser.bookmarks().size() + "/" + Browser.isBookmarked(tab.address()) + "/" + (tab.page != null && tab.page.isLoading()) + "/" + (tab.page != null && tab.page.error() != null);
+			+ Browser.bookmarks().size() + "/" + Browser.isBookmarked(tab.address()) + "/" + BrowserWindow.isOnHud() + "/" + (tab.page != null && tab.page.isLoading()) + "/" + (tab.page != null && tab.page.error() != null);
 	}
 
 	private boolean startPage() {
@@ -133,6 +133,12 @@ public final class BrowserScreen extends OrbitScreen {
 		}
 		addRenderableWidget(FlatButton.icon(p[0] + p[2] - 20, p[1] + 3, 16, "close", Component.translatable("orbit_cosmetic.browser.close"), FlatButton.Style.SECONDARY,
 			b -> onClose()));
+		boolean onHud = BrowserWindow.isOnHud();
+		FlatButton hud = addRenderableWidget(FlatButton.icon(p[0] + p[2] - 38, p[1] + 3, 16, "hud",
+			Component.translatable(onHud ? "orbit_cosmetic.browser.hud.hide" : "orbit_cosmetic.browser.hud.show"), FlatButton.Style.SECONDARY, b -> BrowserWindow.toggle()));
+		if (onHud) {
+			hud.iconColor(Theme.RED);
+		}
 
 		int y = p[1] + 22;
 		int x = p[0] + 4;
@@ -206,7 +212,7 @@ public final class BrowserScreen extends OrbitScreen {
 	}
 
 	private int tabWidth() {
-		int room = panel()[2] - 4 - 18 - 24;
+		int room = panel()[2] - 4 - 18 - 42;
 		int count = Browser.tabs().size();
 		return Math.max(12, Math.min(130, room / count - 2));
 	}
@@ -541,7 +547,7 @@ public final class BrowserScreen extends OrbitScreen {
 		@Override
 		protected void draw(OrbitGraphics graphics, int mouseX, int mouseY, float partialTick) {
 			page.resize((int) Math.round(getWidth() * pixels()), (int) Math.round(getHeight() * pixels()));
-			page.draw(graphics, getX(), getY(), getWidth(), getHeight());
+			page.draw(graphics, getX(), getY(), getWidth(), getHeight(), 0, 1, 0, 1);
 			if (isHovered()) {
 				page.requestCursor(graphics);
 			}

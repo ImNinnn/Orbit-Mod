@@ -10,6 +10,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.orbit.cosmetic.client.DiscordVoice;
 import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.common.discord.DiscordCall;
+import dev.orbit.cosmetic.client.browser.Browser;
+import dev.orbit.cosmetic.client.browser.BrowserWindow;
+import dev.orbit.cosmetic.client.browser.Chromium;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.settings.ui.ColorRow;
 import dev.orbit.settings.ui.FlatButton;
@@ -409,7 +412,7 @@ public final class HudEditorScreen extends OrbitScreen {
 		WORLD("web", HudComponent.Type.LOOKING_AT, HudComponent.Type.LAST_HIT, HudComponent.Type.ENTITIES, HudComponent.Type.LOCATIONS, HudComponent.Type.BIOME,
 			HudComponent.Type.DIMENSION, HudComponent.Type.WEATHER),
 		SOCIAL("social", HudComponent.Type.CHAT_TABS, HudComponent.Type.CHAT, HudComponent.Type.PARTY, HudComponent.Type.DISCORD),
-		MEDIA("speaker", HudComponent.Type.MEDIA, HudComponent.Type.RECORDING, HudComponent.Type.NOTES);
+		MEDIA("speaker", HudComponent.Type.MEDIA, HudComponent.Type.BROWSER, HudComponent.Type.RECORDING, HudComponent.Type.NOTES);
 
 		final String icon;
 		final List<HudComponent.Type> types;
@@ -541,6 +544,9 @@ public final class HudEditorScreen extends OrbitScreen {
 			// The bundles alone.
 		} else {
 			for (HudComponent.Type type : (search.isEmpty() ? category : Category.ALL).components()) {
+				if (type == HudComponent.Type.BROWSER && !Chromium.SUPPORTED) {
+					continue;
+				}
 				if (!type.label().getString().toLowerCase(java.util.Locale.ROOT).contains(search)) {
 					continue;
 				}
@@ -653,8 +659,13 @@ public final class HudEditorScreen extends OrbitScreen {
 
 	/** Adds a component and picks it (a conversation is asked for first). */
 	private void addComponent(HudComponent.Type type) {
-		// One of each restyle is enough.
-		HudComponent there = type != HudComponent.Type.CHAT_TABS && type != HudComponent.Type.SCOREBOARD && type != HudComponent.Type.EFFECTS ? null
+		if (type == HudComponent.Type.BROWSER && !Browser.isInstalled()) {
+			// What installs it.
+			Browser.open(this);
+			return;
+		}
+		// One of each restyle is enough, and there is one browser.
+		HudComponent there = type != HudComponent.Type.BROWSER && type != HudComponent.Type.CHAT_TABS && type != HudComponent.Type.SCOREBOARD && type != HudComponent.Type.EFFECTS ? null
 			: HudLayout.components().stream().filter(component -> component.type == type).findFirst().orElse(null);
 		if (there != null) {
 			// One is enough.
@@ -1043,6 +1054,15 @@ public final class HudEditorScreen extends OrbitScreen {
 				by -> component.chatW = Clamp.clamp(component.chatW + by, FloatingChats.MIN_W, 800)));
 			cells.add(stepper(wide, "orbit_cosmetic.hud.chat.height", () -> component.chatH,
 				by -> component.chatH = Clamp.clamp(component.chatH + by, FloatingChats.MIN_H, 600)));
+		}
+		if (component.type == HudComponent.Type.BROWSER) {
+			SwitchButton video = toggleButton(wide, "crop", "orbit_cosmetic.hud.browser.video", () -> component.browserVideo, on -> component.browserVideo = on);
+			video.setTooltip(Tooltip.create(Component.translatable("orbit_cosmetic.hud.browser.video.tooltip")));
+			cells.add(new Cell(List.of(video), true));
+			cells.add(stepper(wide, "orbit_cosmetic.hud.chat.width", () -> component.browserW,
+				by -> component.browserW = Clamp.clamp(component.browserW + by, BrowserWindow.MIN_W, 800)));
+			cells.add(stepper(wide, "orbit_cosmetic.hud.chat.height", () -> component.browserH,
+				by -> component.browserH = Clamp.clamp(component.browserH + by, BrowserWindow.MIN_H, 600)));
 		}
 		if (component.type == HudComponent.Type.DISCORD) {
 			Object[][] parts = {{"speaker", "talking", HudComponent.DISCORD_TALKING}, {"text", "talking_names", HudComponent.DISCORD_TALKING_NAMES},

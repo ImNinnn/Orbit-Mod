@@ -208,6 +208,8 @@ public final class ClientConfig {
 	/** The in-game browser (with MCEF installed): where links open, where its address bar searches, its start page. */
 	public LinkBrowser linkBrowser = LinkBrowser.SYSTEM;
 	public dev.orbit.cosmetic.common.browser.SearchEngine searchEngine = dev.orbit.cosmetic.common.browser.SearchEngine.DUCKDUCKGO;
+	/** How loud pages are, 0 to 1 (under Minecraft's master volume). */
+	public float browserVolume = 1;
 	public java.util.List<dev.orbit.cosmetic.common.browser.Bookmark> bookmarks = new java.util.ArrayList<>(java.util.List.of(
 		new dev.orbit.cosmetic.common.browser.Bookmark("YouTube", "https://www.youtube.com/"),
 		new dev.orbit.cosmetic.common.browser.Bookmark("Minecraft Wiki", "https://minecraft.wiki/"),
@@ -246,6 +248,7 @@ public final class ClientConfig {
 		recordSources.removeIf(source -> source == null || source.kind == null || source.id == null || source.name == null);
 		recordSources.forEach(source -> source.volume = Math.max(0, Math.min(2, source.volume)));
 		videoVolume = Math.max(0, Math.min(1, videoVolume));
+		browserVolume = Math.max(0, Math.min(1, browserVolume));
 		linkBrowser = linkBrowser == null ? LinkBrowser.SYSTEM : linkBrowser;
 		searchEngine = searchEngine == null ? dev.orbit.cosmetic.common.browser.SearchEngine.DUCKDUCKGO : searchEngine;
 		bookmarks = bookmarks == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(bookmarks);

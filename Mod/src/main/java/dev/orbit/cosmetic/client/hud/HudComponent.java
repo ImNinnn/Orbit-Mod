@@ -1,6 +1,7 @@
 package dev.orbit.cosmetic.client.hud;
 
 import dev.orbit.cosmetic.common.util.Clamp;
+import dev.orbit.cosmetic.client.browser.BrowserWindow;
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import dev.orbit.settings.gfx.OrbitGraphics;
 import com.google.gson.JsonObject;
@@ -84,6 +85,8 @@ public final class HudComponent {
 		/** The map around the player (see Minimap). */
 		MINIMAP(true),
 		BATTERY(false),
+		/** The in-game browser's page, or only its video (see BrowserWindow). */
+		BROWSER(false),
 		/** Not placed: tabs over the game's chat, for the party's and friends' conversations (see ChatTabs). */
 		CHAT_TABS(true),
 		/** Not placed: the game's scoreboard and status effects in Orbit's look (see VanillaHud). */
@@ -252,6 +255,10 @@ public final class HudComponent {
 	public int entityRadius = 32;
 	/** The minimap's size and what it shows. */
 	public final dev.orbit.cosmetic.client.map.Minimap.Look map = new dev.orbit.cosmetic.client.map.Minimap.Look();
+	/** The browser's size (before its scale), and whether it shows only the page's video when there is one. */
+	public int browserW = BrowserWindow.DEFAULT_W;
+	public int browserH = BrowserWindow.DEFAULT_H;
+	public boolean browserVideo = true;
 	/** How many rows the locations and entities show. */
 	public int rowsMost = 5;
 	/** What the Discord component leaves out. */
@@ -316,6 +323,8 @@ public final class HudComponent {
 		chatH = CHAT_H;
 		noteW = 120;
 		noteH = 60;
+		browserW = BrowserWindow.DEFAULT_W;
+		browserH = BrowserWindow.DEFAULT_H;
 		map.width = 100;
 		map.height = 100;
 	}
@@ -463,6 +472,7 @@ public final class HudComponent {
 			case MEDIA -> mediaWidth();
 			case RECORDING -> dev.orbit.cosmetic.client.video.RecordKey.indicatorWidth(font, recordingTime());
 			case CHAT -> chatW;
+			case BROWSER -> browserW;
 			case DISCORD -> discordWidth(font);
 			case NOTES -> noteW;
 			case LOCATIONS -> 120;
@@ -508,6 +518,7 @@ public final class HudComponent {
 			case MEDIA -> mediaHeight();
 			case RECORDING -> dev.orbit.cosmetic.client.video.RecordKey.INDICATOR_HEIGHT;
 			case CHAT -> chatH;
+			case BROWSER -> browserH;
 			case DISCORD -> Math.max(1, discordMembers().size()) * 16 + 2;
 			case NOTES -> noteH;
 			case LOCATIONS -> Math.max(1, locations().size()) * 12 + 4;
@@ -643,6 +654,7 @@ public final class HudComponent {
 			// The chat itself is drawn in its place.
 			case CHAT_TABS, SCOREBOARD, EFFECTS -> false;
 			case DISCORD -> dev.orbit.cosmetic.client.DiscordVoice.inCall() && !discordMembers().isEmpty();
+			case BROWSER -> BrowserWindow.hasPage();
 			case CHAT -> chat != null && dev.orbit.cosmetic.client.social.FloatingChats.shows(chat);
 			case ARMOR -> !(hideEmpty || hideEmptySlots) || !armorSlots().isEmpty() && armorSlots().stream().anyMatch(slot -> {
 				ItemStack stack = armor()[slot];
@@ -682,6 +694,10 @@ public final class HudComponent {
 			if (chat != null) {
 				dev.orbit.cosmetic.client.social.FloatingChats.drawComponent(graphics, chat, x, y, scale);
 			}
+			return;
+		}
+		if (type == Type.BROWSER) {
+			BrowserWindow.drawComponent(graphics, this, x, y, scale, preview, sample);
 			return;
 		}
 		if (isAttached() && !sample) {
@@ -2641,6 +2657,9 @@ public final class HudComponent {
 		json.addProperty("noteW", noteW);
 		json.addProperty("noteH", noteH);
 		json.addProperty("batteryMost", batteryMost);
+		json.addProperty("browserW", browserW);
+		json.addProperty("browserH", browserH);
+		json.addProperty("browserVideo", browserVideo);
 		json.addProperty("entityRadius", entityRadius);
 		json.addProperty("rowsMost", rowsMost);
 		if (type == Type.MINIMAP) {
@@ -2727,6 +2746,9 @@ public final class HudComponent {
 			component.noteW = json.has("noteW") ? Clamp.clamp(json.get("noteW").getAsInt(), 40, 400) : 120;
 			component.noteH = json.has("noteH") ? Clamp.clamp(json.get("noteH").getAsInt(), 20, 300) : 60;
 			component.batteryMost = json.has("batteryMost") ? Clamp.clamp(json.get("batteryMost").getAsInt(), 5, 100) : 100;
+			component.browserW = json.has("browserW") ? Clamp.clamp(json.get("browserW").getAsInt(), BrowserWindow.MIN_W, 800) : BrowserWindow.DEFAULT_W;
+			component.browserH = json.has("browserH") ? Clamp.clamp(json.get("browserH").getAsInt(), BrowserWindow.MIN_H, 600) : BrowserWindow.DEFAULT_H;
+			component.browserVideo = !json.has("browserVideo") || json.get("browserVideo").getAsBoolean();
 			component.entityRadius = json.has("entityRadius") ? Clamp.clamp(json.get("entityRadius").getAsInt(), 4, 128) : 32;
 			component.rowsMost = json.has("rowsMost") ? Clamp.clamp(json.get("rowsMost").getAsInt(), 1, 12) : 5;
 			if (json.get("map") instanceof JsonObject look) {

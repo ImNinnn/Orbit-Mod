@@ -4,7 +4,9 @@ import dev.orbit.cosmetic.client.OrbitClient;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.common.browser.Bookmark;
 import dev.orbit.cosmetic.common.browser.WebAddress;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.sounds.SoundSource;
 import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
@@ -38,6 +40,8 @@ public final class Browser {
 	private static int selected;
 	private static int pageWidth = 1280;
 	private static int pageHeight = 720;
+	/** When the volume last changed, until it is saved (0). */
+	private static long volumeChanged;
 	/** Pages opened by pages, to add at the next tick (Chromium tells of them on its own thread). */
 	private static final java.util.Queue<String> ASKED = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
@@ -132,6 +136,10 @@ public final class Browser {
 
 	public static void tick() {
 		Links.tick();
+		if (volumeChanged != 0 && System.currentTimeMillis() - volumeChanged > 1000) {
+			volumeChanged = 0;
+			OrbitClient.get().config().save();
+		}
 		String asked = ASKED.poll();
 		if (asked != null && TABS.size() < MAX_TABS) {
 			newTab();
@@ -141,6 +149,8 @@ public final class Browser {
 			return;
 		}
 		boolean open = Compat.screen() instanceof BrowserScreen;
+		boolean onHud = !open && BrowserWindow.isShown();
+		float heard = heard();
 		Tab shown = tab();
 		for (Tab tab : TABS) {
 			if (tab.waiting != null) {
@@ -148,9 +158,34 @@ public final class Browser {
 				tab.waiting = null;
 			}
 			if (tab.page != null) {
-				tab.page.setShown(open && tab == shown);
+				tab.page.setFrameRate(tab != shown ? 1 : open ? 60 : onHud ? 30 : 1);
+				tab.page.watchMedia(onHud && tab == shown);
+				tab.page.setVolume(heard);
 			}
 		}
+	}
+
+	// ---------------------------------------------------------------- volume
+
+	/** Whether there is a browser to hear: its volume is only offered then. */
+	public static boolean isInstalled() {
+		return Chromium.isInstalled();
+	}
+
+	/** The browser's volume, 0 to 1: the slider in the sound settings and on the HUD. */
+	public static float volume() {
+		return OrbitClient.get().config().browserVolume;
+	}
+
+	/** Sets it at once; saved a moment later, once it no longer changes (a slider being dragged). */
+	public static void setVolume(float volume) {
+		OrbitClient.get().config().browserVolume = Math.max(0, Math.min(1, volume));
+		volumeChanged = System.currentTimeMillis();
+	}
+
+	/** What pages play at: as Minecraft's own sounds, under its master volume. */
+	static float heard() {
+		return volume() * Minecraft.getInstance().options.getSoundSourceOptionInstance(SoundSource.MASTER).get().floatValue();
 	}
 
 	// ---------------------------------------------------------------- bookmarks

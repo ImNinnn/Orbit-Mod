@@ -48,6 +48,7 @@
 		"MinecraftSessionAccessor",
 		"LevelRendererMixin",
 		"LinkMixin",
+		"SoundOptionsScreenMixin",
 		"LivingEntityRendererMixin",
 		"HudRestyleMixin",
 		"HumanoidModelMixin",
