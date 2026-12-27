@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +53,8 @@ public final class FarMap {
 	}
 
 	private static volatile @Nullable Now playing;
+	/** Which chunks it knows as far as was read, by region: a bit for each. */
+	private static final Map<Long, BitSet> KNOWN = new ConcurrentHashMap<>();
 	/** The middle of what was drawn last. */
 	private static double middleX;
 	private static double middleZ;
@@ -105,6 +108,7 @@ public final class FarMap {
 		if (now == null ? layer != null : now.layer != layer || now.level != level) {
 			VIEWS.clear();
 			NEXT.clear();
+			KNOWN.clear();
 			int bottom = WorldMap.bottom(level);
 			playing = now = layer == null ? null : new Now(level, layer, bottom, level.dimensionType().hasCeiling() ? bottom + level.dimensionType().logicalHeight() - 1 : null);
 		}
@@ -141,6 +145,43 @@ public final class FarMap {
 	private static void failed(Throwable e) {
 		broken = true;
 		OrbitClient.LOGGER.warn("Map: this version of Distant Horizons cannot be read", e);
+	}
+
+	// ---------------------------------------------------------------- which land it knows, for the outline
+
+	/** Whether there is far land in a chunk. Not on the game's thread. */
+	static boolean knows(MapLayer far, int x, int z, boolean small) {
+		Now now = playing;
+		BitSet bits = now == null || now.layer != far ? null : KNOWN.get(MapLayer.key(x >> 4, z >> 4));
+		return bits != null && bits.get((z & 15) << 4 | x & 15) || far.has(x, z, small);
+	}
+
+	/** Notes what was read: 16 by 16 squares, each {@code wide} chunks wide; (x, z) counts such groups. */
+	private static void note(Now now, @Nullable MapChunk[] squares, int wide, int x, int z) {
+		boolean more = false;
+		for (int i = 0; i < squares.length; i++) {
+			if (squares[i] == null) {
+				continue;
+			}
+			int cx = (x * 16 + (i & 15)) * wide;
+			int cz = (z * 16 + (i >> 4)) * wide;
+			BitSet bits = KNOWN.get(MapLayer.key(cx >> 4, cz >> 4));
+			BitSet all = bits == null ? new BitSet(256) : (BitSet) bits.clone();
+			for (int row = 0; row < wide; row++) {
+				all.set((cz & 15) + row << 4 | cx & 15, ((cz & 15) + row << 4 | cx & 15) + wide);
+			}
+			if (!all.equals(bits)) {
+				KNOWN.merge(MapLayer.key(cx >> 4, cz >> 4), all, (one, two) -> {
+					BitSet both = (BitSet) one.clone();
+					both.or(two);
+					return both;
+				});
+				more = true;
+			}
+		}
+		if (more && playing == now) {
+			MapTiles.outlineChanged(now.layer, x * 256 * wide, z * 256 * wide, 256 * wide);
+		}
 	}
 
 	// ---------------------------------------------------------------- pictures of the land zoomed out
@@ -185,7 +226,11 @@ public final class FarMap {
 				reading = one.level == level && one.x == x && one.z == z ? one : reading;
 			}
 			if (reading == null) {
-				reading = new Reading(now, level, x, z, time, new FutureTask<>(() -> new Land(x, z, FarSource.chunks(now, FarSource.ask(now, Integer.numberOfTrailingZeros(pixel), x, z)))));
+				reading = new Reading(now, level, x, z, time, new FutureTask<>(() -> {
+					Land read = new Land(x, z, FarSource.chunks(now, FarSource.ask(now, Integer.numberOfTrailingZeros(pixel), x, z)));
+					note(now, read.chunks, pixel, x, z);
+					return read;
+				}));
 				READINGS.addLast(reading);
 				if (READINGS.size() > 12) {
 					READINGS.removeFirst();
@@ -238,7 +283,9 @@ public final class FarMap {
 			}
 			for (int j = 0; j < some.size(); j++) {
 				Place place = some.get(j);
-				int found = keep(now.layer, place, FarSource.chunks(now, asked.get(j)));
+				MapChunk[] chunks = FarSource.chunks(now, asked.get(j));
+				note(now, chunks, 1, place.x, place.z);
+				int found = keep(now.layer, place, chunks);
 				NEXT.put(MapLayer.key(place.x, place.z), System.currentTimeMillis() + (found == REGION * REGION ? WHOLE_MS : found > 0 ? GAPS_MS : NOTHING_MS));
 			}
 		}

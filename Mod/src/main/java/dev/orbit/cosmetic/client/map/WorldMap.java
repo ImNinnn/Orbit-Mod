@@ -71,6 +71,7 @@ public final class WorldMap {
 			this.folder = folder;
 			this.surface = new MapLayer(folder, false);
 			this.far = new MapLayer(folder == null ? null : folder.resolve("distant"), false, true);
+			this.surface.beneath = far;
 		}
 
 		MapLayer cave(int slice) {
@@ -706,8 +707,12 @@ public final class WorldMap {
 	// ---------------------------------------------------------------- looking at the world
 
 	private static void keep(MapLayer layer, int x, int z, MapChunk chunk, boolean fill) {
+		boolean fresh = layer.beneath != null && layer.chunk(x, z) == null;
 		if (layer.put(x, z, chunk, fill)) {
 			MapTiles.changed(layer, x, z);
+			if (fresh) {
+				MapTiles.outlineChanged(layer, x << 4, z << 4, 16);
+			}
 		}
 	}
 

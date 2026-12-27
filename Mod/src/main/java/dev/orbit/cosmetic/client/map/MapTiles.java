@@ -41,7 +41,14 @@ final class MapTiles {
 	private static final long FAR_GAPS_MS = 20_000;
 
 	/** No style: how dark it is there without the sun (from level {@link #PLAIN} on). */
-	private record Key(MapLayer layer, @Nullable MapStyle style, int level, int x, int z) {
+	private record Key(MapLayer layer, @Nullable MapStyle style, int level, int x, int z, int outline) {
+		/** @param outline not the map but the outline of what was seen in it, this many pixels thick; 0 for the map */
+		Key {
+		}
+
+		Key(MapLayer layer, @Nullable MapStyle style, int level, int x, int z) {
+			this(layer, style, level, x, z, 0);
+		}
 	}
 
 	static final class Tile {
@@ -124,15 +131,26 @@ final class MapTiles {
 
 	/** A tile (coordinates in tiles of its level); painted soon if it was not, or changed. */
 	static Tile get(MapLayer layer, @Nullable MapStyle style, int level, int x, int z) {
-		Key key = new Key(layer, style, level, x, z);
+		return get(new Key(layer, style, level, x, z));
+	}
+
+	/** The outline between what was seen and what is only known from afar, as thick as looks thin at this size. */
+	static Tile outline(MapLayer layer, int level, int x, int z, double scale) {
+		return get(new Key(layer, null, level, x, z, scale * BLOCKS[level] / PIXELS < 1 ? 2 : 1));
+	}
+
+	private static Tile get(Key key) {
+		MapLayer layer = key.layer();
+		int level = key.level();
+		boolean later = layer.far || key.outline() > 0;
 		Tile tile = TILES.computeIfAbsent(key, k -> new Tile());
 		long now = System.currentTimeMillis();
 		tile.used = now;
-		if ((tile.stale || now > tile.next) && !tile.painting && now - tile.paintedAt > (layer.far ? FAR_AGAIN_MS : AGAIN_MS)) {
+		if ((tile.stale || now > tile.next) && !tile.painting && now - tile.paintedAt > (later ? FAR_AGAIN_MS : AGAIN_MS)) {
 			tile.painting = true;
 			tile.stale = false;
 			tile.next = Long.MAX_VALUE;
-			(layer.far && FarMap.paints(layer, level) ? FAR_PAINTERS : PAINTER).execute(new Job(layer.far, layer.far ? FarMap.distance((x + 0.5) * BLOCKS[level], (z + 0.5) * BLOCKS[level]) : 0, jobs++, key, tile));
+			(layer.far && FarMap.paints(layer, level) ? FAR_PAINTERS : PAINTER).execute(new Job(later, later ? FarMap.distance((key.x() + 0.5) * BLOCKS[level], (key.z() + 0.5) * BLOCKS[level]) : 0, jobs++, key, tile));
 		}
 		return tile;
 	}
@@ -170,7 +188,7 @@ final class MapTiles {
 			} else {
 				pixels = pixels(key);
 			}
-			if (pixels != null && key.style() == null) {
+			if (pixels != null && key.style() == null && key.outline() == 0) {
 				MapPainter.shade(pixels);
 			}
 		} catch (FarSource.NotNow e) {
@@ -198,7 +216,56 @@ final class MapTiles {
 		return any ? bytes : null;
 	}
 
+	private static final int DASH = 0xFFF2F2F5;
+	private static final int GAP = 0xA0101014;
+
+	/** Light dashes with dark between them (seen on snow and in the dark alike), just inside what was seen. */
+	private static int @Nullable [] outline(Key key) {
+		MapLayer seen = key.layer();
+		MapLayer far = seen.beneath;
+		if (far == null) {
+			return null;
+		}
+		int chunks = BLOCKS[key.level()] / 16;
+		int wide = PIXELS / chunks;
+		int thick = key.outline();
+		int dash = 8 * thick;
+		int x0 = key.x() * chunks;
+		int z0 = key.z() * chunks;
+		// Zoomed out, a small picture tells what is known of a region; reading all of them would take long.
+		boolean small = key.level() > PLAIN;
+		int[] out = null;
+		for (int z = 0; z < chunks; z++) {
+			for (int x = 0; x < chunks; x++) {
+				if (!seen.has(x0 + x, z0 + z, small)) {
+					continue;
+				}
+				for (int side = 0; side < 4; side++) {
+					int dx = side == 0 ? -1 : side == 1 ? 1 : 0;
+					int dz = side == 2 ? -1 : side == 3 ? 1 : 0;
+					if (seen.has(x0 + x + dx, z0 + z + dz, small) || !FarMap.knows(far, x0 + x + dx, z0 + z + dz, small)) {
+						continue;
+					}
+					out = out == null ? new int[PIXELS * PIXELS] : out;
+					for (int along = 0; along < wide; along++) {
+						for (int in = 0; in < thick; in++) {
+							int px = x * wide + (dx == 0 ? along : dx < 0 ? in : wide - 1 - in);
+							int pz = z * wide + (dz == 0 ? along : dz < 0 ? in : wide - 1 - in);
+							if (px >= 0 && pz >= 0 && px < PIXELS && pz < PIXELS) {
+								out[pz * PIXELS + px] = Math.floorMod(dx == 0 ? px : pz, dash) < dash * 5 / 8 ? DASH : GAP;
+							}
+						}
+					}
+				}
+			}
+		}
+		return out;
+	}
+
 	private static int @Nullable [] pixels(Key key) {
+		if (key.outline() > 0) {
+			return outline(key);
+		}
 		int blocks = BLOCKS[key.level()];
 		int x0 = key.x() * blocks;
 		int z0 = key.z() * blocks;
@@ -299,15 +366,27 @@ final class MapTiles {
 	/** The same for a square of blocks. */
 	static void changed(MapLayer layer, int x, int z, int wide) {
 		TILES.forEach((key, tile) -> {
-			if (key.layer() == layer) {
-				int blocks = BLOCKS[key.level()];
-				int x0 = key.x() * blocks;
-				int z0 = key.z() * blocks;
-				if (x + wide + 1 > x0 && x - 1 < x0 + blocks && z + wide + 1 > z0 && z - 1 < z0 + blocks) {
-					tile.stale = true;
-				}
+			if (key.layer() == layer && key.outline() == 0 && touches(key, x, z, wide)) {
+				tile.stale = true;
 			}
 		});
+	}
+
+	/** More was seen, or more is known from afar, in a square of blocks of either sheet. Any thread. */
+	static void outlineChanged(MapLayer layer, int x, int z, int wide) {
+		TILES.forEach((key, tile) -> {
+			if (key.outline() > 0 && (key.layer() == layer || key.layer().beneath == layer) && touches(key, x, z, wide)) {
+				tile.stale = true;
+			}
+		});
+	}
+
+	/** Whether a tile shows a square of blocks, or is right next to it. */
+	private static boolean touches(Key key, int x, int z, int wide) {
+		int blocks = BLOCKS[key.level()];
+		int x0 = key.x() * blocks;
+		int z0 = key.z() * blocks;
+		return x + wide + 1 > x0 && x - 1 < x0 + blocks && z + wide + 1 > z0 && z - 1 < z0 + blocks;
 	}
 
 	/** All of a sheet looks different now. Any thread. */

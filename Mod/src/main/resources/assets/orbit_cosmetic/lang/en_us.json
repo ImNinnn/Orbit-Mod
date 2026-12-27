@@ -1861,7 +1861,7 @@
 	"orbit_cosmetic.settings.map_light": "Day, night and light on the maps",
 	"orbit_cosmetic.settings.map_light.tooltip": "The world map and minimap get dark at night and in caves, except where torches, lava and other lights shine.",
 	"orbit_cosmetic.settings.map_far": "Distant Horizons on the maps",
-	"orbit_cosmetic.settings.map_far.tooltip": "Places you have not been to are drawn from what Distant Horizons knows of them. What you see yourself takes their place.",
+	"orbit_cosmetic.settings.map_far.tooltip": "Places you have not been to are drawn from what Distant Horizons knows of them. What you see yourself takes their place; a dashed outline goes around it.",
 	"orbit_cosmetic.settings.map_entity_range": "Entities on the map up to",
 	"orbit_cosmetic.settings.map_entity_range.tooltip": "The world map and minimap leave out entities farther away than this. Party members always show.",
 	"orbit_cosmetic.settings.map_players": "Players on the map",

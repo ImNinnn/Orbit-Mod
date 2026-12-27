@@ -60,6 +60,9 @@ final class MapLayer implements MapPainter.Chunks {
 	/** What another mod knows (see {@link FarMap}): it waits for what this player saw. */
 	final boolean far;
 
+	/** The far sheet shown under this one, or null: where both meet there is an outline. */
+	volatile @Nullable MapLayer beneath;
+
 	MapLayer(@Nullable Path folder, boolean cave) {
 		this(folder, cave, false);
 	}
@@ -141,6 +144,15 @@ final class MapLayer implements MapPainter.Chunks {
 		MapChunk chunk = region == null ? null : region.chunks.get((z & 15) << 4 | x & 15);
 		MapLayer under = behind;
 		return chunk == null && under != null ? under.chunk(x, z) : chunk;
+	}
+
+	/** Whether a chunk is known; {@code small}: told by its region's small picture, for many regions at once. */
+	boolean has(int x, int z, boolean small) {
+		if (!small) {
+			return chunk(x, z) != null;
+		}
+		int[] picture = small(x >> 4, z >> 4, OrbitClient.get().config().mapStyle);
+		return picture != null && picture[((z & 15) * 4 + 1) * SMALL + (x & 15) * 4 + 1] != 0;
 	}
 
 	/** The chunk if its region is in memory, for the game's thread: never reads a file. */

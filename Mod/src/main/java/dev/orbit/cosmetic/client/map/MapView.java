@@ -159,7 +159,26 @@ final class MapView {
 				}
 			}
 		}
+		if (outlined(layer)) {
+			for (int tz = Math.floorDiv((int) Math.floor(z - reachZ), blocks); tz <= z1; tz++) {
+				int pz0 = upright ? pixel(tz, blocks, z) : tz * blocks - baseZ;
+				int pz1 = upright ? pixel(tz + 1, blocks, z) : pz0 + blocks;
+				for (int tx = Math.floorDiv((int) Math.floor(x - reachX), blocks); tx <= x1; tx++) {
+					int px0 = upright ? pixel(tx, blocks, x) : tx * blocks - baseX;
+					int px1 = upright ? pixel(tx + 1, blocks, x) : px0 + blocks;
+					Identifier outline = MapTiles.outline(layer, level, tx, tz, scale).texture();
+					if (outline != null) {
+						graphics.image(outline, px0, pz0, px1, pz1, INSIDE, 1 - INSIDE, INSIDE, 1 - INSIDE);
+					}
+				}
+			}
+		}
 		graphics.pop();
+	}
+
+	/** Whether what was seen has an outline, apart from what is only known from afar. */
+	private static boolean outlined(MapLayer layer) {
+		return layer.beneath != null && FarMap.on();
 	}
 
 	/** Turned, a tile's outermost pixels are looked up this far inside it: on its very edge they would be the opposite one's. */
@@ -192,13 +211,16 @@ final class MapView {
 	void disc(OrbitGraphics graphics, MapLayer layer, MapStyle style, float turned) {
 		int level = MapTiles.level(scale, style);
 		FarMap.looking(layer, level, x, z, width / 2.0 / unit(), height / 2.0 / unit());
-		disc(graphics, layer, style, level, turned, 0xFFFFFFFF);
+		disc(graphics, layer, style, level, turned, 0xFFFFFFFF, false);
 		if (shade > 0) {
-			disc(graphics, layer, null, Math.max(level, MapTiles.PLAIN), turned, shadeColor(1));
+			disc(graphics, layer, null, Math.max(level, MapTiles.PLAIN), turned, shadeColor(1), false);
+		}
+		if (outlined(layer)) {
+			disc(graphics, layer, null, level, turned, 0xFFFFFFFF, true);
 		}
 	}
 
-	private void disc(OrbitGraphics graphics, MapLayer layer, @Nullable MapStyle style, int level, float turned, int color) {
+	private void disc(OrbitGraphics graphics, MapLayer layer, @Nullable MapStyle style, int level, float turned, int color, boolean outline) {
 		int blocks = MapTiles.BLOCKS[level];
 		double gui = Minecraft.getInstance().getWindow().getGuiScale();
 		// In real pixels from the middle.
@@ -216,7 +238,7 @@ final class MapView {
 			int py0 = pixel(tz, blocks, z);
 			int py1 = pixel(tz + 1, blocks, z);
 			for (int tx = (int) Math.floor((x - reach) / blocks); tx <= tx1; tx++) {
-				MapTiles.Tile tile = MapTiles.get(layer, style, level, tx, tz);
+				MapTiles.Tile tile = outline ? MapTiles.outline(layer, level, tx, tz, scale) : MapTiles.get(layer, style, level, tx, tz);
 				if (tile.texture() == null || style != null && !shaded(layer, level, tx, tz)) {
 					continue;
 				}
@@ -259,14 +281,17 @@ final class MapView {
 	void opening(OrbitGraphics graphics, java.util.List<MapLayer> layers, MapStyle style, Shown shown) {
 		int level = MapTiles.level(scale, style);
 		for (MapLayer layer : layers) {
-			opening(graphics, layer, style, level, shown);
+			opening(graphics, layer, style, level, shown, false);
 			if (shade > 0) {
-				opening(graphics, layer, null, Math.max(level, MapTiles.PLAIN), (x, y) -> shade * shown.at(x, y));
+				opening(graphics, layer, null, Math.max(level, MapTiles.PLAIN), (x, y) -> shade * shown.at(x, y), false);
+			}
+			if (outlined(layer)) {
+				opening(graphics, layer, null, level, shown, true);
 			}
 		}
 	}
 
-	private void opening(OrbitGraphics graphics, MapLayer layer, @Nullable MapStyle style, int level, Shown shown) {
+	private void opening(OrbitGraphics graphics, MapLayer layer, @Nullable MapStyle style, int level, Shown shown, boolean outline) {
 		int blocks = MapTiles.BLOCKS[level];
 		double gui = Minecraft.getInstance().getWindow().getGuiScale();
 		// In real pixels from the middle.
@@ -280,7 +305,7 @@ final class MapView {
 			int py0 = pixel(tz, blocks, z);
 			int py1 = pixel(tz + 1, blocks, z);
 			for (int tx = (int) Math.floor((x - halfW / scale) / blocks); tx <= (int) Math.floor((x + halfW / scale) / blocks); tx++) {
-				Identifier texture = MapTiles.get(layer, style, level, tx, tz).texture();
+				Identifier texture = (outline ? MapTiles.outline(layer, level, tx, tz, scale) : MapTiles.get(layer, style, level, tx, tz)).texture();
 				if (texture == null || style != null && !shaded(layer, level, tx, tz)) {
 					continue;
 				}
