@@ -133,6 +133,11 @@ public final class OrbitPlatform {
 		return modInfo(id).isPresent();
 	}
 
+	/** Fabric only: what mods for this loader need is not read when they are installed. */
+	public static boolean isModTooOld(String id, java.util.List<String> versions) {
+		return false;
+	}
+
 	/** True in a development run (from the source tree), where test switches are allowed. */
 	public static boolean isDevelopment() {
 		return !FMLLoader.isProduction();

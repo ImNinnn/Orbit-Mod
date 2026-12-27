@@ -19,6 +19,13 @@ public final class OrbitMixinPlugin implements IMixinConfigPlugin {
 		"net/fabricmc/fabric/api/client/rendering/v1/world/WorldRenderEvents.class",
 		"net/fabricmc/fabric/api/client/rendering/v1/level/LevelRenderEvents.class"};
 
+	// (As Chromium.SUPPORTED, without loading a class of the mod this early.)
+	//? if fabric && >=1.21.10 {
+	private static final boolean BROWSER = true;
+	//?} else {
+	/*private static final boolean BROWSER = false;
+	*///?}
+
 	/** True when the installed Fabric API can tell Orbit when the world is drawn (no class is loaded to find out). */
 	public static boolean hasFabricWorldEvents() {
 		ClassLoader loader = OrbitMixinPlugin.class.getClassLoader();
@@ -39,6 +46,9 @@ public final class OrbitMixinPlugin implements IMixinConfigPlugin {
 		*///?}
 		if (mixinClassName.endsWith(".LevelRendererMixin")) {
 			return !hasFabricWorldEvents();
+		}
+		if (mixinClassName.endsWith(".LinkMixin")) {
+			return BROWSER;
 		}
 		// Only 26.3's picture reading turns colour reading off for good.
 		//? if >=26.3 <26.4 {

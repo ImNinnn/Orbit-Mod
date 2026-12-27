@@ -74,6 +74,24 @@ public final class OrbitPlatform {
 		return FabricLoader.getInstance().isModLoaded(id);
 	}
 
+	/** Whether a mod in the game is not of any of the versions another one asks for (Fabric's way of writing them). */
+	public static boolean isModTooOld(String id, java.util.List<String> versions) {
+		net.fabricmc.loader.api.ModContainer mod = FabricLoader.getInstance().getModContainer(id).orElse(null);
+		if (mod == null || versions.isEmpty()) {
+			return false;
+		}
+		for (String version : versions) {
+			try {
+				if (net.fabricmc.loader.api.metadata.version.VersionPredicate.parse(version).test(mod.getMetadata().getVersion())) {
+					return false;
+				}
+			} catch (net.fabricmc.loader.api.VersionParsingException e) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** True in a development run (from the source tree), where test switches are allowed. */
 	public static boolean isDevelopment() {
 		return FabricLoader.getInstance().isDevelopmentEnvironment();

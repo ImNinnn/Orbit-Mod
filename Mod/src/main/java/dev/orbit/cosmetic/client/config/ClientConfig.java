@@ -176,6 +176,13 @@ public final class ClientConfig {
 	/** The later mod's keys and screenshot preview were turned off (done once, so the player can set them again). */
 	public boolean essentialSettled = false;
 
+	/** Where links open: the player's own browser, the in-game one, or asked each time. */
+	public enum LinkBrowser {
+		SYSTEM,
+		ASK,
+		IN_GAME
+	}
+
 	/** How good recordings look: the encoder's quality level (lower is better, and larger). */
 	public enum RecordQuality {
 		LOW(32), MEDIUM(28), HIGH(24), VERY_HIGH(19);
@@ -197,6 +204,14 @@ public final class ClientConfig {
 			this.height = height;
 		}
 	}
+
+	/** The in-game browser (with MCEF installed): where links open, where its address bar searches, its start page. */
+	public LinkBrowser linkBrowser = LinkBrowser.SYSTEM;
+	public dev.orbit.cosmetic.common.browser.SearchEngine searchEngine = dev.orbit.cosmetic.common.browser.SearchEngine.DUCKDUCKGO;
+	public java.util.List<dev.orbit.cosmetic.common.browser.Bookmark> bookmarks = new java.util.ArrayList<>(java.util.List.of(
+		new dev.orbit.cosmetic.common.browser.Bookmark("YouTube", "https://www.youtube.com/"),
+		new dev.orbit.cosmetic.common.browser.Bookmark("Minecraft Wiki", "https://minecraft.wiki/"),
+		new dev.orbit.cosmetic.common.browser.Bookmark("Modrinth", "https://modrinth.com/")));
 
 	private transient Path file;
 
@@ -231,6 +246,11 @@ public final class ClientConfig {
 		recordSources.removeIf(source -> source == null || source.kind == null || source.id == null || source.name == null);
 		recordSources.forEach(source -> source.volume = Math.max(0, Math.min(2, source.volume)));
 		videoVolume = Math.max(0, Math.min(1, videoVolume));
+		linkBrowser = linkBrowser == null ? LinkBrowser.SYSTEM : linkBrowser;
+		searchEngine = searchEngine == null ? dev.orbit.cosmetic.common.browser.SearchEngine.DUCKDUCKGO : searchEngine;
+		bookmarks = bookmarks == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(bookmarks);
+		bookmarks.removeIf(bookmark -> bookmark == null || bookmark.title == null || bookmark.url == null
+			|| !dev.orbit.cosmetic.common.browser.WebAddress.isWeb(bookmark.url));
 		if (recordQuality == null) {
 			recordQuality = RecordQuality.HIGH;
 		}

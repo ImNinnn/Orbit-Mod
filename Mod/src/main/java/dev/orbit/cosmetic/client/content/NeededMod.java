@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * An optional mod one of Orbit's features works through (e4mc for hosting), installed from Modrinth by a button where
+ * An optional mod one of Orbit's features works through (e4mc for hosting, MCEF for the browser), installed from Modrinth by a button where
  * the feature is, without looking it up in the Content menu.
  */
 public final class NeededMod {
@@ -20,6 +20,9 @@ public final class NeededMod {
 	}
 
 	public static final NeededMod E4MC = new NeededMod("qANg5Jrr", "e4mc", "https://modrinth.com/mod/e4mc");
+
+	/** The in-game browser's Chromium. */
+	public static final NeededMod MCEF = new NeededMod("YJFfu5pH", "MCEF Modern", "https://modrinth.com/mod/mcef-modern");
 
 	private final String project;
 	private final String title;

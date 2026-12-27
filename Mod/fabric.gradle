@@ -109,6 +109,24 @@ if (hotwireApi) {
 	}
 }
 
+// MCEF Modern (browser/Chromium), compiled against and never bundled. Its jar carries JCEF's API, which is the same for
+// every Minecraft version.
+def mcefModern = ['1.21.10': 'ZO7DfjID', '1.21.11': 'NfheQM6w', '26.1': 'KY2bRqq2', '26.2': 'FOXbUPNd', '26.3': 'rvRKYtFe', '26.4': 'JD92BhnQ'][project.name]
+if (mcefModern) {
+	configurations {
+		mcefJar {
+			transitive = false
+		}
+	}
+	dependencies {
+		mcefJar "maven.modrinth:mcef-modern:${mcefModern}"
+		"${obfuscated ? 'modCompileOnly' : 'compileOnly'}"("maven.modrinth:mcef-modern:${mcefModern}") {
+			transitive = false
+		}
+		compileOnly files({ zipTree(configurations.mcefJar.singleFile).matching { include 'META-INF/jars/jcef-api-*.jar' }.singleFile })
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	if (obfuscated) {
@@ -142,6 +160,10 @@ if (System.getenv('ORBIT_TEST_MODS') && System.getenv('ORBIT_TEST_MODS_PROJECT')
 			"${obfuscated ? 'modRuntimeOnly' : 'runtimeOnly'}"("maven.modrinth:${mod}") {
 				transitive = false
 			}
+		}
+		// On obfuscated versions the libraries inside a mod's jar are left out of development runs: MCEF needs its own.
+		if (obfuscated && mcefModern && System.getenv('ORBIT_TEST_MODS').contains('mcef-modern')) {
+			runtimeOnly files({ zipTree(configurations.mcefJar.singleFile).matching { include 'META-INF/jars/*.jar' }.files })
 		}
 	}
 }

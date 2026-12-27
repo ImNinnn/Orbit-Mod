@@ -62,6 +62,8 @@ public final class ContentManager {
 	});
 	/** Updates found, by installed file (kind/name). */
 	private final Map<String, ContentVersion> updates = new ConcurrentHashMap<>();
+	/** The IDs of mods updated because a new one needed it: the game still runs their old version until it restarts. */
+	private final Set<String> renewed = ConcurrentHashMap.newKeySet();
 	/** Mods changed since Minecraft started (installed, removed, turned on or off): a restart applies them. */
 	private volatile boolean restartNeeded;
 	/**
@@ -541,9 +543,36 @@ public final class ContentManager {
 			String loader = game().loader().equals(query.loader()) ? OrbitPlatform.loaderName() : query.loader();
 			throw new IOException("it has no version for Minecraft " + query.minecraft() + (kind.usesLoader() ? " on " + loader : ""));
 		}
-		install(version, kind, null);
+		boolean forThisGame = kind == ContentKind.MOD && query.minecraft().equals(game().minecraft()) && game().loader().equals(query.loader());
+		install(version, kind, null, forThisGame);
 		names.add(version.name());
 		installDependencies(source, version, kind, filter, have, names, depth);
+	}
+
+	/**
+	 * Updates the installed mods a new one needs a later version of (Fabric API, mostly): with them as they are the
+	 * loader would not start the game anymore. Refuses the new mod when there is no later version to install.
+	 */
+	private void renewNeeded(byte[] jar) throws IOException {
+		for (Map.Entry<String, List<String>> need : ModMetadata.fabricNeeds(jar).entrySet()) {
+			if (!OrbitPlatform.isModTooOld(need.getKey(), need.getValue())) {
+				continue;
+			}
+			for (Installed content : list(ContentKind.MOD)) {
+				ModMetadata mod = content.item().enabled() && !content.item().folder() ? ModMetadata.read(content.item().path()) : null;
+				if (mod == null || !mod.id().equals(need.getKey())) {
+					continue;
+				}
+				// (One renewed already, since the game started, has no update left.)
+				if (content.update() != null) {
+					install(content.update(), ContentKind.MOD, content.item(), false);
+					updates.remove(key(content.item()));
+				} else if (!renewed.contains(mod.id())) {
+					throw new IOException("it needs another version of " + mod.name() + ": " + String.join(" or ", need.getValue()));
+				}
+				renewed.add(mod.id());
+			}
+		}
 	}
 
 	private void installDependencies(ContentSource source, ContentVersion version, ContentKind kind, ContentFilter filter, Set<String> have, List<String> names,
@@ -568,6 +597,10 @@ public final class ContentManager {
 	}
 
 	private void install(ContentVersion version, ContentKind kind, InstalledContent.@Nullable Item replacing) throws IOException {
+		install(version, kind, replacing, false);
+	}
+
+	private void install(ContentVersion version, ContentKind kind, InstalledContent.@Nullable Item replacing, boolean renewNeeded) throws IOException {
 		ContentVersion.File file = version.primaryFile();
 		if (file == null) {
 			throw new IOException("the version has no file");
@@ -582,6 +615,9 @@ public final class ContentManager {
 		if (kind == ContentKind.MOD && toldByOrbitCloud(version.source()) && ModMetadata.contains(data, OrbitClient.MOD_ID)) {
 			// Orbit's own updates are signed (see Updates). A file Orbit Cloud only names is not, so it never replaces Orbit.
 			throw new IOException("Orbit is only updated by its own update");
+		}
+		if (renewNeeded) {
+			renewNeeded(data);
 		}
 		java.nio.file.Path path = installed.install(kind, file.filename(), data, replacing);
 		live(kind, path, true);

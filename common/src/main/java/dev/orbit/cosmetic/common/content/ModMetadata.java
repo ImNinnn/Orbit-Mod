@@ -1,5 +1,6 @@
 package dev.orbit.cosmetic.common.content;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.orbit.cosmetic.common.util.Json;
@@ -10,6 +11,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -89,6 +94,34 @@ public record ModMetadata(String id, String name) {
 			return false;
 		}
 		return false;
+	}
+
+	/** What a Fabric mod needs: mod IDs with the versions that will do (one of them must match), empty for other jars. */
+	public static Map<String, List<String>> fabricNeeds(byte[] jar) {
+		Map<String, List<String>> needs = new LinkedHashMap<>();
+		try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(jar))) {
+			for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+				if (!entry.getName().equals("fabric.mod.json")) {
+					continue;
+				}
+				JsonObject json = Json.parseLenient(new String(zip.readNBytes(1 << 20), StandardCharsets.UTF_8), 32).getAsJsonObject();
+				if (json.get("depends") instanceof JsonObject depends) {
+					for (Map.Entry<String, JsonElement> need : depends.entrySet()) {
+						List<String> versions = new ArrayList<>();
+						if (need.getValue() instanceof JsonArray several) {
+							several.forEach(version -> versions.add(version.getAsString()));
+						} else {
+							versions.add(need.getValue().getAsString());
+						}
+						needs.put(need.getKey(), versions);
+					}
+				}
+				break;
+			}
+		} catch (IOException | RuntimeException e) {
+			return Map.of();
+		}
+		return needs;
 	}
 
 	private static String name(@Nullable String name, String id) {

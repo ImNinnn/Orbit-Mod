@@ -80,6 +80,11 @@ public final class OrbitSettingsPages {
 				dev.orbit.cosmetic.client.OrbitData.settings().discordPresence = v;
 				dev.orbit.cosmetic.client.OrbitData.settings().save();
 			}).resetsTo(dataDefaults().discordPresence);
+			if (dev.orbit.cosmetic.client.browser.Chromium.SUPPORTED) {
+				page.choice("link_browser", ClientConfig.LinkBrowser.values(), () -> config.linkBrowser, v -> config.linkBrowser = v).resetsTo(defaults().linkBrowser);
+				page.choice("search_engine", dev.orbit.cosmetic.common.browser.SearchEngine.values(), () -> config.searchEngine, v -> config.searchEngine = v)
+					.resetsTo(defaults().searchEngine);
+			}
 			// While on a server: whether Discord and friends may see it (any server's is also on Minecraft's Edit Server screen).
 			var server = net.minecraft.client.Minecraft.getInstance().getCurrentServer();
 			if (server != null && dev.orbit.cosmetic.client.ServerPrivacy.matters()) {

@@ -426,6 +426,7 @@ public final class OrbitClient {
 		dev.orbit.cosmetic.client.lobby.Lobby.tick();
 		dev.orbit.cosmetic.client.gui.MenuPlayer.tick();
 		OrbitKeys.tick(minecraft);
+		dev.orbit.cosmetic.client.browser.Browser.tick();
 		dev.orbit.cosmetic.client.waypoint.Waypoints.tick();
 		dev.orbit.cosmetic.client.map.WorldMap.tick();
 		DiscordPresence.tick(minecraft);

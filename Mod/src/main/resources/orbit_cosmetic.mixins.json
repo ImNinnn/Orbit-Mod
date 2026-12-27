@@ -47,6 +47,7 @@
 		"KeyMappingMixin",
 		"MinecraftSessionAccessor",
 		"LevelRendererMixin",
+		"LinkMixin",
 		"LivingEntityRendererMixin",
 		"HudRestyleMixin",
 		"HumanoidModelMixin",

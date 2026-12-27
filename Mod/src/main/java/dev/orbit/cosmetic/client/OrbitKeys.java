@@ -2,6 +2,8 @@ package dev.orbit.cosmetic.client;
 
 import dev.orbit.cosmetic.client.platform.OrbitPlatform;
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.orbit.cosmetic.client.browser.Browser;
+import dev.orbit.cosmetic.client.browser.Chromium;
 import dev.orbit.cosmetic.client.compat.Compat;
 import dev.orbit.cosmetic.client.gui.QuickMenuScreen;
 import dev.orbit.cosmetic.client.gui.ScreenshotsScreen;
@@ -12,14 +14,17 @@ import dev.orbit.cosmetic.client.social.SocialScreen;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Orbit's other keys (Controls, under Orbit): Host (H), Social (J), Screenshots (I), chat peek (Z: the whole chat
+ * Orbit's other keys (Controls, under Orbit): the browser (right Alt), Host (H), Social (J), Screenshots (I), chat peek (Z: the whole chat
  * while held), waypoints (N, and U and Y to place one where the crosshair points), and, not bound until the player binds them, the quick menu, showing or hiding every cosmetic, and
  * one key per emote wheel slot. The wardrobe (B), emote wheel (R) and zoom (C) keys are registered with the rest
  * of Orbit.
  */
 public final class OrbitKeys {
+	/** The in-game browser, where there is one for this Minecraft version. */
+	private static @Nullable KeyMapping browser;
 	private static KeyMapping host;
 	private static KeyMapping social;
 	private static KeyMapping screenshots;
@@ -42,6 +47,9 @@ public final class OrbitKeys {
 	}
 
 	static void register() {
+		if (Chromium.SUPPORTED) {
+			browser = key("browser", InputConstants.KEY_RALT);
+		}
 		host = key("host", InputConstants.KEY_H);
 		social = key("social", InputConstants.KEY_J);
 		screenshots = key("screenshots", InputConstants.KEY_I);
@@ -71,6 +79,10 @@ public final class OrbitKeys {
 		return waypoints;
 	}
 
+	public static @Nullable KeyMapping browserKey() {
+		return browser;
+	}
+
 	public static KeyMapping quickMenuKey() {
 		return quickMenu;
 	}
@@ -91,6 +103,11 @@ public final class OrbitKeys {
 		}
 		while (mediaPrevious.consumeClick()) {
 			dev.orbit.cosmetic.client.media.SystemMedia.control(dev.orbit.cosmetic.client.media.SystemMedia.Action.PREVIOUS);
+		}
+		while (browser != null && browser.consumeClick()) {
+			if (free) {
+				Browser.open(null);
+			}
 		}
 		while (host.consumeClick()) {
 			if (free) {
