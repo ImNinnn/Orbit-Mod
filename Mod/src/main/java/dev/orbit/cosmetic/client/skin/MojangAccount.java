@@ -49,7 +49,7 @@ public final class MojangAccount {
 		}
 	}
 
-	/** A skin to give the account: a file Mojang has not seen, or a texture it already hosts. */
+	/** A skin to give the account; {@code hash}: Mojang's texture of it when known. */
 	private record SkinChange(String localSha, byte[] png, String hash, boolean slim) {
 	}
 
@@ -149,7 +149,7 @@ public final class MojangAccount {
 		wake();
 	}
 
-	/** Gives the account a skin. {@code hash} is Mojang's texture of it when known, so the file need not be sent. */
+	/** Gives the account a skin. {@code hash} is Mojang's texture of it when known: nothing is sent when it is worn already. */
 	public synchronized void setSkin(SkinLibrary.LocalSkin skin, String hash) {
 		pendingSkin = new SkinChange(skin.sha256(), skin.bytes(), hash, skin.slim());
 		wake();
@@ -260,16 +260,9 @@ public final class MojangAccount {
 		if (change.hash() != null && current != null && change.hash().equals(current.skinHash()) && change.slim() == current.slim()) {
 			return; // the account already has it
 		}
-		Profile updated;
-		if (change.hash() != null) {
-			JsonObject body = new JsonObject();
-			body.addProperty("variant", change.slim() ? "slim" : "classic");
-			body.addProperty("url", SkinSignal.url(change.hash()));
-			updated = call("POST", "/minecraft/profile/skins", "application/json", body.toString().getBytes(StandardCharsets.UTF_8));
-		} else {
-			String boundary = "OrbitSkin" + UUID.randomUUID().toString().replace("-", "");
-			updated = call("POST", "/minecraft/profile/skins", "multipart/form-data; boundary=" + boundary, multipart(boundary, change));
-		}
+		// Always the picture itself, also of a skin Mojang has: it blocks requests that name a texture's address (403).
+		String boundary = "OrbitSkin" + UUID.randomUUID().toString().replace("-", "");
+		Profile updated = call("POST", "/minecraft/profile/skins", "multipart/form-data; boundary=" + boundary, multipart(boundary, change));
 		if (updated != null && updated.skinHash() != null) {
 			String hash = updated.skinHash();
 			onGameThread.accept(() -> accepted.accepted(change.localSha(), hash));
@@ -320,7 +313,8 @@ public final class MojangAccount {
 				return null;
 			}
 			int status = response.statusCode();
-			if (status == 401 || status == 403) {
+			// (403 for a change says only that this one was not let through, not that the account cannot be changed.)
+			if (status == 401 || status == 403 && method.equals("GET")) {
 				unavailable = true;
 				problem = "offline";
 				return null;
@@ -336,6 +330,7 @@ public final class MojangAccount {
 			}
 			if (status < 200 || status >= 300) {
 				problem = "status " + status;
+				OrbitClient.LOGGER.warn("Mojang answered {} to {} {}", status, method, path);
 				return null;
 			}
 			problem = null;
